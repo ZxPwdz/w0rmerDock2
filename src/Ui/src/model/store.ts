@@ -1,0 +1,55 @@
+import { host, type Snapshot, type SystemReading } from '../bridge/host';
+import type { Wallpaper } from '../surface/renderer';
+import { completeTheme, type Theme } from '../theme/theme';
+import type { Config, Item } from './config';
+import { createStore } from './createStore';
+
+interface State extends Omit<Snapshot, 'themes'> {
+  themes: Theme[];
+  /** A look being tried out in Style Studio or the menu, not chosen yet. */
+  preview: Theme | null;
+  wallpaper: Wallpaper | null;
+  system: SystemReading | null;
+}
+
+/** What the program and both pages agree on. startStore fills it before anything is drawn. */
+export const { get: getState, set: setState, use: useStore } = createStore<State>({} as State);
+
+/** The look on screen. */
+export const themeOf = (s: State): Theme =>
+  s.preview ?? s.themes.find((t) => t.id === s.config.theme) ?? s.themes.find((t) => t.id === 'classic-red') ?? s.themes[0];
+
+export function saveConfig(patch: Partial<Config>) {
+  setState({ config: { ...getState().config, ...patch } });
+  void host.call('config.save', { patch });
+}
+
+export const saveItems = (items: Item[]) => saveConfig({ items });
+
+async function loadWallpaper(url: string | undefined) {
+  if (!url) return setState({ wallpaper: null });
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  setState({ wallpaper: { image, width: image.naturalWidth / devicePixelRatio, height: image.naturalHeight / devicePixelRatio } });
+}
+
+let wallpaperWanted = false;
+
+/** Glass needs to see the wallpaper. Everything else does without, so it is only fetched when asked for. */
+export function wantWallpaper() {
+  if (wallpaperWanted) return;
+  wallpaperWanted = true;
+  void host.call('wallpaper.get').then(loadWallpaper);
+}
+
+export async function startStore() {
+  const { themes, ...rest } = await host.call('init');
+  setState({ ...rest, themes: themes.map(completeTheme), preview: null, wallpaper: null, system: null });
+  host.on('config', (config) => setState({ config }));
+  host.on('themes', (list) => setState({ themes: list.map(completeTheme) }));
+  host.on('preview', (theme) => setState({ preview: theme ? completeTheme(theme) : null }));
+  host.on('state', (change) => setState(change));
+  host.on('wallpaper', (url) => void loadWallpaper(url));
+  host.on('system', (system) => setState({ system: system ?? null }));
+}

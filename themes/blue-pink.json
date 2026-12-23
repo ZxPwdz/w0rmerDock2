@@ -1,0 +1,18 @@
+{
+  "id": "blue-pink",
+  "name": "Blue Pink",
+  "accent": "#009aff",
+  "accent2": "#eb00b0",
+  "accentFlow": "down",
+  "focus": 0.15,
+  "frame": 0,
+  "radius": 4,
+  "fillTop": "#0b0d12",
+  "fillBottom": "#0d070b",
+  "pattern": "hex",
+  "patternStrength": 0.16,
+  "glow": 16,
+  "glowStrength": 0.38,
+  "innerGlow": 0.2,
+  "innerEnds": 0
+}

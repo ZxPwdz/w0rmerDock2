@@ -44,6 +44,7 @@ internal static class Program
                 await _dock.InitializeAsync(environment);
                 _dock.Page!.SetVirtualHostNameToFolderMapping("gate.local",
                     Path.Combine(AppContext.BaseDirectory, "page"), CoreWebView2HostResourceAccessKind.Allow);
+                _dock.Page.NewWindowRequested += (_, e) => e.Handled = true; // or a misdirected drop opens a window
                 _dock.Page.Navigate("https://gate.local/index.html");
                 _ = Task.Run(RunChecks);
             }
@@ -88,6 +89,12 @@ internal static class Program
             Win32.SetWindowPos(_backdrop.Handle, _dock.Handle, 0, 0, 0, 0,
                 Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
         });
+        // The web engine keeps an invisible window over the whole area. On the desktop layer it lies right on top of the
+        // dock, so it has to here as well: it must not swallow anything.
+        Thread.Sleep(500);
+        var helper = EngineWindow();
+        Report("the web engine's own window lets everything through", helper != IntPtr.Zero && IsClickThrough(helper));
+        Win32.SetWindowPos(helper, Win32.HWND_TOPMOST, 0, 0, 0, 0, Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
         Thread.Sleep(500);
 
         var input = new DesktopInput(() => Handle(_dock), () => Handle(_backdrop));
@@ -190,11 +197,47 @@ internal static class Program
         Thread.Sleep(1500);
         var probe = On(500, 200);
         var visible = DesktopInput.RootWindowAt(probe.X, probe.Y) == Handle(_dock);
+        // Someone opens a program now: it belongs in front of the dock, and the dock in front of the desktop.
+        Ui(() => { _backdrop.Show(); Win32.SetForegroundWindow(_backdrop.Handle); });
+        Thread.Sleep(700);
+        var behind = DesktopInput.RootWindowAt(probe.X, probe.Y) == Handle(_backdrop);
+        Ui(() => _backdrop.Left += Area.Width);
+        Thread.Sleep(100);
+        var stillVisible = DesktopInput.RootWindowAt(probe.X, probe.Y) == Handle(_dock);
+        Ui(_backdrop.Hide);
+        Thread.Sleep(300);
         shell.ToggleDesktop();
         Thread.Sleep(1500);
         Report("it is still there after Show Desktop (Win+D)", visible);
+        Report("...behind a program that is opened then", behind);
+        Report("...and still on the desktop beside it", stillVisible);
         Report("...and drops behind again when your windows return", WindowsBelowDock().Count == 0,
             string.Join(", ", WindowsBelowDock()));
+
+        // ---- does the web engine take its window back? ----
+        Ui(() => _dock.Page!.Reload());
+        Wait("ready", 5000);
+        Ui(() => _dock.Height += 60);
+        Ui(() => { _dock.Raised = true; _dock.Raised = false; });
+        Thread.Sleep(300);
+        Report("the web engine's window still lets everything through", EngineWindow() == helper && IsClickThrough(helper));
+    }
+
+    private static bool IsClickThrough(IntPtr window) =>
+        (Win32.GetWindowLongPtr(window, Win32.GWL_EXSTYLE).ToInt64() & Win32.WS_EX_TRANSPARENT) != 0;
+
+    /// <summary>The invisible window that WebView2 lays over the page.</summary>
+    private static IntPtr EngineWindow()
+    {
+        var engine = Ui(() => _dock.Page!.BrowserProcessId);
+        for (var w = Win32.GetTopWindow(IntPtr.Zero); w != IntPtr.Zero; w = Win32.GetWindow(w, Win32.GW_HWNDNEXT))
+        {
+            Win32.GetWindowThreadProcessId(w, out var process);
+            if (process == engine && Win32.IsWindowVisible(w)
+                && Win32.GetLayeredWindowAttributes(w, out _, out var opacity, out _) && opacity == 0) return w;
+        }
+
+        return IntPtr.Zero;
     }
 
     /// <summary>Visible windows underneath the dock, leaving out the desktop itself.</summary>
@@ -228,7 +271,7 @@ internal static class Program
         for (var y = Area.Top + 5; y < Area.Bottom; y += 40)
             for (var x = Area.Left + 5; x < Area.Right; x += 40)
                 if (DesktopInput.RootWindowAt(x, y) is var w && w != Handle(_dock) && w != Handle(_backdrop))
-                    throw new InvalidOperationException("Another window is in the test area, so no picture was taken.");
+                    throw new InvalidOperationException($"Another window ({Win32.ClassNameOf(w)}) is in the test area at {x},{y}, so no picture was taken.");
         var shot = ScreenShot.Take(Area);
         shot.Save(Path.Combine(Shots, name + ".png"), ImageFormat.Png);
         return shot;

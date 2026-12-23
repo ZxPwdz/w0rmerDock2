@@ -9,6 +9,7 @@ internal static class Win32
 
     public const int GWL_EXSTYLE = -20;
     public const int WS_EX_TOPMOST = 0x00000008;
+    public const int WS_EX_TRANSPARENT = 0x00000020;
     public const int WS_EX_TOOLWINDOW = 0x00000080;
     public const int WS_EX_APPWINDOW = 0x00040000;
     public const int WS_EX_NOREDIRECTIONBITMAP = 0x00200000;
@@ -92,6 +93,12 @@ internal static class Win32
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
     public static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
 
+    public const uint LWA_ALPHA = 2;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GetLayeredWindowAttributes(IntPtr hwnd, out uint colour, out byte opacity, out uint used);
+
     [DllImport("user32.dll")]
     public static extern IntPtr GetWindow(IntPtr hwnd, uint command);
 
@@ -100,6 +107,9 @@ internal static class Win32
 
     [DllImport("user32.dll")]
     public static extern IntPtr GetTopWindow(IntPtr parent);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint process);
 
     [DllImport("user32.dll")]
     public static extern IntPtr GetShellWindow();
@@ -187,9 +197,10 @@ internal static class Win32
     [DllImport("user32.dll")]
     public static extern IntPtr SetCursor(IntPtr cursor);
 
-    // ---- foreground changes --------------------------------------------------------------------------------------
+    // ---- being told about windows --------------------------------------------------------------------------------
 
     public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+    public const uint EVENT_OBJECT_SHOW = 0x8002;
     public const uint WINEVENT_OUTOFCONTEXT = 0x0000;
 
     public delegate void WinEventProc(

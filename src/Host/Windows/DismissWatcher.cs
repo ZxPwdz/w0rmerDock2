@@ -11,11 +11,12 @@ internal sealed class DismissWatcher : NativeWindow, IDisposable
 {
     private const int EscId = 1;
     private readonly Form _dock;
-    private readonly Action _dismiss;
+    private readonly Action<bool> _dismiss;
     private readonly HookProc _callback; // kept alive for as long as the hook is
     private IntPtr _hook;
 
-    public DismissWatcher(Form dock, Action dismiss)
+    /// <param name="dismiss">Told whether it was the key.</param>
+    public DismissWatcher(Form dock, Action<bool> dismiss)
     {
         _dock = dock;
         _dismiss = dismiss;
@@ -45,7 +46,7 @@ internal sealed class DismissWatcher : NativeWindow, IDisposable
         if (code >= 0 && (int)message is Win32.WM_LBUTTONDOWN or Win32.WM_RBUTTONDOWN or Win32.WM_MBUTTONDOWN)
         {
             var point = Marshal.PtrToStructure<Win32.POINT>(data);
-            if (Win32.GetAncestor(Win32.WindowFromPoint(point), Win32.GA_ROOT) != _dock.Handle) _dock.BeginInvoke(_dismiss);
+            if (Win32.GetAncestor(Win32.WindowFromPoint(point), Win32.GA_ROOT) != _dock.Handle) _dock.BeginInvoke(_dismiss, false);
         }
 
         return CallNextHookEx(IntPtr.Zero, code, message, data);
@@ -53,7 +54,7 @@ internal sealed class DismissWatcher : NativeWindow, IDisposable
 
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == Win32.WM_HOTKEY) _dismiss();
+        if (m.Msg == Win32.WM_HOTKEY) _dismiss(true);
         base.WndProc(ref m);
     }
 

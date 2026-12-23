@@ -29,6 +29,7 @@ public sealed class DockApp : ApplicationContext
     private readonly DockWindow _dock;
     private readonly CoverageWatcher _coverage;
     private readonly System.Windows.Forms.Timer _saveSoon = new() { Interval = 400 };
+    private readonly System.Windows.Forms.Timer _checkSoon = new() { Interval = 3000 };
     private readonly System.Windows.Forms.Timer _systemTimer = new() { Interval = 2000 };
     private readonly List<WebBridge> _pages = [];
     private readonly Queue<DateTime> _crashes = new();
@@ -42,6 +43,7 @@ public sealed class DockApp : ApplicationContext
     private DateTime _missingChecked;
     private string? _notice;
     private bool _wallpaperWanted;
+    private bool _hotkeysPaused;
 
     public DockApp(AppPaths paths)
     {
@@ -56,11 +58,12 @@ public sealed class DockApp : ApplicationContext
         _dock.FormClosed += (_, _) => ExitThread();
         _dock.ScreenChanged += OnScreenChanged;
         _dock.DragFromOutside += OnDragFromOutside;
-        _dock.Dismissed += () => Tell("dismiss");
+        _dock.Dismissed += byKey => Tell("dismiss", byKey ? "key" : "click");
         _coverage = new CoverageWatcher(_dock);
         _coverage.Changed += OnCoverageChanged;
         _hotkeys.Pressed += id => Open(id);
         _saveSoon.Tick += (_, _) => SaveNow();
+        _checkSoon.Tick += (_, _) => _ = CheckTargetsAsync(evenIfRecent: true);
         _systemTimer.Tick += (_, _) => { if (!_coverage.Hidden) Tell("system", _system?.Read()); };
         _tray = new TrayService(_icon, DescribeTray);
 
@@ -121,6 +124,7 @@ public sealed class DockApp : ApplicationContext
         page.On("icon.pick", _ => PickFile("Choose a picture", PictureFilter) is { } file ? _icons.FromImage(file) : null);
         page.On("icon.use", args => IsInLibrary(args.Text("path")!) ? _icons.FromImage(args.Text("path")!) : null);
         page.On("icon.original", async args => args.Text("target") is { } t ? await _icons.FromShellAsync(_targets.Locate(t)) : null);
+        page.On("hotkeys.pause", args => { _hotkeysPaused = args.Flag("on"); ApplyHotkeys(); });
         page.On("library.list", async _ => await Task.Run(() => IconService.ListLibrary(_store.Current.IconFolders)));
         page.On("library.addFolder", _ => AddIconFolder());
 
@@ -135,7 +139,11 @@ public sealed class DockApp : ApplicationContext
         page.On("theme.export", args => ExportLook(args.Text("id")!));
         page.On("theme.import", _ => ImportLook());
         page.On("theme.picture", args =>
-            PickFile("Choose a picture", PictureFilter) is { } file ? _themes.AddPicture(args.Text("id")!, file) : null);
+        {
+            if (PickFile("Choose a picture", PictureFilter) is not { } file) return null;
+            var (accent, accent2) = PictureColours.Find(file);
+            return new { file = _themes.AddPicture(args.Text("id")!, file), accent, accent2 };
+        });
 
         page.On("wallpaper.get", _ =>
         {
@@ -222,13 +230,19 @@ public sealed class DockApp : ApplicationContext
         PlaceDock();
         if (_dock.Layer != config.Layer) _dock.Layer = config.Layer;
 
-        var taken = _hotkeys.Apply(config.Apps);
-        if (!taken.SequenceEqual(_hotkeysTaken)) Tell("state", new { hotkeysTaken = _hotkeysTaken = taken });
+        ApplyHotkeys();
 
         if (config.ShowSystemInfo == _system is not null) return;
         _system?.Dispose();
         _system = config.ShowSystemInfo ? new SystemInfo() : null;
         _systemTimer.Enabled = config.ShowSystemInfo;
+    }
+
+    private void ApplyHotkeys()
+    {
+        var taken = _hotkeys.Apply(_hotkeysPaused ? [] : _store.Current.Apps);
+        if (_hotkeysPaused || taken.SequenceEqual(_hotkeysTaken)) return;
+        Tell("state", new { hotkeysTaken = _hotkeysTaken = taken });
     }
 
     private void Change(Action<DockConfig> change)
@@ -251,7 +265,13 @@ public sealed class DockApp : ApplicationContext
 
     private async Task CheckTargetsAsync(bool evenIfRecent = false)
     {
-        if (!evenIfRecent && DateTime.UtcNow - _missingChecked < TimeSpan.FromSeconds(3)) return;
+        _checkSoon.Stop();
+        if (!evenIfRecent && DateTime.UtcNow - _missingChecked < TimeSpan.FromMilliseconds(_checkSoon.Interval))
+        {
+            _checkSoon.Start(); // put off, not forgotten
+            return;
+        }
+
         _missingChecked = DateTime.UtcNow;
         var missing = await _targets.FindMissingAsync(_store.Current.Apps, TimeSpan.FromSeconds(4));
         if (missing.SequenceEqual(_missing)) return;
@@ -496,6 +516,7 @@ public sealed class DockApp : ApplicationContext
             _system?.Dispose();
             _systemTimer.Dispose();
             _saveSoon.Dispose();
+            _checkSoon.Dispose();
             _studio?.Dispose();
             _dock.Dispose();
         }

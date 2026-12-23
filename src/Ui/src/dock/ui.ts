@@ -1,0 +1,56 @@
+import type { Item } from '../model/config';
+import { createStore } from '../model/createStore';
+import type { Rect } from './layout';
+
+export interface Toast {
+  text: string;
+  actions?: { label: string; act: () => void }[];
+  seconds?: number;
+}
+
+/** Where whatever is being dragged would land. "gap" is the slot held open for it. */
+export type Over =
+  | { kind: 'bar'; gap: number }
+  | { kind: 'onto'; id: string; gap: number | null; ready: boolean }
+  | { kind: 'panel'; gap: number }
+  | { kind: 'away' };
+
+export interface Drag {
+  /** Null when files come in from another program. */
+  item: Item | null;
+  over: Over;
+}
+
+export type Menu = { kind: 'app' | 'folder'; id: string; anchor: Rect } | { kind: 'bar'; anchor: Rect };
+export type Popover = { kind: 'name' | 'hotkey' | 'icon'; id: string; anchor: Rect };
+
+/** What is open on the dock right now. None of this is saved. */
+export interface Ui {
+  hovered: string | null;
+  folder: string | null;
+  /** The open folder's name is being typed. */
+  naming: boolean;
+  menu: Menu | null;
+  popover: Popover | null;
+  toast: Toast | null;
+  drag: Drag | null;
+  /** An icon on its way out: it shrinks away, into another icon if there is one. */
+  leaving: { item: Item; from: Rect; to?: { x: number; y: number } } | null;
+  /** Where the mouse let go of an icon that now sits in the open folder. */
+  landed: { id: string; x: number; y: number } | null;
+}
+
+export const ui = createStore<Ui>({
+  hovered: null, folder: null, naming: false, menu: null, popover: null, toast: null, drag: null, leaving: null, landed: null,
+});
+
+export const closeEverything = () => ui.set({ folder: null, naming: false, menu: null, popover: null });
+
+/** Esc closes one thing at a time, starting with what lies on top. */
+export function closeTopmost() {
+  const { menu, popover, folder } = ui.get();
+  if (menu || popover) ui.set({ menu: null, popover: null });
+  else if (folder) ui.set({ folder: null, naming: false });
+}
+
+export const showToast = (text: string, more: Omit<Toast, 'text'> = {}) => ui.set({ toast: { text, ...more } });

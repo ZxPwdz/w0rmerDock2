@@ -115,12 +115,10 @@ public sealed class V1Importer(Targets targets, IconService icons, ThemeStore th
             var id = SkinId(skin);
             if (known.Contains(id)) continue;
             var picture = themes.AddPicture(id, skin);
-            themes.Save(new JsonObject
-            {
-                ["id"] = id,
-                ["name"] = SkinName(skin),
-                ["skin"] = picture,
-            });
+            var (top, bottom) = PictureColours.Find(skin);
+            var look = new JsonObject { ["id"] = id, ["name"] = SkinName(skin), ["skin"] = picture, ["accent"] = top };
+            if (bottom != top) (look["accent2"], look["accentFlow"]) = (bottom, "down");
+            themes.Save(look);
         }
     }
 

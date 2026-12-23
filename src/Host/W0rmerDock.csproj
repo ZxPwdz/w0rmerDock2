@@ -23,6 +23,17 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
   </ItemGroup>
 
+  <!-- The pages (made by "npm run build" in src\Ui) and the built-in looks sit next to the program. -->
+  <ItemGroup>
+    <None Remove="ui\**" />
+    <Content Include="ui\**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\themes\*.json" LinkBase="themes" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="CheckPages" BeforeTargets="Build" Condition="!Exists('ui\index.html')">
+    <Warning Text="The dock's pages are not built yet, so the dock will be empty. Run build.ps1, or &quot;npm install&quot; and &quot;npm run build&quot; in src\Ui." />
+  </Target>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Host.Tests" />
     <InternalsVisibleTo Include="WindowGate" />

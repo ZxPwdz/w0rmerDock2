@@ -29,6 +29,7 @@ public sealed class DockWindow : Form
 {
     private readonly ShowDesktopWatcher _showDesktop;
     private readonly DismissWatcher _dismiss;
+    private readonly EngineWindow _engine = new();
     private DirectComposition.IDCompositionDevice? _device;
     private DirectComposition.IDCompositionTarget? _target;
     private DirectComposition.IDCompositionVisual? _visual;
@@ -48,7 +49,7 @@ public sealed class DockWindow : Form
         AutoScaleMode = AutoScaleMode.None;
         AllowDrop = true;
         _showDesktop = new ShowDesktopWatcher(this, ApplyLayer);
-        _dismiss = new DismissWatcher(this, () => Dismissed?.Invoke());
+        _dismiss = new DismissWatcher(this, byKey => Dismissed?.Invoke(byKey));
     }
 
     /// <summary>JSON sent by the page.</summary>
@@ -57,8 +58,8 @@ public sealed class DockWindow : Form
     /// <summary>Files, links or shell items being dragged over the dock from another program.</summary>
     public event Action<ExternalDrag>? DragFromOutside;
 
-    /// <summary>While raised: a click outside the dock, or Esc.</summary>
-    public event Action? Dismissed;
+    /// <summary>While raised: a click outside the dock (false), or Esc (true).</summary>
+    public event Action<bool>? Dismissed;
 
     /// <summary>Resolution, scaling, work area or wallpaper changed.</summary>
     public event Action? ScreenChanged;
@@ -100,6 +101,7 @@ public sealed class DockWindow : Form
         _controller.CursorChanged += (_, _) => Win32.SetCursor(_controller.Cursor);
         _controller.CoreWebView2.WebMessageReceived += (_, e) => PageMessage?.Invoke(e.WebMessageAsJson);
         _device.Commit();
+        _engine.Watch(_controller.CoreWebView2.BrowserProcessId);
     }
 
     public void PostJson(string json) => _controller?.CoreWebView2.PostWebMessageAsJson(json);
@@ -153,13 +155,18 @@ public sealed class DockWindow : Form
         set { if (_stepAside != value) { _stepAside = value; ApplyLayer(); } }
     }
 
-    private bool BelongsInFront =>
-        _raised || (_layer == DockLayer.Top && !_stepAside) || _showDesktop.DesktopIsShown;
+    private bool BelongsInFront => _raised || (_layer == DockLayer.Top && !_stepAside);
+
+    /// <summary>The window the dock belongs right behind, for SetWindowPos.</summary>
+    private IntPtr Place => BelongsInFront ? Win32.HWND_TOPMOST : _showDesktop.Place;
 
     private void ApplyLayer()
     {
         if (!IsHandleCreated) return;
-        Win32.SetWindowPos(Handle, BelongsInFront ? Win32.HWND_TOPMOST : Win32.HWND_BOTTOM, 0, 0, 0, 0,
+        _engine.LookAgain();
+        var place = Place;
+        if (place == Handle) return; // already right there
+        Win32.SetWindowPos(Handle, place, 0, 0, 0, 0,
             Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE | Win32.SWP_NOOWNERZORDER);
     }
 
@@ -256,11 +263,11 @@ public sealed class DockWindow : Form
                 m.Result = 1;
                 return;
 
-            case Win32.WM_WINDOWPOSCHANGING when !BelongsInFront:
-                // Whatever tried to move us, keep the dock behind everything else.
+            case Win32.WM_WINDOWPOSCHANGING when Place is var place && place != Win32.HWND_TOPMOST:
+                // Whatever tried to move us, keep the dock on the desktop, behind everything else.
                 var position = Marshal.PtrToStructure<Win32.WINDOWPOS>(m.LParam);
-                position.hwndInsertAfter = Win32.HWND_BOTTOM;
-                position.flags &= ~Win32.SWP_NOZORDER;
+                position.hwndInsertAfter = place;
+                position.flags = place == Handle ? position.flags | Win32.SWP_NOZORDER : position.flags & ~Win32.SWP_NOZORDER;
                 Marshal.StructureToPtr(position, m.LParam, false);
                 break;
 
@@ -360,6 +367,7 @@ public sealed class DockWindow : Form
         {
             _showDesktop.Dispose();
             _dismiss.Dispose();
+            _engine.Dispose();
             _controller?.Close();
             _controller = null;
         }

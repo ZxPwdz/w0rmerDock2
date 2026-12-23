@@ -51,6 +51,23 @@ public sealed class PictureTests : IDisposable
     }
 
     [Fact]
+    public void Cuts_out_a_small_icon_that_windows_framed()
+    {
+        using var framed = Sandbox.Draw(256, 256, g =>
+        {
+            g.DrawRectangle(new Pen(Color.FromArgb(120, 200, 200, 200), 2), 1, 1, 254, 254);
+            g.FillEllipse(Brushes.Red, 104, 104, 48, 48);
+        });
+        using var small = IconService.SmallIconInFrame(framed);
+        Assert.Equal(new Size(48, 48), small!.Size);
+
+        using var ordinary = Sandbox.Draw(256, 256, g => g.FillEllipse(Brushes.Red, 0, 0, 256, 256));
+        Assert.Null(IconService.SmallIconInFrame(ordinary));
+        using var bordered = Sandbox.Draw(256, 256, g => { g.Clear(Color.White); g.FillRectangle(Brushes.Red, 20, 20, 216, 216); });
+        Assert.Null(IconService.SmallIconInFrame(bordered));
+    }
+
+    [Fact]
     public void The_library_lists_icons_but_not_v1s_skins_and_plates()
     {
         foreach (var name in new[] { @"lib\Steam.png", @"lib\Pack 01\Mail.png", @"lib\dock-blue.png", @"lib\icon_overlay.png" })
@@ -107,5 +124,35 @@ public sealed class PictureTests : IDisposable
         Assert.InRange(reading.Cpu, 0, 100);
         Assert.InRange(reading.Gpu ?? 0, 0, 100);
         Assert.True(reading.DriveFree > 0);
+    }
+
+    [Fact]
+    public void Finds_the_colours_of_a_skin_among_all_its_black()
+    {
+        var red = _box.Picture("red.png", 900, 90, g =>
+        {
+            g.Clear(Color.FromArgb(18, 18, 18));
+            g.FillRectangle(new SolidBrush(Color.FromArgb(255, 30, 30)), 0, 0, 900, 2);
+            g.FillRectangle(new SolidBrush(Color.FromArgb(255, 170, 170)), 300, 88, 300, 2); // white-hot in the middle
+        });
+        var (top, bottom) = PictureColours.Find(red);
+        Assert.Equal(top, bottom);
+        var accent = ColorTranslator.FromHtml(top);
+        Assert.True(accent is { R: 255, G: < 40, B: < 40 }, top);
+
+        var twoColours = _box.Picture("two.png", 900, 90, g =>
+        {
+            g.Clear(Color.Black);
+            g.FillRectangle(new SolidBrush(Color.FromArgb(0, 150, 255)), 0, 0, 900, 3);
+            g.FillRectangle(new SolidBrush(Color.FromArgb(235, 0, 176)), 0, 87, 900, 3);
+        });
+        Assert.Equal(("#0096ff", "#ff00bf"), PictureColours.Find(twoColours));
+
+        var white = _box.Picture("white.png", 900, 90, g =>
+        {
+            g.Clear(Color.Black);
+            g.FillRectangle(Brushes.White, 0, 0, 900, 2);
+        });
+        Assert.Equal(("#ffffff", "#ffffff"), PictureColours.Find(white));
     }
 }

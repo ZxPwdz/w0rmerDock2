@@ -24,7 +24,9 @@ public sealed class IconService(AppPaths paths)
         // An image file is its own best icon.
         if (IsImage(target) && System.IO.File.Exists(target)) return FromImage(target);
         using var icon = ShellInterop.LoadIcon(target, Size);
-        return icon is null ? null : Keep(icon, Path.GetFileNameWithoutExtension(target));
+        if (icon is null) return null;
+        using var small = SmallIconInFrame(icon);
+        return Keep(small ?? icon, Path.GetFileNameWithoutExtension(target));
     });
 
     public DockIconFile? FromImage(string path)
@@ -161,17 +163,30 @@ public sealed class IconService(AppPaths paths)
         return current;
     }
 
+    /// <summary>
+    /// For programs without a large icon, Windows returns a large picture with the small icon in the middle and a thin
+    /// frame around the edge. This cuts out the small icon. Null when the picture is not one of those.
+    /// </summary>
+    internal static Bitmap? SmallIconInFrame(Bitmap image)
+    {
+        const int frame = 6;
+        if (image.Width < 128 || Measure(image) is not { } all || all.Box.Size != image.Size) return null;
+        if (Measure(image, frame) is not { } inner) return null;
+        var gap = Math.Min(Math.Min(inner.Box.Left, inner.Box.Top), Math.Min(image.Width - inner.Box.Right, image.Height - inner.Box.Bottom));
+        return gap < image.Width / 5 ? null : image.Clone(inner.Box, PixelFormat.Format32bppPArgb);
+    }
+
     /// <summary>The visible part, and how much of that rectangle is actually filled.</summary>
-    private static (Rectangle Box, double Filled)? Measure(Bitmap image)
+    private static (Rectangle Box, double Filled)? Measure(Bitmap image, int skipBorder = 0)
     {
         var data = image.LockBits(new Rectangle(Point.Empty, image.Size), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
         var row = new byte[data.Stride];
         int left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
         long solid = 0;
-        for (var y = 0; y < image.Height; y++)
+        for (var y = skipBorder; y < image.Height - skipBorder; y++)
         {
             Marshal.Copy(data.Scan0 + y * data.Stride, row, 0, row.Length);
-            for (var x = 0; x < image.Width; x++)
+            for (var x = skipBorder; x < image.Width - skipBorder; x++)
             {
                 var alpha = row[x * 4 + 3];
                 if (alpha < Visible) continue;

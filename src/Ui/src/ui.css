@@ -1,0 +1,46 @@
+/* What the dock and Style Studio share: cards, buttons and fields in the colours of the current look. */
+
+:root { color-scheme: dark; }
+*, ::before, ::after { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { font: 13px/1.4 "Segoe UI", sans-serif; user-select: none; cursor: default; }
+button, input, select { font: inherit; color: inherit; }
+
+.card {
+  background: linear-gradient(color-mix(in srgb, var(--card) 95%, #fff), color-mix(in srgb, var(--card) 97%, #000));
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, #34353b);
+  border-radius: 10px;
+  corner-shape: var(--corner);
+  box-shadow: 0 8px 22px rgb(0 0 0 / .5), 0 2px 5px rgb(0 0 0 / .4);
+  color: #ededf2;
+}
+
+.button {
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid rgb(255 255 255 / .12);
+  border-radius: 6px;
+  background: rgb(255 255 255 / .07);
+  white-space: nowrap;
+}
+.button:hover { background: rgb(255 255 255 / .14); }
+.button:active { background: rgb(255 255 255 / .05); }
+.button:disabled { opacity: .4; pointer-events: none; }
+.button.main { border-color: color-mix(in srgb, var(--accent) 70%, #fff 10%); background: color-mix(in srgb, var(--accent) 34%, transparent); }
+.button.main:hover { background: color-mix(in srgb, var(--accent) 50%, transparent); }
+
+.field {
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid rgb(255 255 255 / .14);
+  border-radius: 6px;
+  background: rgb(0 0 0 / .35);
+  outline: none;
+  user-select: text;
+  cursor: text;
+}
+.field:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.field::selection { background: color-mix(in srgb, var(--accent) 60%, transparent); }
+.field::placeholder { color: rgb(255 255 255 / .42); }
+
+:is(.button, .menu button, .panel-name, .library button, .toast button):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

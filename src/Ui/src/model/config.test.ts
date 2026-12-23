@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import {
+  findItem, folderOf, insertItems, mergeItems, moveItem, removeItem, ungroup, updateItem, type Item,
+} from './config';
+
+const app = (id: string): Item => ({ id, kind: 'app', name: id.toUpperCase() });
+const folder = (id: string, ...apps: string[]): Item => ({ id, kind: 'folder', name: id, items: apps.map(app) });
+
+/** "a b [f: c d] e" */
+const show = (items: Item[]) =>
+  items.map((i) => (i.kind === 'folder' ? `[${i.name}: ${i.items!.map((x) => x.id).join(' ')}]` : i.id)).join(' ');
+
+const dock = [app('a'), app('b'), folder('f', 'c', 'd'), app('e')];
+
+describe('moving', () => {
+  it.each([
+    ['along the bar', 'a', { index: 2 }, 'b [f: c d] a e'],
+    ['to the very end', 'a', { index: 3 }, 'b [f: c d] e a'],
+    ['past the end is the end', 'a', { index: 99 }, 'b [f: c d] e a'],
+    ['into a folder', 'a', { folder: 'f', index: 1 }, 'b [f: c a d] e'],
+    ['out of a folder', 'c', { index: 0 }, 'c a b [f: d] e'],
+    ['around inside a folder', 'c', { folder: 'f', index: 1 }, 'a b [f: d c] e'],
+    ['a whole folder', 'f', { index: 0 }, '[f: c d] a b e'],
+    ['a folder into itself does nothing', 'f', { folder: 'f', index: 0 }, 'a b [f: c d] e'],
+  ] as const)('%s', (_, id, place, expected) => expect(show(moveItem(dock, id, place))).toBe(expected));
+
+  it('never loses or duplicates an item, whatever goes where', () => {
+    const everything = ['a', 'b', 'c', 'd', 'e'];
+    const flat = (items: Item[]) => items.flatMap((i) => (i.items ? i.items.map((x) => x.id) : [i.id])).sort();
+    for (const id of everything)
+      for (const folderId of [undefined, 'f'])
+        for (let index = 0; index < 6; index++)
+          expect(flat(moveItem(dock, id, { folder: folderId, index }))).toEqual(everything);
+  });
+
+  it('keeps a folder whose only app is moved around inside it', () =>
+    expect(show(moveItem([folder('f', 'a')], 'a', { folder: 'f', index: 0 }))).toBe('[f: a]'));
+
+  it('removes a folder when its last app is dragged out', () =>
+    expect(show(moveItem([folder('f', 'a'), app('b')], 'a', { index: 1 }))).toBe('b a'));
+});
+
+describe('making folders', () => {
+  it('puts both apps in a new folder where the target was', () =>
+    expect(show(mergeItems(dock, 'e', 'a', 'Tools'))).toBe('[Tools: a e] b [f: c d]'));
+  it('adds to an existing folder', () => expect(show(mergeItems(dock, 'a', 'f'))).toBe('b [f: c d a] e'));
+  it('hands over the contents when a folder lands on an app', () =>
+    expect(show(mergeItems(dock, 'f', 'a', 'Tools'))).toBe('[Tools: a c d] b e'));
+  it('works straight from inside another folder', () =>
+    expect(show(mergeItems(dock, 'c', 'a', 'Tools'))).toBe('[Tools: a c] b [f: d] e'));
+  it('ignores an app dropped on itself', () => expect(mergeItems(dock, 'a', 'a')).toBe(dock));
+  it('can be undone', () => expect(show(ungroup(dock, 'f'))).toBe('a b c d e'));
+});
+
+describe('the rest', () => {
+  it('inserts new apps on the bar or in a folder', () => {
+    expect(show(insertItems(dock, [app('x'), app('y')], { index: 1 }))).toBe('a x y b [f: c d] e');
+    expect(show(insertItems(dock, [app('x')], { folder: 'f', index: 2 }))).toBe('a b [f: c d x] e');
+  });
+  it('finds, changes and removes things inside folders', () => {
+    expect(findItem(dock, 'd')?.name).toBe('D');
+    expect(folderOf(dock, 'd')?.id).toBe('f');
+    expect(folderOf(dock, 'a')).toBeUndefined();
+    expect(findItem(updateItem(dock, 'd', { name: 'New' }), 'd')?.name).toBe('New');
+    expect(show(removeItem(dock, 'd'))).toBe('a b [f: c] e');
+  });
+  it('leaves the original untouched', () => {
+    const before = structuredClone(dock);
+    mergeItems(dock, 'a', 'f');
+    moveItem(dock, 'c', { index: 0 });
+    updateItem(dock, 'd', { name: 'x' });
+    expect(dock).toEqual(before);
+  });
+});

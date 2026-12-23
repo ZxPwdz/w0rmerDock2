@@ -3,35 +3,52 @@ using W0rmerDock.Native;
 namespace W0rmerDock.Windows;
 
 /// <summary>
-/// Keeps the dock visible after "Show desktop" (Win+D).
+/// Keeps the dock on the desktop during "Show desktop" (Win+D).
 ///
-/// Win+D lifts the desktop itself in front of ordinary windows, which would bury a dock that lives at the bottom of
-/// the stack. When the desktop is found above the dock, the dock moves in front until a normal window comes back.
+/// Win+D lifts the desktop itself in front of all ordinary windows, which would bury a dock that lives at the bottom of
+/// the stack. A hidden marker window stays down there: whenever the desktop is above the marker, it has been lifted,
+/// and the dock has to go up with it until it sinks again.
 /// </summary>
 internal sealed class ShowDesktopWatcher : IDisposable
 {
     // Explorer rearranges windows a moment after the foreground changes, so look more than once.
     private static readonly int[] CheckDelays = [30, 150, 400];
 
+    // Windows can also come and go without the foreground changing at all.
+    private const int EverySoOften = 1000, WhileLifted = 250;
+
     private readonly Form _dock;
     private readonly Action _changed;
+    private readonly NativeWindow _marker = new();
+    private readonly System.Windows.Forms.Timer _timer = new() { Interval = EverySoOften };
     private readonly Win32.WinEventProc _callback; // kept alive for as long as the hook is
     private IntPtr _hook;
+    private IntPtr _lifted;
+    private bool _inUse;
 
     public ShowDesktopWatcher(Form dock, Action changed)
     {
         _dock = dock;
         _changed = changed;
         _callback = OnForegroundChanged;
+        _timer.Tick += (_, _) => Check();
     }
 
-    public bool DesktopIsShown { get; private set; }
+    /// <summary>The window the dock belongs right behind, for SetWindowPos, to look like part of the desktop.</summary>
+    public IntPtr Place =>
+        _lifted == IntPtr.Zero ? Win32.HWND_BOTTOM
+        : _inUse ? Win32.HWND_TOPMOST // a click on the lifted desktop brings it to the front, so go further than that
+        : Win32.GetWindow(_lifted, Win32.GW_HWNDPREV);
 
     public void Start()
     {
         if (_hook != IntPtr.Zero) return;
+        _marker.CreateHandle(new CreateParams { ExStyle = Win32.WS_EX_TOOLWINDOW | Win32.WS_EX_NOACTIVATE });
+        Win32.SetWindowPos(_marker.Handle, Win32.HWND_BOTTOM, 0, 0, 0, 0,
+            Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
         _hook = Win32.SetWinEventHook(Win32.EVENT_SYSTEM_FOREGROUND, Win32.EVENT_SYSTEM_FOREGROUND,
             IntPtr.Zero, _callback, 0, 0, Win32.WINEVENT_OUTOFCONTEXT);
+        _timer.Start();
     }
 
     private async void OnForegroundChanged(
@@ -47,23 +64,24 @@ internal sealed class ShowDesktopWatcher : IDisposable
 
     private void Check()
     {
-        // Once lifted, the dock is above the desktop by definition, so look at what is in front instead.
-        var shown = DesktopIsShown ? IsDesktop(Win32.GetForegroundWindow()) : DesktopIsAboveDock();
-        if (shown == DesktopIsShown) return;
-        DesktopIsShown = shown;
+        var lifted = LiftedDesktop();
+        var inUse = lifted != IntPtr.Zero && IsDesktop(Win32.GetForegroundWindow());
+        if (lifted == _lifted && inUse == _inUse) return;
+        (_lifted, _inUse) = (lifted, inUse);
+        _timer.Interval = lifted == IntPtr.Zero ? EverySoOften : WhileLifted;
         _changed();
     }
 
-    private bool DesktopIsAboveDock()
+    private IntPtr LiftedDesktop()
     {
-        for (var above = Win32.GetWindow(_dock.Handle, Win32.GW_HWNDPREV);
+        for (var above = Win32.GetWindow(_marker.Handle, Win32.GW_HWNDPREV);
              above != IntPtr.Zero;
              above = Win32.GetWindow(above, Win32.GW_HWNDPREV))
         {
-            if (Win32.IsWindowVisible(above) && HostsDesktopIcons(above)) return true;
+            if (Win32.IsWindowVisible(above) && HostsDesktopIcons(above)) return above;
         }
 
-        return false;
+        return IntPtr.Zero;
     }
 
     private static bool IsDesktop(IntPtr hwnd) => Win32.ClassNameOf(hwnd) is "Progman" or "WorkerW";
@@ -75,5 +93,7 @@ internal sealed class ShowDesktopWatcher : IDisposable
     {
         if (_hook != IntPtr.Zero) Win32.UnhookWinEvent(_hook);
         _hook = IntPtr.Zero;
+        _timer.Dispose();
+        _marker.DestroyHandle();
     }
 }
