@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using W0rmerDock.Desktop;
@@ -86,6 +87,7 @@ internal static class Program
             _dock.SetSolidAreas([solid]);
             _dock.Layer = DockLayer.Top;
             // Directly under the dock, so none of your own windows can end up in between.
+            _backdrop.StayBehind(_dock.Handle);
             Win32.SetWindowPos(_backdrop.Handle, _dock.Handle, 0, 0, 0, 0,
                 Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
         });
@@ -184,7 +186,7 @@ internal static class Program
         Report("...and focus goes back to where it was", working == Handle(_backdrop) && Win32.GetForegroundWindow() == working);
 
         // ---- stacking ----
-        Ui(() => { _backdrop.TopMost = false; _dock.Layer = DockLayer.Desktop; });
+        Ui(() => { _backdrop.StayBehind(IntPtr.Zero); _backdrop.TopMost = false; _dock.Layer = DockLayer.Desktop; });
         Thread.Sleep(200);
         Ui(() => Win32.SetWindowPos(_dock.Handle, Win32.HWND_TOP, 0, 0, 0, 0,
             Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE));
@@ -292,6 +294,8 @@ internal static class Program
 internal sealed class Backdrop : Form
 {
     private const int Square = 20;
+    private IntPtr _front;
+
     public ConcurrentQueue<Point> Clicks { get; } = new();
 
     public Backdrop()
@@ -313,7 +317,23 @@ internal sealed class Backdrop : Form
                 e.Graphics.FillRectangle(Brushes.Black, x * Square, y * Square, Square, Square);
     }
 
+    /// <summary>A click activates this window, and would otherwise bring it in front of that one.</summary>
+    public void StayBehind(IntPtr window) => _front = window;
+
     protected override void OnMouseDown(MouseEventArgs e) => Clicks.Enqueue(e.Location);
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == Win32.WM_WINDOWPOSCHANGING && _front != IntPtr.Zero)
+        {
+            var position = Marshal.PtrToStructure<Win32.WINDOWPOS>(m.LParam);
+            position.hwndInsertAfter = _front;
+            position.flags &= ~Win32.SWP_NOZORDER;
+            Marshal.StructureToPtr(position, m.LParam, false);
+        }
+
+        base.WndProc(ref m);
+    }
 
     /// <summary>The middle of the first white and first black square at this height, from the given x on.</summary>
     public (int White, int Black) SquaresAt(int y, int fromX)
