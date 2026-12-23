@@ -1,17 +1,31 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
+/** What the dock shows in a browser while there is no real one to borrow the icons from. */
+const plain = {
+  theme: 'classic-red', edge: 'bottom', edgeMargin: 40, layer: 'desktop', plateSize: 52, gap: 10, hover: 'pop', hoverScale: 1.2,
+  showNames: true, showSystemInfo: false, effects: true, iconFolders: [] as string[],
+  items: ['Browser', 'Mail', 'Music', 'Photos', 'Notes', 'Games'].map((name) => ({ id: name.toLowerCase(), kind: 'app', name, target: `C:\\${name}.exe` })),
+};
+
 /**
- * Lets "npm run dev" show the dock in a normal browser: stands in for the host and serves a data folder made by
- * running the real program once with "--data .scratch/dev-data".
+ * Lets "npm run dev" show the dock in a normal browser. Stands in for the program, with the icons and settings of the
+ * dock in dist/w0rmerDock2 if there is one. Those are only read: changes made in the browser last until a reload.
  */
 function devData(): Plugin {
   const root = resolve(import.meta.dirname, '../..');
-  const data = join(root, '.scratch/dev-data');
+  const data = join(root, 'dist/w0rmerDock2/data');
   const read = (file: string) => (existsSync(file) ? readFileSync(file) : null);
   const json = (value: unknown) => Buffer.from(JSON.stringify(value));
+
+  const config = (): typeof plain => JSON.parse(String(read(join(data, 'dock.json')) ?? JSON.stringify(plain)));
+  const fromLibrary = (file: string) => (config().iconFolders.some((f) => resolve(file).startsWith(resolve(f) + sep)) ? read(file) : null);
+  const library = () => config().iconFolders.filter((folder) => existsSync(folder)).flatMap((folder) =>
+    readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.png') && !/(^|[\\/])(dock|icon_)/.test(f)).map((f) => ({
+      path: join(folder, f), name: f.split(/[\\/]/).at(-1)!.slice(0, -4), group: f.split(/[\\/]/).slice(0, -1).join('/'),
+    })));
 
   const builtIn = () => readdirSync(join(root, 'themes')).filter((f) => f.endsWith('.json')).sort()
     .map((f) => ({ ...JSON.parse(readFileSync(join(root, 'themes', f), 'utf8')), builtIn: true })).sort((a, b) => a.order - b.order);
@@ -19,20 +33,16 @@ function devData(): Plugin {
     .map((id) => ({ ...JSON.parse(readFileSync(join(data, 'themes', id, 'theme.json'), 'utf8')), id }));
 
   const find = (path: string, query: string): Buffer | null => {
-    const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
-    if (path === '/dev/config') return read(join(data, 'dock.json'));
+    const parts = path.split('/').filter(Boolean).map(decodeURIComponent), last = parts.at(-1) ?? '';
+    if (path === '/dev/config') return json(config());
     if (path === '/dev/themes') return json([...builtIn(), ...own()]);
-    if (path === '/dev/library') {
-      const folder = 'C:/w0rmerdock_2/Resources';
-      const files = existsSync(folder) ? readdirSync(folder, { recursive: true, encoding: 'utf8' }) : [];
-      return json(files.filter((f) => f.endsWith('.png') && !/(^|[\\/])(dock|icon_)/.test(f)).map((f) => ({
-        path: join(folder, f), name: f.split(/[\\/]/).at(-1)!.slice(0, -4), group: f.split(/[\\/]/).slice(0, -1).join('/'),
-      })));
-    }
-    if (path === '/library') return read(decodeURIComponent(query));
-    if (path === '/wallpaper') return read(join(data, 'wallpaper.jpg'));
-    if (parts[0] === 'icons' && parts.length === 2) return read(parts[1].startsWith('library ') ? parts[1].slice(8) : join(data, 'icons', parts[1]));
-    if (parts[0] === 'themes' && parts.length === 3) return read(join(data, 'themes', parts[1], parts[2]));
+    if (path === '/dev/library') return json(library());
+    if (path === '/library') return fromLibrary(decodeURIComponent(query));
+    if (path === '/wallpaper') return read(join(process.env.APPDATA ?? '', 'Microsoft/Windows/Themes/TranscodedWallpaper'));
+    if (parts[0] === 'icons' && last.startsWith('library ')) return fromLibrary(last.slice(8)); // picked in the browser, see mock.ts
+    if (parts.some((p) => /\.\.|[\\/]/.test(p))) return null;
+    if (parts[0] === 'icons' && parts.length === 2) return read(join(data, 'icons', last));
+    if (parts[0] === 'themes' && parts.length === 3) return read(join(data, ...parts));
     return null;
   };
 

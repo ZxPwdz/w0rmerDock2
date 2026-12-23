@@ -1,6 +1,6 @@
 // Stands in for the program when the pages run in a normal browser ("npm run dev"). Changes last until a reload, and
 // the dock and Style Studio see each other's when both are open.
-import type { Config, Item } from '../model/config';
+import type { Config } from '../model/config';
 import type { Calls, Events, Host, LibraryIcon } from './host';
 
 const get = async <T,>(url: string): Promise<T> => (await fetch(url)).json();
@@ -11,20 +11,25 @@ if (query.has('theme')) config.theme = query.get('theme')!;
 if (query.has('hover')) config.hover = query.get('hover') as Config['hover'];
 if (query.has('edge')) config.edge = query.get('edge') as Config['edge'];
 if (query.has('info')) config.showSystemInfo = true;
-if (query.has('folders')) {
-  // Turn a few of the apps into folders, to have something to look at.
-  const take = (ids: number[]) => ids.map((i) => config.items[i]);
-  const folder = (name: string, ids: number[]): Item => ({ id: name.toLowerCase(), kind: 'folder', name, items: take(ids) });
-  const used = new Set([4, 5, 7, 8, 9, 10, 11, 13, 14, 15]);
-  config.items = [
-    ...config.items.filter((_, i) => !used.has(i)).slice(0, 5),
-    folder('Chat', [4, 5]), folder('Creative', [7, 8, 9]), folder('Development', [10, 11, 13, 14, 15]),
-    ...config.items.filter((_, i) => !used.has(i)).slice(5),
-  ];
+
+const inStudio = location.pathname.includes('studio');
+
+/** The part of the wallpaper that lies behind the dock's window. The program cuts it out in the same way. */
+async function wallpaperBehind(): Promise<string | undefined> {
+  const image = new Image();
+  image.src = 'wallpaper';
+  if (!(await image.decode().then(() => true, () => false))) return undefined;
+  const { width, height } = inStudio ? { width: 1920, height: 680 } : { width: innerWidth, height: innerHeight };
+  const scale = Math.max(1, width / image.naturalWidth, height / image.naturalHeight);
+  const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+  const cut = new OffscreenCanvas(width, height);
+  cut.getContext('2d')!.drawImage(image, (width - w) / 2, config.edge === 'top' ? 0 : height - h, w, h);
+  return URL.createObjectURL(await cut.convertToBlob());
 }
 
-// The dock's window lies over the wallpaper; here the page has to paint it itself.
-if (!location.pathname.includes('studio')) document.documentElement.style.background = `url(wallpaper) center ${config.edge === 'top' ? 'top' : 'bottom'}`;
+// The dock's window is see-through; here the page has to paint what is behind it.
+const wallpaper = await wallpaperBehind();
+if (!inStudio) document.documentElement.style.background = wallpaper ? `url(${wallpaper})` : '#23262d';
 
 const listeners = new Map<string, ((data: never) => void)[]>();
 const other = new BroadcastChannel('w0rmerdock');
@@ -45,11 +50,9 @@ const freeId = (name: string) => {
 
 const answers: { [M in keyof Calls]?: (args: Exclude<Calls[M][0], void>) => Calls[M][1] | Promise<Calls[M][1]> } = {
   'init': () => ({
-    config, themes: themes as never, missing: config.items.filter((i) => /Cursor|Warp|GunzL/.test(i.name)).map((i) => i.id),
-    hotkeysTaken: [], autostart: false, paused: false,
+    config, themes: themes as never, missing: [], hotkeysTaken: [], autostart: false, paused: false,
   }),
   'config.save': ({ patch }) => { Object.assign(config, patch); tell('config', { ...config }); },
-  'item.open': ({ id }) => (/Cursor|Warp/.test(JSON.stringify(config.items.find((i) => i.id === id)?.name)) ? "It can't be found any more." : undefined),
   'icon.use': ({ path }) => ({ file: `library ${path}`, shape: 'free', pixels: 256 }), // the dev server knows this name
   'library.list': () => get<LibraryIcon[]>('/dev/library'),
   'theme.preview': ({ theme }) => tell('preview', theme),
@@ -67,7 +70,7 @@ const answers: { [M in keyof Calls]?: (args: Exclude<Calls[M][0], void>) => Call
     return copy;
   },
   'theme.delete': ({ id }) => { themes.splice(themes.findIndex((t) => t.id === id), 1); tell('themes', [...themes], true); },
-  'wallpaper.get': () => 'wallpaper',
+  'wallpaper.get': () => wallpaper,
   'app.autostart': ({ on }) => tell('state', { autostart: on }, true),
   'studio.open': () => void window.open('studio.html'),
 };

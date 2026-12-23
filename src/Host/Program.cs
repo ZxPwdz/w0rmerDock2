@@ -27,6 +27,16 @@ internal static class Program
         var name = "w0rmerDock2-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(paths.Data.ToLowerInvariant())))[..12];
         using var only = new Mutex(false, name);
         using var knock = new EventWaitHandle(false, EventResetMode.AutoReset, name + "-show");
+        using var bye = new EventWaitHandle(false, EventResetMode.AutoReset, name + "-quit");
+        if (arguments.Contains("--quit")) // closes the running one and returns when it is gone, for build.ps1
+        {
+            if (Claim(only, 0)) { only.ReleaseMutex(); return; }
+            bye.Set();
+            if (Claim(only, 10000)) only.ReleaseMutex();
+            else Environment.ExitCode = 1;
+            return;
+        }
+
         if (!Claim(only, arguments.Contains(RestartedFlag) ? 5000 : 0))
         {
             knock.Set();
@@ -37,8 +47,10 @@ internal static class Program
         {
             using var app = new DockApp(paths);
             var listening = ThreadPool.RegisterWaitForSingleObject(knock, (_, _) => app.ShowYourself(), null, -1, false);
+            var leaving = ThreadPool.RegisterWaitForSingleObject(bye, (_, _) => app.Quit(), null, -1, true);
             Application.Run(app);
             listening.Unregister(null);
+            leaving.Unregister(null);
         }
         finally
         {

@@ -17,7 +17,7 @@ public sealed class TrayService : IDisposable
 
     public TrayService(Icon? icon, Func<TrayState> state)
     {
-        _icon = new NotifyIcon { Icon = icon ?? SystemIcons.Application, Text = "w0rmerDock", ContextMenuStrip = _menu, Visible = true };
+        _icon = new NotifyIcon { Icon = icon ?? SystemIcons.Application, Text = "w0rmerDock 2", ContextMenuStrip = _menu, Visible = true };
         _icon.MouseDoubleClick += (_, e) => { if (e.Button == MouseButtons.Left) state().OpenStudio(); };
         _menu.Opening += (_, e) => { Fill(state()); e.Cancel = false; };
     }

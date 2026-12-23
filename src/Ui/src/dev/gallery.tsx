@@ -24,7 +24,7 @@ function Row({ theme, config, wall }: { theme: Theme; config: Config; wall: Wall
     const v = (view.current = new SurfaceView(canvas.current!));
     v.setWallpaper(wall);
     v.setTheme(theme, query.get('still') === null);
-    v.place({ x, y, width, height }, { x: 0, y: 680 - STRIP });
+    v.place({ x, y, width, height }, { x: 0, y: wall.height - STRIP });
     return () => v.dispose();
   }, [theme, wall]);
 
@@ -34,7 +34,7 @@ function Row({ theme, config, wall }: { theme: Theme; config: Config; wall: Wall
   };
 
   return (
-    <div style={{ ...themeStyle(theme), position: 'relative', width: 1920, height: STRIP, overflow: 'hidden', background: `url(wallpaper) 0 ${STRIP - 680}px` }}
+    <div style={{ ...themeStyle(theme), position: 'relative', width: 1920, height: STRIP, overflow: 'hidden', background: `url(wallpaper) 0 ${STRIP - wall.height}px` }}
       onPointerMove={point} onPointerLeave={() => view.current?.point(null)}>
       <span style={{ position: 'absolute', left: 8, top: 6, font: '13px Segoe UI', color: '#888' }}>{theme.name}</span>
       {!theme.skin && <canvas ref={canvas} style={{ position: 'absolute' }} />}

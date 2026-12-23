@@ -1,3 +1,4 @@
+using Microsoft.Win32;
 using System.IO.Compression;
 using System.Text.Json.Nodes;
 using W0rmerDock.Models;
@@ -166,22 +167,55 @@ public sealed class StoreTests : IDisposable
     // ---- start with Windows --------------------------------------------------------------------------------------
 
     [Fact]
-    public void Start_with_windows_really_writes_and_removes_the_entry()
+    public void Starting_with_Windows_is_really_registered() => WithStartupKeys((autostart, run, _) =>
     {
-        const string key = @"Software\w0rmerDock2-tests";
+        Assert.False(autostart.IsOn);
+        autostart.IsOn = true;
+        Assert.Equal($"\"{Environment.ProcessPath}\"", run.GetValue("w0rmerDock2"));
+        autostart.IsOn = false;
+        Assert.False(autostart.IsOn);
+        Assert.Null(run.GetValue("w0rmerDock2"));
+    });
+
+    [Fact]
+    public void Knows_when_Task_Manager_has_switched_it_off() => WithStartupKeys((autostart, _, approved) =>
+    {
+        autostart.IsOn = true;
+        approved.SetValue("w0rmerDock2", new byte[] { 3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8 });
+        Assert.False(autostart.IsOn);
+        autostart.IsOn = true;
+        Assert.True(autostart.IsOn);
+    });
+
+    [Fact]
+    public void Follows_the_dock_to_a_new_folder_but_never_takes_over_from_another_one() => WithStartupKeys((autostart, run, _) =>
+    {
+        autostart.FollowMove();
+        Assert.Null(run.GetValue("w0rmerDock2"));
+
+        var other = $"\"{typeof(object).Assembly.Location}\""; // some file that exists
+        run.SetValue("w0rmerDock2", other);
+        autostart.FollowMove();
+        Assert.Equal(other, run.GetValue("w0rmerDock2"));
+
+        run.SetValue("w0rmerDock2", "\"C:\\gone\\w0rmerDock2.exe\"");
+        autostart.FollowMove();
+        Assert.Equal($"\"{Environment.ProcessPath}\"", run.GetValue("w0rmerDock2"));
+    });
+
+    /// <summary>With registry keys of its own, laid out like the real ones.</summary>
+    private static void WithStartupKeys(Action<Autostart, RegistryKey, RegistryKey> test)
+    {
+        var root = $@"Software\w0rmerDock2-tests-{Guid.NewGuid():N}";
         try
         {
-            var autostart = new Autostart(key);
-            Assert.False(autostart.IsOn);
-            autostart.IsOn = true;
-            using (var run = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(key))
-                Assert.Equal($"\"{Environment.ProcessPath}\"", run!.GetValue("w0rmerDock2"));
-            autostart.IsOn = false;
-            Assert.False(autostart.IsOn);
+            using var run = Registry.CurrentUser.CreateSubKey(root + @"\Run");
+            using var approved = Registry.CurrentUser.CreateSubKey(root + @"\Explorer\StartupApproved\Run");
+            test(new Autostart(root), run, approved);
         }
         finally
         {
-            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(key, throwOnMissingSubKey: false);
+            Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false);
         }
     }
 }

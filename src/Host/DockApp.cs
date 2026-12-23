@@ -348,8 +348,12 @@ public sealed class DockApp : ApplicationContext
     private async Task ImportAsync(string settingsFile)
     {
         var imported = await _importer.ImportAsync(settingsFile);
+        var besideV1 = false;
         if (_store.IsFirstRun && _store.Current.Items.Count == 0)
         {
+            // Two docks in one place would be no use, so while version 1 is there, start out at the other edge.
+            besideV1 = V1Importer.FindRunningInstall() is not null;
+            if (besideV1) imported.Edge = imported.Edge == DockEdge.Bottom ? DockEdge.Top : DockEdge.Bottom;
             _store.Save(imported);
         }
         else
@@ -361,7 +365,8 @@ public sealed class DockApp : ApplicationContext
 
         _missing = await _targets.FindMissingAsync(imported.Apps, TimeSpan.FromSeconds(4));
         _notice = $"Brought over {imported.Items.Count} icons from w0rmerDock 1."
-                  + (_missing.Count > 0 ? $" {_missing.Count} of them point to programs that are gone." : "");
+                  + (_missing.Count > 0 ? $" {_missing.Count} of them point to programs that are gone." : "")
+                  + (besideV1 ? $" Version 1 is still running, so this dock starts at the {(imported.Edge == DockEdge.Top ? "top" : "bottom")}. Right-click it to move it." : "");
     }
 
     private async Task<bool> PickV1Async()
@@ -435,6 +440,8 @@ public sealed class DockApp : ApplicationContext
 
     /// <summary>For a second start of the program: show that it is already running.</summary>
     public void ShowYourself() => _dock.BeginInvoke(OpenStudio);
+
+    public void Quit() => _dock.BeginInvoke(ExitThread);
 
     private static string? PickFile(string title, string filter)
     {
