@@ -106,6 +106,32 @@ public sealed class StoreTests : IDisposable
     }
 
     [Fact]
+    public void A_copied_look_has_pictures_of_its_own()
+    {
+        BuiltIn("classic-red");
+        var mine = _box.Themes.Copy("classic-red", "Mine");
+        var picture = _box.Themes.AddPicture(mine, _box.Picture("skin.png", 90, 20));
+
+        var copy = _box.Themes.Copy(mine, "Mine");
+        _box.Themes.Delete(mine);
+
+        var look = _box.Themes.List().Single(t => t["builtIn"] is null);
+        Assert.Equal((copy, "Mine", "#ff0000"), ((string)look["id"]!, (string)look["name"]!, (string)look["accent"]!));
+        Assert.True(File.Exists(_box.Themes.PictureFile(copy, picture)));
+    }
+
+    [Fact]
+    public void Another_picture_of_the_same_name_gets_a_name_of_its_own()
+    {
+        var id = _box.Themes.Save(new JsonObject { ["name"] = "Mine" });
+        var first = _box.Themes.AddPicture(id, _box.Picture("a/skin.png", 90, 20));
+        var same = _box.Themes.AddPicture(id, _box.Picture("b/skin.png", 90, 20));
+        var other = _box.Themes.AddPicture(id, _box.Picture("c/skin.png", 90, 30));
+
+        Assert.Equal(("skin.png", "skin.png", "skin-2.png"), (first, same, other));
+    }
+
+    [Fact]
     public void An_imported_look_cannot_put_files_anywhere_else()
     {
         var file = _box.At("bad.w0rmtheme");

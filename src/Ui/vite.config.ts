@@ -14,7 +14,7 @@ function devData(): Plugin {
   const json = (value: unknown) => Buffer.from(JSON.stringify(value));
 
   const builtIn = () => readdirSync(join(root, 'themes')).filter((f) => f.endsWith('.json')).sort()
-    .map((f) => ({ ...JSON.parse(readFileSync(join(root, 'themes', f), 'utf8')), builtIn: true }));
+    .map((f) => ({ ...JSON.parse(readFileSync(join(root, 'themes', f), 'utf8')), builtIn: true })).sort((a, b) => a.order - b.order);
   const own = () => (existsSync(join(data, 'themes')) ? readdirSync(join(data, 'themes')) : [])
     .map((id) => ({ ...JSON.parse(readFileSync(join(data, 'themes', id, 'theme.json'), 'utf8')), id }));
 

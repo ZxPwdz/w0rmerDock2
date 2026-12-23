@@ -6,13 +6,13 @@ import { resolve } from 'node:path';
 import { after, afterEach, before, beforeEach } from 'node:test';
 import { startBrowser, wait } from './page.mjs';
 
-const address = 'http://localhost:5199/';
+export const address = 'http://localhost:5199/';
 export const WIDTH = 1300, HEIGHT = 680;
 export const app = (name) => ({ id: name.toLowerCase(), kind: 'app', name, target: `C:\\Apps\\${name}.exe` });
 export const folder = (name, ...apps) => ({ id: name.toLowerCase(), kind: 'folder', name, items: apps.map(app) });
 
 /** Uses the development server that is already running, or starts one. Returns how to stop it. */
-async function startServer() {
+export async function startServer() {
   const answers = () => fetch(address).then(() => true, () => false);
   if (await answers()) return () => {};
   const server = spawn('npm', ['run', 'dev'], { cwd: resolve(import.meta.dirname, '../../src/Ui'), shell: true, stdio: 'ignore' });

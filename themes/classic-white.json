@@ -1,6 +1,7 @@
 {
   "id": "classic-white",
   "name": "Classic White",
+  "order": 8,
   "accent": "#ffffff",
   "frameTint": 0.25,
   "innerGlow": 0.16

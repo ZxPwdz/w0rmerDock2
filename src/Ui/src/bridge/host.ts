@@ -31,6 +31,8 @@ export interface Calls {
   'library.addFolder': [void, boolean];
   'theme.preview': [{ theme: Theme | null }, void];
   'theme.save': [{ theme: Partial<Theme> }, string];
+  /** A copy under another name, pictures included. Answers with its id. */
+  'theme.copy': [{ id: string; name: string }, string];
   'theme.delete': [{ id: string }, void];
   'theme.export': [{ id: string }, boolean];
   'theme.import': [void, string | undefined];

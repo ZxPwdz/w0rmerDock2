@@ -213,6 +213,8 @@ export type Field =
 
 export interface Section {
   title: string;
+  /** Which of the studio's two columns it goes in. */
+  side: 'left' | 'right';
   fields: Field[];
   /** Whether the section makes sense for this look at all. */
   when?: (t: Theme) => boolean;
@@ -229,6 +231,7 @@ const live = (t: Theme) => !t.skin;
 export const sections: Section[] = [
   {
     title: 'Colour',
+    side: 'left',
     when: live,
     fields: [
       colour('accent', 'Accent'),
@@ -239,30 +242,54 @@ export const sections: Section[] = [
     ],
   },
   {
+    title: 'Colours of menus and folders',
+    side: 'left',
+    when: (t) => !!t.skin,
+    fields: [
+      colour('accent', 'Accent'),
+      colour('accent2', 'Second accent'),
+      { key: 'accentFlow', label: 'Blend', kind: 'choice', options: [['across', 'Left to right'], ['down', 'Top to bottom']] },
+      colour('textColor', 'Names'),
+    ],
+  },
+  {
     title: 'Glow and light',
+    side: 'right',
     when: live,
     fields: [
       pixels('glow', 'Glow size', 0, 48),
       amount('glowStrength', 'Glow strength'),
       amount('innerGlow', 'Inner glow'),
-      amount('innerEnds', 'Inner glow only at the ends'),
+      amount('innerEnds', 'Only at the ends'),
       amount('breathe', 'Breathing', 'The glow swells and fades'),
       amount('lightTop', 'Top edge light'),
       amount('lightBottom', 'Bottom edge light'),
       amount('lightSides', 'Side lights'),
-      amount('focus', 'Gather light in the middle'),
+      amount('focus', 'Gather in the middle'),
       amount('heat', 'White-hot edges'),
-      amount('sheen', 'Light follows the mouse'),
+      amount('sheen', 'Follow the mouse'),
+    ],
+  },
+  {
+    title: 'Living effects',
+    side: 'right',
+    when: live,
+    fields: [
+      amount('runner', 'Running light', 'Races around the edge'),
+      amount('scan', 'Scanning beam'),
+      amount('energy', 'Plasma'),
+      amount('embers', 'Embers'),
     ],
   },
   {
     title: 'Body',
+    side: 'left',
     when: live,
     fields: [
       { key: 'material', label: 'Material', kind: 'choice', options: [['solid', 'Solid'], ['glass', 'Glass'], ['carbon', 'Carbon'], ['metal', 'Metal']] },
       colour('fillTop', 'Top'),
       colour('fillBottom', 'Bottom'),
-      amount('fillOpacity', 'Opacity', 'For glass: how strongly it is tinted'),
+      amount('fillOpacity', 'Opacity', 'With glass, the strength of its tint'),
       amount('fillTint', 'Tint with accent'),
       { key: 'pattern', label: 'Pattern', kind: 'choice', options: [['none', 'None'], ['grid', 'Grid'], ['hex', 'Hexagons'], ['lines', 'Lines'], ['dots', 'Dots']] },
       amount('patternStrength', 'Pattern strength'),
@@ -270,6 +297,7 @@ export const sections: Section[] = [
   },
   {
     title: 'Glass',
+    side: 'left',
     when: (t) => live(t) && t.material === 'glass',
     fields: [
       pixels('blur', 'Blur', 0, 40),
@@ -278,7 +306,33 @@ export const sections: Section[] = [
     ],
   },
   {
+    title: 'Icon plates',
+    side: 'right',
+    fields: [
+      {
+        key: 'plate', label: 'Style', kind: 'choice',
+        options: [['classic', 'Classic'], ['glass', 'Glass'], ['outline', 'Outline'], ['metal', 'Metal'], ['none', 'None'], ['picture', 'My own pictures']],
+      },
+      colour('plateColor', 'Colour'),
+      { key: 'plateRadius', label: 'Corner size', kind: 'range', min: 0, max: 0.5, step: 0.01, unit: '%' },
+      amount('plateEdge', 'Accent edge'),
+      amount('gloss', 'Gloss'),
+      { key: 'iconSize', label: 'Icon size', kind: 'range', min: 0.5, max: 1.2, step: 0.01, unit: '%' },
+      { key: 'fillTiles', label: 'Square icons fill the plate', kind: 'toggle' },
+    ],
+  },
+  {
+    title: 'My plate pictures',
+    side: 'right',
+    when: (t) => t.plate === 'picture',
+    fields: [
+      { key: 'plateBack', label: 'Behind the icon', kind: 'picture' },
+      { key: 'plateFront', label: 'Over the icon', kind: 'picture' },
+    ],
+  },
+  {
     title: 'Shape and frame',
+    side: 'left',
     when: live,
     fields: [
       { key: 'shape', label: 'Corners', kind: 'choice', options: [['round', 'Round'], ['squircle', 'Smooth'], ['cut', 'Cut']] },
@@ -297,6 +351,7 @@ export const sections: Section[] = [
   },
   {
     title: 'Details',
+    side: 'right',
     when: live,
     fields: [
       pixels('brackets', 'Corner brackets', 0, 80),
@@ -304,44 +359,13 @@ export const sections: Section[] = [
     ],
   },
   {
-    title: 'Living effects',
-    when: live,
-    fields: [
-      amount('runner', 'Running light', 'Races around the edge'),
-      amount('scan', 'Scanning beam'),
-      amount('energy', 'Plasma'),
-      amount('embers', 'Embers'),
-    ],
-  },
-  {
-    title: 'Icon plates',
-    fields: [
-      {
-        key: 'plate', label: 'Style', kind: 'choice',
-        options: [['classic', 'Classic'], ['glass', 'Glass'], ['outline', 'Outline'], ['metal', 'Metal'], ['none', 'None'], ['picture', 'My own pictures']],
-      },
-      colour('plateColor', 'Colour'),
-      { key: 'plateRadius', label: 'Corner size', kind: 'range', min: 0, max: 0.5, step: 0.01, unit: '%' },
-      amount('plateEdge', 'Accent edge'),
-      amount('gloss', 'Gloss'),
-      { key: 'iconSize', label: 'Icon size', kind: 'range', min: 0.5, max: 1.2, step: 0.01, unit: '%' },
-      { key: 'fillTiles', label: 'Square icons fill the plate', kind: 'toggle' },
-    ],
-  },
-  {
-    title: 'My plate pictures',
-    when: (t) => t.plate === 'picture',
-    fields: [
-      { key: 'plateBack', label: 'Behind the icon', kind: 'picture' },
-      { key: 'plateFront', label: 'Over the icon', kind: 'picture' },
-    ],
-  },
-  {
     title: 'Skin picture',
+    side: 'left',
     fields: [{ key: 'skin', label: 'Photoshop skin', kind: 'picture', hint: 'Its corners keep their shape at any width' }],
   },
   {
     title: 'Text',
+    side: 'right',
     fields: [
       { key: 'font', label: 'Font', kind: 'choice', options: [['Segoe UI', 'Segoe UI'], ['Bahnschrift', 'Bahnschrift'], ['Consolas', 'Consolas'], ['Georgia', 'Georgia']] },
     ],

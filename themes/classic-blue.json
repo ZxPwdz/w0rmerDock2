@@ -1,6 +1,7 @@
 {
   "id": "classic-blue",
   "name": "Classic Blue",
+  "order": 6,
   "accent": "#00d2ff",
   "frameTint": 0.27,
   "innerGlow": 0.16,

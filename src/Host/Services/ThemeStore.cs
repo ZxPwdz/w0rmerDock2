@@ -21,6 +21,7 @@ public sealed class ThemeStore(AppPaths paths)
         {
             foreach (var file in Directory.GetFiles(paths.BuiltInThemes, "*.json").Order())
                 if (Read(file) is { } theme) { theme["builtIn"] = true; themes.Add(theme); }
+            themes = [.. themes.OrderBy(t => (int?)t["order"] ?? int.MaxValue)];
         }
 
         foreach (var folder in Directory.GetDirectories(paths.UserThemes).Order())
@@ -33,12 +34,26 @@ public sealed class ThemeStore(AppPaths paths)
     {
         theme = (JsonObject)theme.DeepClone();
         theme.Remove("builtIn");
+        theme.Remove("order");
         var id = (string?)theme["id"];
         if (string.IsNullOrEmpty(id) || !IsSafeId(id) || IsBuiltIn(id)) id = FreeId((string?)theme["name"] ?? "My look");
         theme["id"] = id;
         var folder = Directory.CreateDirectory(Path.Combine(paths.UserThemes, id)).FullName;
         File.WriteAllText(Path.Combine(folder, "theme.json"), theme.ToJsonString(DockJson.Options));
         return id;
+    }
+
+    /// <summary>A copy under another name, pictures included. Returns its id.</summary>
+    public string Copy(string id, string name)
+    {
+        var theme = List().FirstOrDefault(t => (string?)t["id"] == id) ?? throw new ArgumentException("Unknown look.", nameof(id));
+        var copy = FreeId(name);
+        var folder = Directory.CreateDirectory(Path.Combine(paths.UserThemes, copy)).FullName;
+        if (!IsBuiltIn(id))
+            foreach (var file in Directory.GetFiles(Path.Combine(paths.UserThemes, id))) File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
+        theme["id"] = copy;
+        theme["name"] = name;
+        return Save(theme);
     }
 
     public void Delete(string id)
@@ -54,10 +69,18 @@ public sealed class ThemeStore(AppPaths paths)
         if (!IsSafeId(id)) throw new ArgumentException("Unknown look.", nameof(id));
         if (!IconService.IsImage(source) || new FileInfo(source).Length > MaxPictureBytes)
             throw new InvalidOperationException("That file isn't a picture the dock can use.");
-        var name = IconService.Slug(Path.GetFileNameWithoutExtension(source)) + Path.GetExtension(source).ToLowerInvariant();
-        File.Copy(source, Path.Combine(Directory.CreateDirectory(Path.Combine(paths.UserThemes, id)).FullName, name), overwrite: true);
+        var folder = Directory.CreateDirectory(Path.Combine(paths.UserThemes, id)).FullName;
+        var (slug, type) = (IconService.Slug(Path.GetFileNameWithoutExtension(source)), Path.GetExtension(source).ToLowerInvariant());
+
+        // Another picture of the same name gets a number: the pages remember pictures by name.
+        var name = slug + type;
+        for (var n = 2; File.Exists(Path.Combine(folder, name)) && !SameContent(source, Path.Combine(folder, name)); n++) name = $"{slug}-{n}{type}";
+        File.Copy(source, Path.Combine(folder, name), overwrite: true);
         return name;
     }
+
+    private static bool SameContent(string a, string b) =>
+        new FileInfo(a).Length == new FileInfo(b).Length && File.ReadAllBytes(a).AsSpan().SequenceEqual(File.ReadAllBytes(b));
 
     public string? PictureFile(string id, string name)
     {

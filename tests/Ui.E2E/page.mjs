@@ -7,10 +7,10 @@ import { dirname, join, resolve } from 'node:path';
 const pictures = resolve(import.meta.dirname, '../../artifacts/ui');
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function findPage(port) {
+async function findPage(port, address = '') {
   for (let i = 0; i < 100; i++) {
     try {
-      const target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page');
+      const target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page' && t.url.includes(address));
       if (target) return target.webSocketDebuggerUrl;
     } catch {}
     await wait(100);
@@ -19,7 +19,7 @@ async function findPage(port) {
 }
 
 /** Connects to a page that is already open, for example the one inside the running dock. */
-export const attach = async (port) => connect(await findPage(port));
+export const attach = async (port, address) => connect(await findPage(port, address));
 
 async function connect(address) {
   const socket = new WebSocket(address);

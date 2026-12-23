@@ -1,6 +1,7 @@
 {
   "id": "neon-hud",
   "name": "Neon HUD",
+  "order": 3,
   "accent": "#00f0ff",
   "accent2": "#ff2bd6",
   "shape": "cut",
@@ -9,7 +10,7 @@
   "padY": 20,
   "fillTop": "#06141a",
   "fillBottom": "#05060d",
-  "fillOpacity": 0.86,
+  "fillOpacity": 0.93,
   "fillTint": 0.1,
   "pattern": "grid",
   "patternStrength": 0.34,

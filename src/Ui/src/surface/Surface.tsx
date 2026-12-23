@@ -2,9 +2,10 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type
 import type { Rect } from '../dock/layout';
 import { SKIN_HEIGHT } from '../dock/layout';
 import { useStore, wantWallpaper } from '../model/store';
-import { reach, type Theme } from '../theme/theme';
+import type { Theme } from '../theme/theme';
 import { loadSkin, type Skin } from './skin';
 import { SurfaceView } from './view';
+import './surface.css';
 
 export interface SurfaceHandle {
   /** Moves the body without going through React. */
@@ -18,12 +19,11 @@ interface Props {
   body: Rect;
   /** Icon size, which decides how large a skin's corners are drawn. */
   size: number;
-  /**
-   * With a handle, whoever holds it decides where the body is, from left to right. "body" then only starts it off, and
-   * the canvas covers "span", so that it never has to be resized while things move.
-   */
   handle?: Ref<SurfaceHandle>;
-  span?: number;
+  /** Whoever holds the handle decides where the body is, from left to right. "body" then only starts it off. */
+  moves?: boolean;
+  /** Which spot of the wallpaper lies at the top left, for glass. The dock's window starts where the picture does. */
+  wallAt?: { x: number; y: number };
 }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -33,7 +33,9 @@ export function Surface(props: Props) {
   return props.theme.skin ? <SkinSurface {...props} /> : <LiveSurface {...props} />;
 }
 
-function LiveSurface({ theme, body, span, handle }: Props) {
+const START = { x: 0, y: 0 };
+
+function LiveSurface({ theme, body, moves, handle, wallAt = START }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<SurfaceView>(null);
   const current = useRef(body);
@@ -42,18 +44,9 @@ function LiveSurface({ theme, body, span, handle }: Props) {
   const wallpaper = useStore((s) => s.wallpaper);
   const [failed, setFailed] = useState(false);
 
-  const r = reach(theme);
-  const field = {
-    x: span ? 0 : Math.floor(body.x - r.side), y: Math.floor(body.y - r.top),
-    width: span ?? Math.ceil(body.width + 2 * r.side) + 1, height: Math.ceil(body.height + r.top + r.bottom) + 1,
-  };
-  const fieldNow = useRef(field);
-  fieldNow.current = field;
-
   const place = (to: Rect) => {
     current.current = to;
-    const f = fieldNow.current;
-    view.current?.place(f.width, f.height, { ...to, x: to.x - f.x, y: to.y - f.y }, f);
+    view.current?.place(to, wallAt);
   };
 
   useImperativeHandle(handle, () => ({
@@ -65,7 +58,7 @@ function LiveSurface({ theme, body, span, handle }: Props) {
   }));
 
   useLayoutEffect(() => {
-    const v = (view.current = new SurfaceView(canvas.current!));
+    const v = (view.current = new SurfaceView(canvas.current!, moves));
     setFailed(!v.works);
     return () => { v.dispose(); view.current = null; };
   }, []);
@@ -74,19 +67,19 @@ function LiveSurface({ theme, body, span, handle }: Props) {
   useLayoutEffect(() => view.current?.setTheme(theme, effects && !calm.matches), [theme, effects]);
   useLayoutEffect(() => view.current?.setPaused(paused), [paused]);
   useLayoutEffect(() => {
-    const { x, width } = handle ? current.current : body;
+    const { x, width } = moves ? current.current : body;
     place({ ...body, x, width });
-  }, [field.x, field.y, field.width, field.height, body.x, body.y, body.width, body.height]);
+  }, [body.x, body.y, body.width, body.height, wallAt.x, wallAt.y]);
 
   return (
     <>
       {failed && <div className="surface-plain" style={{ left: body.x, top: body.y, width: body.width, height: body.height }} />}
-      <canvas ref={canvas} className="surface" style={{ left: field.x, top: field.y, width: field.width, height: field.height }} />
+      <canvas ref={canvas} className="surface" />
     </>
   );
 }
 
-function SkinSurface({ theme, body, size, handle }: Props) {
+function SkinSurface({ theme, body, size, handle, moves }: Props) {
   const element = useRef<HTMLDivElement>(null);
   const [skin, setSkin] = useState<Skin | null>(null);
   const current = useRef(body);
@@ -103,7 +96,7 @@ function SkinSurface({ theme, body, size, handle }: Props) {
   }, [theme.id, theme.skin]);
 
   useImperativeHandle(handle, () => ({ place, point: () => {} }));
-  useLayoutEffect(() => place(handle ? current.current : body), [skin, body.x, body.width]);
+  useLayoutEffect(() => place(moves ? current.current : body), [skin, body.x, body.width]);
 
   const box: CSSProperties = { top: body.y, height: body.height };
   if (!skin) return <div ref={element} className="surface" style={box} />;

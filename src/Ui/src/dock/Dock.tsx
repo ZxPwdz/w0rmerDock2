@@ -167,7 +167,7 @@ export function Dock() {
   return (
     <div className="dock" style={themeStyle(theme)} data-edge={edge} data-dragging={holding || undefined}
       onPointerMove={point} onPointerLeave={() => point(null)} onPointerDown={press} onContextMenu={showMenu}>
-      <Surface theme={theme} body={bar.bar} size={bar.size} handle={surface} span={room.width} />
+      <Surface theme={theme} body={bar.bar} size={bar.size} handle={surface} moves />
       {theme.tag && !theme.skin && <div ref={tag} className="tag">{theme.tag}</div>}
       {config.showSystemInfo && <SystemInfo bar={bar.bar} edge={edge} />}
       {!slots.length && (

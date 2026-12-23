@@ -1,18 +1,24 @@
-import { isAnimated, type Theme } from '../theme/theme';
-import { SurfaceRenderer, type Body, type Wallpaper } from './renderer';
+import type { Rect } from '../dock/layout';
+import { isAnimated, reach, type Theme } from '../theme/theme';
+import { SurfaceRenderer, type Wallpaper } from './renderer';
 
-const FRAME = 1000 / 30; // plenty for slow light, at half the cost of a smooth 60
+/** Slow light looks as good at 20 frames a second as at 60, for a third of the cost. Light that travels needs more. */
+const frameTime = (t: Theme) => 1000 / (t.runner > 0 || t.scan > 0 ? 30 : 20);
+
+/** The canvas of a body that moves is this much wider on both sides, or it would have to be resized at every step. */
+const SLACK = 64;
 
 /**
  * Keeps one canvas up to date while doing as little as possible: a still look is drawn once and then costs nothing,
- * a moving one runs at 30 frames a second, and nothing at all happens while the dock is covered.
+ * a moving one is drawn only as often as it needs, and nothing at all happens while the dock is covered.
  */
 export class SurfaceView {
   private readonly renderer: SurfaceRenderer;
+  private readonly slack: number;
   private theme: Theme | null = null;
-  private body: Body = { x: 0, y: 0, width: 0, height: 0 };
-  private size = { width: 0, height: 0 };
-  private origin = { x: 0, y: 0 };
+  private body: Rect | null = null;
+  private wallAt = { x: 0, y: 0 };
+  private box: Rect | null = null;
   private wallpaper: Wallpaper | null = null;
   private mouse = { x: 0, y: 0, near: 0, over: false };
   private paused = false;
@@ -22,7 +28,8 @@ export class SurfaceView {
   private last = 0;
   private time = 0;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(private readonly canvas: HTMLCanvasElement, moves = false) {
+    this.slack = moves ? SLACK : 0;
     this.renderer = new SurfaceRenderer(canvas, () => this.redraw());
   }
 
@@ -46,11 +53,10 @@ export class SurfaceView {
     if (this.theme?.material === 'glass') this.redraw();
   }
 
-  /** Canvas size, the body on it, and where the canvas lies in the window. */
-  place(width: number, height: number, body: Body, origin: { x: number; y: number }) {
-    this.size = { width, height };
+  /** Where the body is, and which spot of the wallpaper lies at 0, 0. The canvas goes wherever that takes it. */
+  place(body: Rect, wallAt: { x: number; y: number }) {
     this.body = body;
-    this.origin = origin;
+    this.wallAt = wallAt;
     this.redraw();
   }
 
@@ -69,25 +75,41 @@ export class SurfaceView {
     this.frame = requestAnimationFrame(this.draw);
   }
 
+  /** The canvas lies only where the look reaches, because all of it is put on the screen again with every frame. */
+  private fit(theme: Theme, body: Rect): Rect {
+    const r = reach(theme), old = this.box;
+    const from = Math.floor(body.x - r.side), to = Math.ceil(body.x + body.width + r.side) + 1;
+    const y = Math.floor(body.y - r.top), height = Math.ceil(body.height + r.top + r.bottom) + 1;
+    if (old && old.y === y && old.height === height && old.x <= from && old.x + old.width >= to
+      && old.width - (to - from) <= 4 * this.slack) return old;
+
+    const box = (this.box = { x: from - this.slack, y, width: to - from + 2 * this.slack, height });
+    Object.assign(this.canvas.style, { left: `${box.x}px`, top: `${y}px`, width: `${box.width}px`, height: `${height}px` });
+    return box;
+  }
+
   private readonly draw = (now: number) => {
     this.frame = 0;
-    if (!this.theme || !this.size.width) return;
+    const { theme, body, mouse, wallAt } = this;
+    if (!theme || !body) return;
     const seconds = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     if (this.moving) this.time += seconds;
 
     // The highlight fades in and out rather than snapping to the mouse.
-    const target = this.mouse.over ? 1 : 0;
-    this.mouse.near += (target - this.mouse.near) * (1 - Math.exp(-seconds * 9));
-    if (Math.abs(target - this.mouse.near) < 0.01) this.mouse.near = target;
+    const target = mouse.over ? 1 : 0;
+    mouse.near += (target - mouse.near) * (1 - Math.exp(-seconds * 9));
+    if (Math.abs(target - mouse.near) < 0.01) mouse.near = target;
 
-    this.renderer.draw(this.size.width, this.size.height, devicePixelRatio, {
-      theme: this.theme, body: this.body, time: this.time, mouse: this.mouse, wallpaper: this.wallpaper, origin: this.origin,
+    const box = this.fit(theme, body);
+    this.renderer.draw(box.width, box.height, devicePixelRatio, {
+      theme, time: this.time, mouse, wallpaper: this.wallpaper,
+      body: { ...body, x: body.x - box.x, y: body.y - box.y }, origin: { x: box.x + wallAt.x, y: box.y + wallAt.y },
     });
 
     if (this.paused) return;
-    if (this.mouse.near !== target) this.redraw();
-    else if (this.moving) this.timer = window.setTimeout(() => { this.timer = 0; this.redraw(); }, FRAME - 6);
+    if (mouse.near !== target) this.redraw();
+    else if (this.moving) this.timer = window.setTimeout(() => { this.timer = 0; this.redraw(); }, frameTime(theme) - 6);
   };
 
   dispose() {

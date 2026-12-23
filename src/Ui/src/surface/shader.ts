@@ -39,6 +39,9 @@ out vec4 result;
 
 const float PI = 3.14159265, TAU = 6.2831853;
 
+/** pow(x, 2.) is undefined for negative x, and some graphics drivers take that literally. */
+float sq(float x) { return x * x; }
+
 // ---- noise ----------------------------------------------------------------------------------------------------------
 
 float hash(vec2 p) {
@@ -54,9 +57,9 @@ float noise(vec2 p) {
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 
-float clouds(vec2 p) {
+float clouds(vec2 p, int layers) {
   float sum = 0., size = .5;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < layers; i++) {
     sum += size * noise(p);
     p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1;
     size *= .5;
@@ -137,7 +140,7 @@ vec3 weave(vec2 p, vec2 uv) {
   float k = mod(cell.x + cell.y, 4.);
   bool upright = k < 2.;
   float along = (mod(k, 2.) + (upright ? f.y : f.x)) * .5, across = upright ? f.x : f.y;
-  float round = sqrt(max(0., 1. - pow(2. * across - 1., 2.) * .9));
+  float round = sqrt(max(0., 1. - sq(2. * across - 1.) * .9));
   float dip = .35 + .65 * sin(PI * along);
   float fibre = .9 + .1 * sin(across * TAU * 3.);
   float lit = upright ? 1.15 - .75 * along : .5 + .25 * along; // the two directions catch the light differently
@@ -185,8 +188,8 @@ vec2 plasma(vec2 p) {
   vec2 fromMouse = p - uMouse.xy;
   float pull = exp(-dot(fromMouse, fromMouse) / 7000.) * uMouse.z;
   vec2 q = p * vec2(.0085, .017) - fromMouse * pull * .006;
-  vec2 warp = vec2(clouds(q + vec2(t, 0.)), clouds(q * 1.2 + vec2(4.7, -t)));
-  float f = clouds(q * 1.5 + 2.4 * warp + vec2(t * 1.4, -t * .8));
+  vec2 warp = vec2(clouds(q + vec2(t, 0.), 2), clouds(q * 1.2 + vec2(4.7, -t), 2)) * 1.25; // finer layers would not show
+  float f = clouds(q * 1.5 + 2.4 * warp + vec2(t * 1.4, -t * .8), 4);
   float threads = pow(1. - abs(2. * f - 1.), 9.);
   float mist = smoothstep(.35, .8, f);
   return vec2(mist, threads * (1. + 2.2 * pull));
@@ -213,7 +216,7 @@ float sparks(vec2 p, float height) {
 void main() {
   vec2 at = vec2(gl_FragCoord.x, uCanvas.y * uDpr - gl_FragCoord.y) / uDpr;
   vec2 p = at - uBody.xy;
-  if (abs(p.x) > uBody.z + 56.) { result = vec4(0.); return; } // the canvas is as wide as the screen, the bar is not
+  if (abs(p.x) > uBody.z + 56.) { result = vec4(0.); return; } // the canvas is wider than the bar
   float d = edge(p);
   float inside = clamp(.5 - d * uDpr, 0., 1.);
   vec2 normal = normalize(vec2(edge(p + vec2(.5, 0)) - edge(p - vec2(.5, 0)), edge(p + vec2(0, .5)) - edge(p - vec2(0, .5))) + 1e-5);
@@ -223,7 +226,7 @@ void main() {
   float flat_ = normal.y * normal.y; // 1 along the top and bottom, 0 along the sides
   float middle = mix(middleY, middleX, flat_);
   float swell = mix(1., .5 - .5 * cos(uTime * TAU / 6.), uBreathe);
-  float follow = exp(-pow((p.x - uMouse.x) / 120., 2.)) * uMouse.z * uSheen;
+  float follow = exp(-sq((p.x - uMouse.x) / 120.)) * uMouse.z * uSheen;
   vec3 accent = accentAt(uv);
   vec3 hot = mix(accent, vec3(1.), uHeat);
 
@@ -258,8 +261,8 @@ void main() {
     } else {
       if (uMaterial > 1.5 && uMaterial < 2.5) fill = fill + weave(p, uv) * .24;
       else if (uMaterial > 2.5) {
-        float sweep = exp(-pow((uv.y - .28) * 3.6, 2.)) + .5 * exp(-pow((uv.y - .86) * 6., 2.));
-        float glint = exp(-pow((p.x - uMouse.x) / 200., 2.)) * uMouse.z * uSheen;
+        float sweep = exp(-sq((uv.y - .28) * 3.6)) + .5 * exp(-sq((uv.y - .86) * 6.));
+        float glint = exp(-sq((p.x - uMouse.x) / 200.)) * uMouse.z * uSheen;
         fill *= .82 + .5 * sweep + .35 * glint + .34 * streaks(p);
       }
       fill = mix(fill, accent * (.35 + .65 * dot(fill, vec3(1.))), uFillTint * middleX);
@@ -305,7 +308,7 @@ void main() {
       vec3 frame = mix(uFrameTop, uFrameBottom, uv.y);
       if (uBrushed > 0.) {
         vec2 grain = abs(normal.x) > .7 ? p.yx : p;
-        float glint = exp(-pow((p.x - uMouse.x) / 160., 2.)) * uMouse.z * uSheen;
+        float glint = exp(-sq((p.x - uMouse.x) / 160.)) * uMouse.z * uSheen;
         frame *= 1. + uBrushed * (.75 * streaks(grain * vec2(1., 1.4)) + .35 * sin(uv.x * 9. + 1.) * .5 + glint * .9);
       }
       frame = mix(frame, accent, uFrameTint * middle * mix(.5 + .5 * in_, 1. - .4 * in_, flat_)); // stronger next to the light

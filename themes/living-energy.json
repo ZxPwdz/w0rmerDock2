@@ -1,6 +1,7 @@
 {
   "id": "living-energy",
   "name": "Living Energy",
+  "order": 4,
   "accent": "#ff5a1f",
   "accent2": "#ff1f4b",
   "shape": "round",

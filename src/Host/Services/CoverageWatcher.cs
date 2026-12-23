@@ -1,16 +1,19 @@
+using System.Runtime.InteropServices;
 using W0rmerDock.Native;
 
 namespace W0rmerDock.Services;
 
 /// <summary>
 /// Notices when nobody can see the dock, so effects can stop: another window lies over it, a game fills the screen,
-/// or the PC is locked. Looks once a second, which costs next to nothing.
+/// the PC is locked, or the screen has switched itself off. Looks once a second, which costs next to nothing.
 /// </summary>
-public sealed class CoverageWatcher : IDisposable
+public sealed class CoverageWatcher : NativeWindow, IDisposable
 {
     private readonly Form _dock;
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
+    private readonly IntPtr _screenPower;
     private bool _locked;
+    private bool _screenOff;
 
     public CoverageWatcher(Form dock)
     {
@@ -18,6 +21,8 @@ public sealed class CoverageWatcher : IDisposable
         _timer.Tick += (_, _) => Look();
         _timer.Start();
         Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
+        CreateHandle(new CreateParams { Parent = new IntPtr(-3) }); // message-only window
+        _screenPower = RegisterPowerSettingNotification(Handle, ConsoleDisplayState, 0);
     }
 
     /// <summary>Where the bar is, in screen pixels.</summary>
@@ -37,11 +42,23 @@ public sealed class CoverageWatcher : IDisposable
         if (_dock.IsHandleCreated) _dock.BeginInvoke(Look);
     }
 
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == Win32.WM_POWERBROADCAST && m.WParam == Win32.PBT_POWERSETTINGCHANGE)
+        {
+            // What was asked for (16 bytes), a length (4), then the state: 0 is off, 1 on, 2 dimmed.
+            _screenOff = Marshal.ReadInt32(m.LParam, 20) == 0;
+            Look();
+        }
+
+        base.WndProc(ref m);
+    }
+
     public void Look()
     {
         if (!_dock.IsHandleCreated) return;
         var fullscreen = IsFullscreen(Win32.GetForegroundWindow());
-        var hidden = _locked || (!Bar.IsEmpty && !SomePartShows());
+        var hidden = _locked || _screenOff || (!Bar.IsEmpty && !SomePartShows());
         if (hidden == Hidden && fullscreen == Fullscreen) return;
         (Hidden, Fullscreen) = (hidden, fullscreen);
         Changed?.Invoke();
@@ -77,5 +94,12 @@ public sealed class CoverageWatcher : IDisposable
     {
         Microsoft.Win32.SystemEvents.SessionSwitch -= OnSessionSwitch;
         _timer.Dispose();
+        UnregisterPowerSettingNotification(_screenPower);
+        DestroyHandle();
     }
+
+    private static readonly Guid ConsoleDisplayState = new("6fe69556-704a-47a0-8f24-c28d936fda47");
+
+    [DllImport("user32.dll")] private static extern IntPtr RegisterPowerSettingNotification(IntPtr hwnd, in Guid setting, uint flags);
+    [DllImport("user32.dll")] private static extern bool UnregisterPowerSettingNotification(IntPtr registration);
 }

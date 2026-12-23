@@ -1,6 +1,7 @@
 {
   "id": "carbon-metal",
   "name": "Carbon and Metal",
+  "order": 5,
   "accent": "#ff2a2a",
   "shape": "round",
   "radius": 12,

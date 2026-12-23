@@ -55,6 +55,7 @@ export class SurfaceRenderer {
   private uniforms = new Map<string, { at: WebGLUniformLocation; type: number }>();
   private wallTexture: WebGLTexture | null = null;
   private wallKey = '';
+  private look: Theme | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement | OffscreenCanvas, onRestored?: () => void) {
     this.start();
@@ -97,6 +98,7 @@ export class SurfaceRenderer {
 
     this.wallTexture = gl.createTexture();
     this.wallKey = '';
+    this.look = null;
     this.gl = gl;
   }
 
@@ -146,7 +148,7 @@ export class SurfaceRenderer {
     const { theme, body, wallpaper } = scene;
     const useWall = theme.material === 'glass' && wallpaper;
     if (useWall) this.loadWallpaper(wallpaper, theme.blur);
-    this.set(themeUniforms(theme));
+    if (theme !== this.look) this.set(themeUniforms((this.look = theme)));
     this.set({
       uCanvas: [w / dpr, h / dpr], uDpr: dpr, uTime: scene.time,
       uBody: [body.x + body.width / 2, body.y + body.height / 2, body.width / 2, body.height / 2],

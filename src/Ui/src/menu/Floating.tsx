@@ -6,7 +6,8 @@ import type { Rect } from '../dock/layout';
 import { useRoom } from '../dock/room';
 import type { Edge } from '../model/config';
 
-const SHADOW = 26;
+/** How far the shadow of a card reaches, see ui.css. */
+const SHADOW = { side: 25, top: 17, bottom: 33 };
 
 interface Props {
   name: string;

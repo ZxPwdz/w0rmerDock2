@@ -135,6 +135,12 @@ public sealed class DockApp : ApplicationContext
             Tell("themes", _themes.List());
             return id;
         });
+        page.On("theme.copy", args =>
+        {
+            var id = _themes.Copy(args.Text("id")!, args.Text("name")!);
+            Tell("themes", _themes.List());
+            return id;
+        });
         page.On("theme.delete", args => { _themes.Delete(args.Text("id")!); Tell("themes", _themes.List()); });
         page.On("theme.export", args => ExportLook(args.Text("id")!));
         page.On("theme.import", _ => ImportLook());

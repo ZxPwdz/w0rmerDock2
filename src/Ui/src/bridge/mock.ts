@@ -36,6 +36,13 @@ other.onmessage = ({ data }) => {
   emit(data.event, data.data);
 };
 
+const freeId = (name: string) => {
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  let id = slug;
+  for (let n = 2; themes.some((t) => t.id === id); n++) id = `${slug}-${n}`;
+  return id;
+};
+
 const answers: { [M in keyof Calls]?: (args: Exclude<Calls[M][0], void>) => Calls[M][1] | Promise<Calls[M][1]> } = {
   'init': () => ({
     config, themes: themes as never, missing: config.items.filter((i) => /Cursor|Warp|GunzL/.test(i.name)).map((i) => i.id),
@@ -47,15 +54,21 @@ const answers: { [M in keyof Calls]?: (args: Exclude<Calls[M][0], void>) => Call
   'library.list': () => get<LibraryIcon[]>('/dev/library'),
   'theme.preview': ({ theme }) => tell('preview', theme),
   'theme.save': ({ theme }) => {
-    const known = themes.find((t) => t.id === theme.id && !t.builtIn);
-    const id = known ? (theme.id as string) : `${theme.id || 'look'}-${themes.length}`;
-    if (known) Object.assign(known, theme);
-    else themes.push({ ...theme, id, builtIn: undefined });
+    const at = themes.findIndex((t) => t.id === theme.id && !t.builtIn);
+    const id = at >= 0 ? theme.id! : freeId(theme.name!);
+    themes.splice(at >= 0 ? at : themes.length, 1, { ...theme, id });
     tell('themes', [...themes], true);
     return id;
   },
+  'theme.copy': ({ id, name }) => {
+    const copy = freeId(name);
+    themes.push({ ...themes.find((t) => t.id === id), id: copy, name, builtIn: undefined });
+    tell('themes', [...themes], true);
+    return copy;
+  },
   'theme.delete': ({ id }) => { themes.splice(themes.findIndex((t) => t.id === id), 1); tell('themes', [...themes], true); },
   'wallpaper.get': () => 'wallpaper',
+  'app.autostart': ({ on }) => tell('state', { autostart: on }, true),
   'studio.open': () => void window.open('studio.html'),
 };
 
@@ -75,5 +88,6 @@ Object.assign(window, {
   hostCalls: calls,
   hostAnswers: answers,
   hostConfig: config,
+  hostThemes: themes,
   emitHost: (event: keyof Events, data: unknown) => emit(event, event === 'config' ? Object.assign(config, data) && { ...config } : data),
 });

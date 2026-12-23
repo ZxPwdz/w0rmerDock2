@@ -6,7 +6,7 @@ import type { Config } from '../model/config';
 import { Plate, themeStyle } from '../plate/Plate';
 import type { Wallpaper } from '../surface/renderer';
 import { SurfaceView } from '../surface/view';
-import { completeTheme, reach, type Theme } from '../theme/theme';
+import { completeTheme, type Theme } from '../theme/theme';
 
 const query = new URLSearchParams(location.search);
 const STRIP = 200;
@@ -18,14 +18,13 @@ function Row({ theme, config, wall }: { theme: Theme; config: Config; wall: Wall
   const size = 52, gap = 10;
   const width = icons.length * (size + gap) - gap + 2 * theme.padX, height = size + 2 * theme.padY;
   const x = Math.round((1920 - width) / 2), y = Math.round((STRIP - height) / 2);
-  const m = reach(theme), margin = Math.max(m.side, m.top, m.bottom);
 
   useEffect(() => {
     if (theme.skin) return;
     const v = (view.current = new SurfaceView(canvas.current!));
     v.setWallpaper(wall);
     v.setTheme(theme, query.get('still') === null);
-    v.place(width + 2 * margin, height + 2 * margin, { x: margin, y: margin, width, height }, { x: x - margin, y: 680 - STRIP + y - margin });
+    v.place({ x, y, width, height }, { x: 0, y: 680 - STRIP });
     return () => v.dispose();
   }, [theme, wall]);
 
@@ -38,7 +37,7 @@ function Row({ theme, config, wall }: { theme: Theme; config: Config; wall: Wall
     <div style={{ ...themeStyle(theme), position: 'relative', width: 1920, height: STRIP, overflow: 'hidden', background: `url(wallpaper) 0 ${STRIP - 680}px` }}
       onPointerMove={point} onPointerLeave={() => view.current?.point(null)}>
       <span style={{ position: 'absolute', left: 8, top: 6, font: '13px Segoe UI', color: '#888' }}>{theme.name}</span>
-      {!theme.skin && <canvas ref={canvas} style={{ position: 'absolute', left: x - margin, top: y - margin, width: width + 2 * margin, height: height + 2 * margin }} />}
+      {!theme.skin && <canvas ref={canvas} style={{ position: 'absolute' }} />}
       {icons.map((item, i) => (
         <div key={item.id} style={{ position: 'absolute', left: x + theme.padX + i * (size + gap), top: y + theme.padY, width: size, height: size }}>
           <Plate theme={theme} icon={item.icon} shape={item.iconShape} />

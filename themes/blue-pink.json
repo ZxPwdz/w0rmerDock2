@@ -1,6 +1,7 @@
 {
   "id": "blue-pink",
   "name": "Blue Pink",
+  "order": 9,
   "accent": "#009aff",
   "accent2": "#eb00b0",
   "accentFlow": "down",

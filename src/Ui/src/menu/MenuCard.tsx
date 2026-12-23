@@ -6,7 +6,7 @@ import { Floating } from './Floating';
 import { entriesFor, type Entry } from './entries';
 
 /** The look's colours on a sliver of its bar. */
-export const Swatch = ({ look }: { look: Theme }) => (
+const Swatch = ({ look }: { look: Theme }) => (
   <span className="swatch" style={look.skin
     ? { background: '#0b0b0c', boxShadow: `inset 0 2px ${look.accent}, inset 0 -2px ${look.accent2}` }
     : { background: `linear-gradient(100deg, ${look.accent}, ${look.accent2}) center / 100% 3px no-repeat, linear-gradient(${look.fillTop}, ${look.fillBottom})` }} />

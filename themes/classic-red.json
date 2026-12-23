@@ -1,4 +1,5 @@
 {
   "id": "classic-red",
-  "name": "Classic Red"
+  "name": "Classic Red",
+  "order": 1
 }

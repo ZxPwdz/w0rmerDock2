@@ -37,12 +37,14 @@ internal static class Win32
     public const int WM_XBUTTONDBLCLK = 0x020D;
     public const int WM_MOUSEHWHEEL = 0x020E;
     public const int WM_MOUSELAST = 0x020E;
+    public const int WM_POWERBROADCAST = 0x0218;
     public const int WM_MOUSELEAVE = 0x02A3;
     public const int WM_DPICHANGED = 0x02E0;
     public const int WM_HOTKEY = 0x0312;
 
     public const int HTCLIENT = 1;
     public const int MA_NOACTIVATE = 3;
+    public const int PBT_POWERSETTINGCHANGE = 0x8013;
     public const int MK_ANYBUTTON = 0x0001 | 0x0002 | 0x0010 | 0x0020 | 0x0040;
 
     // ---- z-order -------------------------------------------------------------------------------------------------

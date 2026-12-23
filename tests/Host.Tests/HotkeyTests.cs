@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using W0rmerDock.Models;
 using W0rmerDock.Services;
 
@@ -38,7 +37,7 @@ public sealed class HotkeyTests
 
         var afterRestart = new ConfigStore(box.Paths).Current;
 
-        OnUiThread(() =>
+        UiThread.Run(() =>
         {
             using var hotkeys = new HotkeyService();
             string? pressed = null;
@@ -49,7 +48,7 @@ public sealed class HotkeyTests
             using var other = new HotkeyService();
             Assert.Equal(["app"], other.Apply(afterRestart.Apps));
 
-            SendMessage(hotkeys.Handle, 0x0312, 1, 0);
+            UiThread.SendMessage(hotkeys.Handle, 0x0312, 1, 0);
             Assert.Equal("app", pressed);
         });
     }
@@ -61,7 +60,7 @@ public sealed class HotkeyTests
         {
             Items = [new DockItem { Kind = "folder", Items = [new DockItem { Id = "inside", Hotkey = "Ctrl+Alt+Shift+F23" }] }],
         };
-        OnUiThread(() =>
+        UiThread.Run(() =>
         {
             using var hotkeys = new HotkeyService();
             using var other = new HotkeyService();
@@ -69,16 +68,4 @@ public sealed class HotkeyTests
             Assert.Equal(["inside"], other.Apply(config.Apps));
         });
     }
-
-    private static void OnUiThread(Action test)
-    {
-        Exception? failure = null;
-        var thread = new Thread(() => { try { test(); } catch (Exception ex) { failure = ex; } });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (failure is not null) throw new Xunit.Sdk.XunitException(failure.ToString());
-    }
-
-    [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr w, IntPtr l);
 }

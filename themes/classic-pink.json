@@ -1,5 +1,6 @@
 {
   "id": "classic-pink",
   "name": "Classic Pink",
+  "order": 7,
   "accent": "#ff2bf0"
 }
