@@ -1,0 +1,10 @@
+<Project>
+
+  <!-- The WebView2 package also references its WPF control, which nothing here uses. -->
+  <Target Name="LeaveOutWebView2Wpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+
+</Project>

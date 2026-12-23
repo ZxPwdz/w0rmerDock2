@@ -1,0 +1,15 @@
+# v1 as it was installed (about 1 GB of icon packs)
+/w0rmerdock/
+
+# build output
+node_modules/
+bin/
+obj/
+dist/
+*.user
+.vs/
+
+# local runtime data, captures and throwaway tools
+/artifacts/
+/.scratch/
+data/

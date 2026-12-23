@@ -1,0 +1,15 @@
+<Window x:Class="w0rmerDock.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Dock App" Height="127" Width="1450" WindowStyle="None" AllowsTransparency="True" Background="#00FFFFFF" Topmost="True" ResizeMode="NoResize" AllowDrop="True" xmlns:w0rmerdock="clr-namespace:w0rmerDock;assembly=w0rmerDock" MouseRightButtonUp="Window_MouseRightButtonUp">
+  <Grid Margin="0,0,0,-20">
+    <StackPanel Name="LabelPanel" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-7,0,0">
+      <Label Content="C Drive Space: #" Foreground="#FFFFFFFF" FontSize="13" FontWeight="Bold" Margin="10,0" />
+      <Label Content="GPU Usage: #" Foreground="#FFFFFFFF" FontSize="13" FontWeight="Bold" Margin="40,0" />
+      <Label Content="CPU Usage: #" Foreground="#FFFFFFFF" FontSize="13" FontWeight="Bold" Margin="40,0" />
+    </StackPanel>
+    <Image Name="dockBackground" Source="Resources/dock-jay-pink.png" Stretch="Fill" Height="113" Width="596" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,10,0,0">
+      <UIElement.Effect>
+        <DropShadowEffect x:Name="dockGlowEffect" Color="#FFB4A7F5" ShadowDepth="0" BlurRadius="0" Opacity="1" />
+      </UIElement.Effect>
+    </Image>
+    <Canvas Name="dockCanvas" Background="#00FFFFFF" Height="64" Width="880" HorizontalAlignment="Center" VerticalAlignment="Top" AllowDrop="True" Margin="0,34,0,0" />
+  </Grid>
+</Window>

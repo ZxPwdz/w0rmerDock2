@@ -1,0 +1,5 @@
+<Window x:Class="w0rmerDock.RecordHotkeyWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Record Hotkey" Height="120" Width="300" WindowStartupLocation="CenterOwner" WindowStyle="ToolWindow" xmlns:w0rmerdock="clr-namespace:w0rmerDock;assembly=w0rmerDock">
+  <Grid>
+    <Label Content="Press your desired hotkey..." HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="14" />
+  </Grid>
+</Window>

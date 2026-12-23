@@ -1,0 +1,91 @@
+<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+  <PropertyGroup>
+    <AssemblyName>w0rmerDock</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>True</UseWPF>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>15.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <RootNamespace />
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="recordhotkeywindow.baml" />
+    <None Remove="resources\dock-jay-pink.png" />
+    <None Remove="mainwindow.baml" />
+    <None Remove="w0rmerDock.Resources.Breave.png" />
+    <None Remove="w0rmerDock.Resources.Cheatengine.png" />
+    <None Remove="w0rmerDock.Resources.chrome.png" />
+    <None Remove="w0rmerDock.Resources.Computer.png" />
+    <None Remove="w0rmerDock.Resources.Cyanide.png" />
+    <None Remove="w0rmerDock.Resources.Discord.png" />
+    <None Remove="w0rmerDock.Resources.dock-blue-extended.png" />
+    <None Remove="w0rmerDock.Resources.dock-blue.png" />
+    <None Remove="w0rmerDock.Resources.dock-pink.png" />
+    <None Remove="w0rmerDock.Resources.dock-skin.png" />
+    <None Remove="w0rmerDock.Resources.dock-white.png" />
+    <None Remove="w0rmerDock.Resources.error.png" />
+    <None Remove="w0rmerDock.Resources.Filezilla.png" />
+    <None Remove="w0rmerDock.Resources.firefox_1.png" />
+    <None Remove="w0rmerDock.Resources.firefox_2.png" />
+    <None Remove="w0rmerDock.Resources.Fortnite.png" />
+    <None Remove="w0rmerDock.Resources.icon_background.png" />
+    <None Remove="w0rmerDock.Resources.icon_overlay.png" />
+    <None Remove="w0rmerDock.Resources.Photoshop.png" />
+    <None Remove="w0rmerDock.Resources.Premiere.png" />
+    <None Remove="w0rmerDock.Resources.processhacker.png" />
+    <None Remove="w0rmerDock.Resources.qbittorrent.png" />
+    <None Remove="w0rmerDock.Resources.Rocketleague.png" />
+    <None Remove="w0rmerDock.Resources.settings.png" />
+    <None Remove="w0rmerDock.Resources.steam_1.png" />
+    <None Remove="w0rmerDock.Resources.steam_2.png" />
+    <None Remove="w0rmerDock.Resources.Terminal.png" />
+    <None Remove="w0rmerDock.Resources.Topaz.png" />
+    <None Remove="w0rmerDock.Resources.x64dbg.png" />
+    <None Remove="w0rmerDock.Resources.DockIcon.ico" />
+    <EmbeddedResource Include="recordhotkeywindow.baml" LogicalName="recordhotkeywindow.baml" />
+    <EmbeddedResource Include="resources\dock-jay-pink.png" LogicalName="resources/dock-jay-pink.png" />
+    <EmbeddedResource Include="mainwindow.baml" LogicalName="mainwindow.baml" />
+    <EmbeddedResource Include="w0rmerDock.Resources.Breave.png" LogicalName="w0rmerDock.Resources.Breave.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.Cheatengine.png" LogicalName="w0rmerDock.Resources.Cheatengine.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.chrome.png" LogicalName="w0rmerDock.Resources.chrome.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.Computer.png" LogicalName="w0rmerDock.Resources.Computer.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.Cyanide.png" LogicalName="w0rmerDock.Resources.Cyanide.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.Discord.png" LogicalName="w0rmerDock.Resources.Discord.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.dock-blue-extended.png" LogicalName="w0rmerDock.Resources.dock-blue-extended.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.dock-blue.png" LogicalName="w0rmerDock.Resources.dock-blue.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.dock-pink.png" LogicalName="w0rmerDock.Resources.dock-pink.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.dock-skin.png" LogicalName="w0rmerDock.Resources.dock-skin.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.dock-white.png" LogicalName="w0rmerDock.Resources.dock-white.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.error.png" LogicalName="w0rmerDock.Resources.error.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.Filezilla.png" LogicalName="w0rmerDock.Resources.Filezilla.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.firefox_1.png" LogicalName="w0rmerDock.Resources.firefox_1.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.firefox_2.png" LogicalName="w0rmerDock.Resources.firefox_2.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.Fortnite.png" LogicalName="w0rmerDock.Resources.Fortnite.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.icon_background.png" LogicalName="w0rmerDock.Resources.icon_background.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.icon_overlay.png" LogicalName="w0rmerDock.Resources.icon_overlay.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.Photoshop.png" LogicalName="w0rmerDock.Resources.Photoshop.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.Premiere.png" LogicalName="w0rmerDock.Resources.Premiere.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.processhacker.png" LogicalName="w0rmerDock.Resources.processhacker.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.qbittorrent.png" LogicalName="w0rmerDock.Resources.qbittorrent.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.Rocketleague.png" LogicalName="w0rmerDock.Resources.Rocketleague.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.settings.png" LogicalName="w0rmerDock.Resources.settings.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.steam_1.png" LogicalName="w0rmerDock.Resources.steam_1.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.steam_2.png" LogicalName="w0rmerDock.Resources.steam_2.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.Terminal.png" LogicalName="w0rmerDock.Resources.Terminal.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.Topaz.png" LogicalName="w0rmerDock.Resources.Topaz.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.x64dbg.png" LogicalName="w0rmerDock.Resources.x64dbg.png" />
+    <EmbeddedResource Include="w0rmerDock.Resources.DockIcon.ico" LogicalName="w0rmerDock.Resources.DockIcon.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="LibreHardwareMonitorLib">
+      <HintPath>C:\w0rmerdock_2\LibreHardwareMonitorLib.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>
