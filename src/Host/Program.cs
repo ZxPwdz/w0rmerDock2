@@ -1,7 +1,61 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using W0rmerDock.Services;
+
 namespace W0rmerDock;
 
 internal static class Program
 {
+    private const string RestartedFlag = "--restarted";
+    private static string[] _arguments = [];
+
     [STAThread]
-    private static void Main() => ApplicationConfiguration.Initialize();
+    private static void Main(string[] arguments)
+    {
+        ApplicationConfiguration.Initialize();
+        _arguments = arguments;
+
+        // "--data <folder>" runs a separate dock with its own settings, for trying things out.
+        var at = Array.IndexOf(arguments, "--data");
+        var paths = new AppPaths(AppContext.BaseDirectory, at >= 0 && at + 1 < arguments.Length ? Path.GetFullPath(arguments[at + 1]) : null);
+        Log.Open(paths.Log);
+        Application.ThreadException += (_, e) => Log.Write($"Unexpected: {e.Exception}");
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write($"Fatal: {e.ExceptionObject}");
+
+        // One dock per data folder. Starting it again opens the settings of the one that is running.
+        var name = "w0rmerDock2-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(paths.Data.ToLowerInvariant())))[..12];
+        using var only = new Mutex(false, name);
+        using var knock = new EventWaitHandle(false, EventResetMode.AutoReset, name + "-show");
+        if (!Claim(only, arguments.Contains(RestartedFlag) ? 5000 : 0))
+        {
+            knock.Set();
+            return;
+        }
+
+        try
+        {
+            using var app = new DockApp(paths);
+            var listening = ThreadPool.RegisterWaitForSingleObject(knock, (_, _) => app.ShowYourself(), null, -1, false);
+            Application.Run(app);
+            listening.Unregister(null);
+        }
+        finally
+        {
+            only.ReleaseMutex();
+        }
+    }
+
+    private static bool Claim(Mutex only, int wait)
+    {
+        try { return only.WaitOne(wait); }
+        catch (AbandonedMutexException) { return true; } // the last one crashed; the place is free
+    }
+
+    public static void Restart()
+    {
+        var again = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
+        foreach (var argument in _arguments.Append(RestartedFlag).Distinct()) again.ArgumentList.Add(argument);
+        Process.Start(again)?.Dispose();
+    }
 }

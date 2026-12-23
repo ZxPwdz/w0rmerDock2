@@ -1,0 +1,505 @@
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.Web.WebView2.Core;
+using W0rmerDock.Import;
+using W0rmerDock.Models;
+using W0rmerDock.Services;
+using W0rmerDock.Windows;
+
+namespace W0rmerDock;
+
+/// <summary>Connects the windows, the services and the pages. All of it runs on the one UI thread.</summary>
+public sealed class DockApp : ApplicationContext
+{
+    /// <summary>Room for the bar, a folder panel above it and the icon picker. Only what is drawn counts as window.</summary>
+    private const int WindowHeight = 680;
+
+    private readonly AppPaths _paths;
+    private readonly ConfigStore _store;
+    private readonly ThemeStore _themes;
+    private readonly IconService _icons;
+    private readonly Targets _targets;
+    private readonly V1Importer _importer;
+    private readonly WallpaperService _wallpaper = new();
+    private readonly HotkeyService _hotkeys = new();
+    private readonly Autostart _autostart = new();
+    private readonly Icon? _icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
+    private readonly TrayService _tray;
+    private readonly DockWindow _dock;
+    private readonly CoverageWatcher _coverage;
+    private readonly System.Windows.Forms.Timer _saveSoon = new() { Interval = 400 };
+    private readonly System.Windows.Forms.Timer _systemTimer = new() { Interval = 2000 };
+    private readonly List<WebBridge> _pages = [];
+    private readonly Queue<DateTime> _crashes = new();
+
+    private CoreWebView2Environment _environment = null!;
+    private ContentServer _content = null!;
+    private StudioWindow? _studio;
+    private SystemInfo? _system;
+    private List<string> _missing = [];
+    private List<string> _hotkeysTaken = [];
+    private DateTime _missingChecked;
+    private string? _notice;
+    private bool _wallpaperWanted;
+
+    public DockApp(AppPaths paths)
+    {
+        _paths = paths;
+        _store = new ConfigStore(paths);
+        _themes = new ThemeStore(paths);
+        _icons = new IconService(paths);
+        _targets = new Targets(paths, _icons);
+        _importer = new V1Importer(_targets, _icons, _themes);
+
+        _dock = new DockWindow { Icon = _icon, Layer = _store.Current.Layer };
+        _dock.FormClosed += (_, _) => ExitThread();
+        _dock.ScreenChanged += OnScreenChanged;
+        _dock.DragFromOutside += OnDragFromOutside;
+        _dock.Dismissed += () => Tell("dismiss");
+        _coverage = new CoverageWatcher(_dock);
+        _coverage.Changed += OnCoverageChanged;
+        _hotkeys.Pressed += id => Open(id);
+        _saveSoon.Tick += (_, _) => SaveNow();
+        _systemTimer.Tick += (_, _) => { if (!_coverage.Hidden) Tell("system", _system?.Read()); };
+        _tray = new TrayService(_icon, DescribeTray);
+
+        PlaceDock();
+        _ = _dock.Handle; // create it now, without showing anything yet
+        _dock.BeginInvoke(Start);
+    }
+
+    private async void Start()
+    {
+        try
+        {
+            _autostart.FollowMove();
+            if (_store.IsFirstRun && V1Importer.FindRunningInstall() is { } v1) await ImportAsync(v1);
+
+            // Without this the page flashes white before its transparent background applies.
+            Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "00FFFFFF");
+            _environment = await CoreWebView2Environment.CreateAsync(null, _paths.WebView,
+                new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = false });
+            _content = new ContentServer(_environment, _paths, _themes, _icons, _wallpaper, () => _store.Current.IconFolders);
+
+            await _dock.InitializeAsync(_environment);
+            _dock.PageMessage += Connect(_dock.PostJson, ConnectDock).Receive;
+            _dock.Page!.ProcessFailed += OnPageFailed;
+            _content.Attach(_dock.Page);
+            _dock.Show();
+            _dock.Page.Navigate(ContentServer.Origin + "/index.html");
+            ApplySettings();
+            await CheckTargetsAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"Could not start: {ex}");
+            MessageBox.Show(ex is WebView2RuntimeNotFoundException
+                ? "w0rmerDock needs the Microsoft Edge WebView2 Runtime, which this PC doesn't have. It is a free download from Microsoft."
+                : $"w0rmerDock could not start.\n\n{ex.Message}", "w0rmerDock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            ExitThread();
+        }
+    }
+
+    // ---- what the pages can ask for ------------------------------------------------------------------------------
+
+    private WebBridge Connect(Action<string> post, Action<WebBridge>? extras = null)
+    {
+        var page = new WebBridge(post);
+
+        page.On("init", _ => Snapshot());
+        page.On("config.save", args =>
+        {
+            _store.Merge(JsonNode.Parse(args.GetProperty("patch").GetRawText())!.AsObject());
+            ConfigChanged(changedBy: page);
+        });
+
+        page.On("item.open", args => Open(args.Text("id")!, args.Flag("admin")));
+        page.On("item.reveal", args => { if (Find(args.Text("id"))?.Target is { } target) _targets.Reveal(target); });
+        page.On("pick.apps", async _ => await PickAppsAsync());
+
+        page.On("icon.pick", _ => PickFile("Choose a picture", PictureFilter) is { } file ? _icons.FromImage(file) : null);
+        page.On("icon.use", args => IsInLibrary(args.Text("path")!) ? _icons.FromImage(args.Text("path")!) : null);
+        page.On("icon.original", async args => args.Text("target") is { } t ? await _icons.FromShellAsync(_targets.Locate(t)) : null);
+        page.On("library.list", async _ => await Task.Run(() => IconService.ListLibrary(_store.Current.IconFolders)));
+        page.On("library.addFolder", _ => AddIconFolder());
+
+        page.On("theme.preview", args => TellOthers(page, "preview", args.GetProperty("theme")));
+        page.On("theme.save", args =>
+        {
+            var id = _themes.Save(args.Read<JsonObject>("theme"));
+            Tell("themes", _themes.List());
+            return id;
+        });
+        page.On("theme.delete", args => { _themes.Delete(args.Text("id")!); Tell("themes", _themes.List()); });
+        page.On("theme.export", args => ExportLook(args.Text("id")!));
+        page.On("theme.import", _ => ImportLook());
+        page.On("theme.picture", args =>
+            PickFile("Choose a picture", PictureFilter) is { } file ? _themes.AddPicture(args.Text("id")!, file) : null);
+
+        page.On("wallpaper.get", _ =>
+        {
+            _wallpaperWanted = true;
+            _wallpaper.Update(_dock.Bounds);
+            return WallpaperUrl;
+        });
+
+        page.On("studio.open", _ => OpenStudio());
+        page.On("app.autostart", args => { _autostart.IsOn = args.Flag("on"); Tell("state", new { autostart = _autostart.IsOn }); });
+        page.On("app.importV1", async _ => await PickV1Async());
+        page.On("app.openData", _ => OpenData());
+        page.On("app.quit", _ => ExitThread());
+
+        extras?.Invoke(page);
+        _pages.Add(page);
+        return page;
+    }
+
+    private void ConnectDock(WebBridge page)
+    {
+        page.On("dock.areas", args =>
+        {
+            _dock.SetSolidAreas([.. args.Read<double[][]>("rects").Select(ToPixels)]);
+            if (args.TryGetProperty("bar", out var bar) && bar.ValueKind == JsonValueKind.Array)
+                _coverage.Bar = _dock.RectangleToScreen(ToPixels(args.Read<double[]>("bar")));
+        });
+        page.On("dock.raise", args => _dock.Raised = args.Flag("on"));
+        page.On("dock.keyboard", args => _dock.SetKeyboard(args.Flag("on")));
+    }
+
+    private object Snapshot() => new
+    {
+        config = _store.Current,
+        themes = _themes.List(),
+        missing = _missing,
+        hotkeysTaken = _hotkeysTaken,
+        autostart = _autostart.IsOn,
+        paused = _coverage.Hidden,
+        notice = Interlocked.Exchange(ref _notice, null),
+    };
+
+    private void Tell(string name, object? data = null) => TellOthers(null, name, data);
+
+    private void TellOthers(WebBridge? except, string name, object? data)
+    {
+        foreach (var page in _pages.Where(p => p != except).ToList()) page.Send(name, data);
+    }
+
+    private Rectangle ToPixels(double[] r)
+    {
+        var scale = _dock.DeviceDpi / 96.0;
+        return Rectangle.FromLTRB(
+            (int)Math.Floor(r[0] * scale), (int)Math.Floor(r[1] * scale),
+            (int)Math.Ceiling((r[0] + r[2]) * scale), (int)Math.Ceiling((r[1] + r[3]) * scale));
+    }
+
+    // ---- settings ------------------------------------------------------------------------------------------------
+
+    private void ConfigChanged(WebBridge? changedBy = null)
+    {
+        _saveSoon.Stop();
+        _saveSoon.Start(); // sliders send many changes a second; the disk only needs the last one
+        ApplySettings();
+        TellOthers(changedBy, "config", _store.Current);
+        _ = CheckTargetsAsync();
+    }
+
+    private void SaveNow()
+    {
+        if (!_saveSoon.Enabled) return;
+        _saveSoon.Stop();
+        try { _store.Save(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Write($"Could not save the settings: {ex.Message}");
+            Tell("toast", "Your settings could not be saved. Is the dock's folder write-protected?");
+        }
+    }
+
+    private void ApplySettings()
+    {
+        var config = _store.Current;
+        PlaceDock();
+        if (_dock.Layer != config.Layer) _dock.Layer = config.Layer;
+
+        var taken = _hotkeys.Apply(config.Apps);
+        if (!taken.SequenceEqual(_hotkeysTaken)) Tell("state", new { hotkeysTaken = _hotkeysTaken = taken });
+
+        if (config.ShowSystemInfo == _system is not null) return;
+        _system?.Dispose();
+        _system = config.ShowSystemInfo ? new SystemInfo() : null;
+        _systemTimer.Enabled = config.ShowSystemInfo;
+    }
+
+    private void Change(Action<DockConfig> change)
+    {
+        change(_store.Current);
+        ConfigChanged();
+    }
+
+    // ---- items ---------------------------------------------------------------------------------------------------
+
+    private DockItem? Find(string? id) => _store.Current.Apps.FirstOrDefault(a => a.Id == id);
+
+    private string? Open(string id, bool asAdministrator = false)
+    {
+        if (Find(id) is not { } item) return null;
+        var problem = _targets.Open(item, asAdministrator);
+        if (problem is not null) _ = CheckTargetsAsync(evenIfRecent: true);
+        return problem;
+    }
+
+    private async Task CheckTargetsAsync(bool evenIfRecent = false)
+    {
+        if (!evenIfRecent && DateTime.UtcNow - _missingChecked < TimeSpan.FromSeconds(3)) return;
+        _missingChecked = DateTime.UtcNow;
+        var missing = await _targets.FindMissingAsync(_store.Current.Apps, TimeSpan.FromSeconds(4));
+        if (missing.SequenceEqual(_missing)) return;
+        _missing = missing;
+        Tell("state", new { missing });
+    }
+
+    private async void OnDragFromOutside(ExternalDrag drag)
+    {
+        var scale = _dock.DeviceDpi / 96.0;
+        var at = new { phase = drag.Phase, x = drag.Position.X / scale, y = drag.Position.Y / scale };
+        Tell("drag", at);
+        if (drag.Phase != DragPhase.Drop) return;
+
+        var items = await Task.WhenAll(drag.Items.Select(_targets.CreateItemAsync));
+        Tell("drop", new { at.x, at.y, items });
+    }
+
+    private async Task<DockItem[]> PickAppsAsync()
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Title = "Add to the dock",
+            Filter = "Apps and shortcuts|*.exe;*.lnk;*.url;*.bat;*.cmd|All files|*.*",
+            Multiselect = true,
+            DereferenceLinks = false,
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu),
+        };
+        if (!ShowInFront(dialog)) return [];
+        return await Task.WhenAll(dialog.FileNames.Select(f => _targets.CreateItemAsync(new DroppedItem(f, null))));
+    }
+
+    private bool IsInLibrary(string path) => _store.Current.IconFolders.Any(folder => Targets.IsInside(path, folder));
+
+    private bool AddIconFolder()
+    {
+        using var dialog = new FolderBrowserDialog { Description = "Choose a folder with icons", UseDescriptionForTitle = true };
+        if (!ShowInFront(dialog)) return false;
+        Change(c => { if (!c.IconFolders.Contains(dialog.SelectedPath)) c.IconFolders.Add(dialog.SelectedPath); });
+        return true;
+    }
+
+    // ---- looks ---------------------------------------------------------------------------------------------------
+
+    private const string PictureFilter = "Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.ico";
+    private const string LookFilter = "w0rmerDock look|*" + ThemeStore.Extension;
+
+    private bool ExportLook(string id)
+    {
+        using var dialog = new SaveFileDialog { Title = "Export look", Filter = LookFilter, FileName = id + ThemeStore.Extension };
+        if (!ShowInFront(dialog)) return false;
+        _themes.Export(id, dialog.FileName);
+        return true;
+    }
+
+    private string? ImportLook()
+    {
+        if (PickFile("Import look", LookFilter) is not { } file) return null;
+        var id = _themes.Import(file);
+        Tell("themes", _themes.List());
+        return id;
+    }
+
+    private string? WallpaperUrl => _wallpaper.Picture is null ? null : $"{ContentServer.Origin}/wallpaper?{_wallpaper.Version}";
+
+    // ---- coming from version 1 -----------------------------------------------------------------------------------
+
+    private async Task ImportAsync(string settingsFile)
+    {
+        var imported = await _importer.ImportAsync(settingsFile);
+        if (_store.IsFirstRun && _store.Current.Items.Count == 0)
+        {
+            _store.Save(imported);
+        }
+        else
+        {
+            // Keep how this dock is set up; only take the icons and the place to look for more.
+            _store.Current.Items = imported.Items;
+            _store.Current.IconFolders = [.. _store.Current.IconFolders.Union(imported.IconFolders)];
+        }
+
+        _missing = await _targets.FindMissingAsync(imported.Apps, TimeSpan.FromSeconds(4));
+        _notice = $"Brought over {imported.Items.Count} icons from w0rmerDock 1."
+                  + (_missing.Count > 0 ? $" {_missing.Count} of them point to programs that are gone." : "");
+    }
+
+    private async Task<bool> PickV1Async()
+    {
+        if (PickFile("Choose settings.json in the old w0rmerDock folder", "w0rmerDock 1 settings|settings.json") is not { } file) return false;
+        await ImportAsync(file);
+        ConfigChanged();
+        Tell("themes", _themes.List());
+        Tell("state", new { missing = _missing });
+        Tell("toast", Interlocked.Exchange(ref _notice, null));
+        return true;
+    }
+
+    // ---- windows -------------------------------------------------------------------------------------------------
+
+    private void PlaceDock()
+    {
+        var free = (Screen.PrimaryScreen ?? Screen.AllScreens[0]).WorkingArea;
+        var height = Math.Min(free.Height, (int)(WindowHeight * _dock.DeviceDpi / 96.0));
+        var bounds = new Rectangle(free.X, _store.Current.Edge == DockEdge.Top ? free.Top : free.Bottom - height, free.Width, height);
+        if (_dock.Bounds == bounds) return;
+        _dock.Bounds = bounds;
+        RefreshWallpaper();
+    }
+
+    private void OnScreenChanged()
+    {
+        PlaceDock();
+        RefreshWallpaper();
+    }
+
+    private void RefreshWallpaper()
+    {
+        if (_wallpaperWanted && _wallpaper.Update(_dock.Bounds)) Tell("wallpaper", WallpaperUrl);
+    }
+
+    private void OnCoverageChanged()
+    {
+        _dock.StepAside = _coverage.Fullscreen;
+        Tell("state", new { paused = _coverage.Hidden });
+        if (_coverage.Hidden) return;
+        RefreshWallpaper(); // a slideshow may have moved on in the meantime
+        _ = CheckTargetsAsync();
+    }
+
+    private async void OpenStudio()
+    {
+        if (_studio is not null)
+        {
+            if (_studio.WindowState == FormWindowState.Minimized) _studio.WindowState = FormWindowState.Normal;
+            _studio.Activate();
+            return;
+        }
+
+        var studio = _studio = new StudioWindow(_icon);
+        studio.PlaceBeside(_coverage.Bar.IsEmpty ? _dock.Bounds : _coverage.Bar);
+        studio.Show();
+        studio.Activate();
+        await studio.InitializeAsync(_environment);
+        var page = Connect(studio.PostJson);
+        studio.PageMessage += page.Receive;
+        studio.FormClosed += (_, _) =>
+        {
+            _studio = null;
+            _pages.Remove(page);
+            Tell("preview"); // drop anything that was only being tried out
+        };
+        _content.Attach(studio.Page);
+        studio.Page.Navigate(ContentServer.Origin + "/studio.html");
+    }
+
+    /// <summary>For a second start of the program: show that it is already running.</summary>
+    public void ShowYourself() => _dock.BeginInvoke(OpenStudio);
+
+    private static string? PickFile(string title, string filter)
+    {
+        using var dialog = new OpenFileDialog { Title = title, Filter = filter };
+        return ShowInFront(dialog) ? dialog.FileName : null;
+    }
+
+    /// <summary>The dock lies behind everything, and a dialog that belongs to it would too.</summary>
+    private static bool ShowInFront(CommonDialog dialog)
+    {
+        if (ActiveForm is StudioWindow studio) return dialog.ShowDialog(studio) == DialogResult.OK;
+        using var front = new Form
+        {
+            FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false, TopMost = true, Opacity = 0,
+            StartPosition = FormStartPosition.CenterScreen, Size = new Size(1, 1),
+        };
+        front.Show();
+        front.Activate();
+        return dialog.ShowDialog(front) == DialogResult.OK;
+    }
+
+    private static Form? ActiveForm => Form.ActiveForm;
+
+    private void OpenData() => Process.Start(new ProcessStartInfo(_paths.Data) { UseShellExecute = true })?.Dispose();
+
+    private TrayState DescribeTray() => new(
+        _store.Current,
+        [.. _themes.List().Select(t => ((string)t["id"]!, (string?)t["name"] ?? (string)t["id"]!))],
+        _autostart.IsOn,
+        OpenStudio,
+        AddApp: () => Tell("command", "addApp"),
+        NewFolder: () => Tell("command", "newFolder"),
+        UseLook: id => Change(c => c.Theme = id),
+        UseEdge: edge => Change(c => c.Edge = edge),
+        UseLayer: layer => Change(c => c.Layer = layer),
+        ShowSystemInfo: on => Change(c => c.ShowSystemInfo = on),
+        SetAutostart: on => { _autostart.IsOn = on; Tell("state", new { autostart = _autostart.IsOn }); },
+        OpenData,
+        Reload: () => _dock.Page?.Reload(),
+        ExitThread);
+
+    // ---- when something breaks -----------------------------------------------------------------------------------
+
+    private void OnPageFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
+    {
+        Log.Write($"The page's process failed: {e.ProcessFailedKind}, {e.Reason}, exit code {e.ExitCode}");
+        if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.GpuProcessExited
+            or CoreWebView2ProcessFailedKind.UtilityProcessExited
+            or CoreWebView2ProcessFailedKind.SandboxHelperProcessExited
+            or CoreWebView2ProcessFailedKind.PpapiPluginProcessExited
+            or CoreWebView2ProcessFailedKind.PpapiBrokerProcessExited
+            or CoreWebView2ProcessFailedKind.UnknownProcessExited) return; // WebView2 replaces these on its own
+
+        _crashes.Enqueue(DateTime.UtcNow);
+        while (DateTime.UtcNow - _crashes.Peek() > TimeSpan.FromMinutes(2)) _crashes.Dequeue();
+        if (_crashes.Count > 3)
+        {
+            Log.Write("Giving up after repeated failures.");
+            ExitThread();
+        }
+        else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited)
+        {
+            Program.Restart();
+            ExitThread();
+        }
+        else
+        {
+            _dock.BeginInvoke(() => _dock.Page?.Reload());
+        }
+    }
+
+    protected override void ExitThreadCore()
+    {
+        SaveNow();
+        base.ExitThreadCore();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _tray.Dispose();
+            _coverage.Dispose();
+            _hotkeys.Dispose();
+            _system?.Dispose();
+            _systemTimer.Dispose();
+            _saveSoon.Dispose();
+            _studio?.Dispose();
+            _dock.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+}

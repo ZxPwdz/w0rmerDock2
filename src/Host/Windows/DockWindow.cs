@@ -28,6 +28,7 @@ public enum DockLayer
 public sealed class DockWindow : Form
 {
     private readonly ShowDesktopWatcher _showDesktop;
+    private readonly DismissWatcher _dismiss;
     private DirectComposition.IDCompositionDevice? _device;
     private DirectComposition.IDCompositionTarget? _target;
     private DirectComposition.IDCompositionVisual? _visual;
@@ -36,6 +37,7 @@ public sealed class DockWindow : Form
     private bool _trackingMouse;
     private bool _keyboard;
     private bool _raised;
+    private bool _stepAside;
     private DockLayer _layer = DockLayer.Desktop;
 
     public DockWindow()
@@ -46,6 +48,7 @@ public sealed class DockWindow : Form
         AutoScaleMode = AutoScaleMode.None;
         AllowDrop = true;
         _showDesktop = new ShowDesktopWatcher(this, ApplyLayer);
+        _dismiss = new DismissWatcher(this, () => Dismissed?.Invoke());
     }
 
     /// <summary>JSON sent by the page.</summary>
@@ -54,7 +57,10 @@ public sealed class DockWindow : Form
     /// <summary>Files, links or shell items being dragged over the dock from another program.</summary>
     public event Action<ExternalDrag>? DragFromOutside;
 
-    /// <summary>Resolution, scaling or work area changed.</summary>
+    /// <summary>While raised: a click outside the dock, or Esc.</summary>
+    public event Action? Dismissed;
+
+    /// <summary>Resolution, scaling, work area or wallpaper changed.</summary>
     public event Action? ScreenChanged;
 
     public CoreWebView2? Page => _controller?.CoreWebView2;
@@ -130,10 +136,25 @@ public sealed class DockWindow : Form
     public bool Raised
     {
         get => _raised;
-        set { if (_raised != value) { _raised = value; ApplyLayer(); } }
+        set
+        {
+            if (_raised == value) return;
+            _raised = value;
+            _dismiss.Watch(value);
+            ApplyLayer();
+        }
     }
 
-    private bool BelongsInFront => _raised || _layer == DockLayer.Top || _showDesktop.DesktopIsShown;
+    /// <summary>Lets a fullscreen game or film cover the dock even when it normally stays on top.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool StepAside
+    {
+        get => _stepAside;
+        set { if (_stepAside != value) { _stepAside = value; ApplyLayer(); } }
+    }
+
+    private bool BelongsInFront =>
+        _raised || (_layer == DockLayer.Top && !_stepAside) || _showDesktop.DesktopIsShown;
 
     private void ApplyLayer()
     {
@@ -338,6 +359,7 @@ public sealed class DockWindow : Form
         if (disposing)
         {
             _showDesktop.Dispose();
+            _dismiss.Dispose();
             _controller?.Close();
             _controller = null;
         }
