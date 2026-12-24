@@ -272,7 +272,7 @@ It borrows the icons and settings of the dock in `dist`, or the ones in `setting
   the processor and 5 % of the graphics chip, and Overdrive twice as much of the processor. Turned down to *Calm*, it
   needs about half.
 - Nothing here keeps checking for news. Windows tells the dock when a window opens or a file arrives. Four widgets
-  together take about a quarter of a percent of the processor, and while the dock is hidden or covered, everything rests.
+  together take less than 1 % of the processor, and while the dock is hidden or covered, everything rests.
 - Only *Exit*, in the menu of the bar or of the tray icon, ends the dock. Alt + F4 just closes an open folder or menu.
 - It runs on WebView2, which needs memory: about 170 MB of its own, around 410 MB including shared parts.
 - Glass bends the wallpaper picture. It can't see desktop icons or an animated wallpaper behind the bar.
