@@ -216,6 +216,18 @@ internal static class Win32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool UnhookWinEvent(IntPtr hook);
 
+    // ---- this program --------------------------------------------------------------------------------------------
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool TerminateProcess(IntPtr process, uint exitCode);
+
+    /// <summary>Ends this program here and now, without the clean-up its libraries do on the way out.</summary>
+    public static void EndNow(int exitCode) => TerminateProcess(GetCurrentProcess(), (uint)exitCode);
+
     // ---- desktop window manager ----------------------------------------------------------------------------------
 
     public const int DWMWA_TRANSITIONS_FORCEDISABLED = 3;

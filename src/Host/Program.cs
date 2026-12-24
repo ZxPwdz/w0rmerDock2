@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
+using W0rmerDock.Native;
 using W0rmerDock.Services;
 
 namespace W0rmerDock;
@@ -56,6 +57,10 @@ internal static class Program
         {
             only.ReleaseMutex();
         }
+
+        // Everything is saved and closed by now. Returning would still let every library clean up after itself, and once a
+        // window has had the keyboard, the web engine's part of that calls into a piece of Windows that is already gone.
+        Win32.EndNow(Environment.ExitCode);
     }
 
     private static bool Claim(Mutex only, int wait)
