@@ -7,6 +7,7 @@
     <RootNamespace>W0rmerDock</RootNamespace>
     <Version>2.0.0</Version>
     <Product>w0rmerDock</Product>
+    <Authors>ZxPwdz</Authors>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

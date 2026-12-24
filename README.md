@@ -1,20 +1,114 @@
-# w0rmerDock 2
+<div align="center">
 
-A dock for the Windows desktop. Every icon sits on the same plate under the same gloss, icons can live in folders, and
-a look is a set of live settings instead of a Photoshop file.
+<img src="docs/pictures/hero.webp" width="100%" alt="w0rmerDock 2 changing from look to look while the mouse glides over its icons">
 
-It replaces w0rmerDock 1 (WPF), whose source was lost. That source was recovered from the program and is kept in
-`v1-source` for reference.
+<h3>A dock for the Windows desktop. Every icon matches, every look is live.</h3>
 
-## Running it
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10_%7C_11-ff2a2a?style=for-the-badge&labelColor=161b22)
+![.NET 10](https://img.shields.io/badge/.NET-10-30363d?style=for-the-badge&labelColor=161b22&logo=dotnet&logoColor=a78bfa)
+![React 19](https://img.shields.io/badge/React-19-30363d?style=for-the-badge&labelColor=161b22&logo=react&logoColor=61dafb)
+![TypeScript](https://img.shields.io/badge/TypeScript-30363d?style=for-the-badge&labelColor=161b22&logo=typescript&logoColor=3b9eff)
+![WebGL 2](https://img.shields.io/badge/WebGL-2-30363d?style=for-the-badge&labelColor=161b22&logo=webgl&logoColor=ff5a5a)
 
-Start `dist\w0rmerDock2\w0rmerDock2.exe`. The folder can be moved or copied anywhere; icons, looks and settings are in
-its `data` folder.
+[Looks](#looks) · [Matching icons](#matching-icons) · [Folders](#folders) · [Style Studio](#style-studio) · [Get started](#get-started) · [Make a look](#make-a-look) · [Development](#development)
 
-- If w0rmerDock 1 is running at the first start, its icons and skins are brought over. Later: Style Studio, *Dock*,
-  *Bring over w0rmerDock 1*. Version 1 itself is only read, never changed.
-- Needs Windows 10 or 11, the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) and the
-  WebView2 Runtime, which Windows normally has.
+</div>
+
+<br>
+
+w0rmerDock began as a small WPF program, inspired by RocketDock. Its source got lost, and every new style meant another
+session in Photoshop. **Version 2 is a complete rebuild:** the bar is drawn live on the graphics card, icons can live in
+folders, and a look is a handful of settings you change while you watch.
+
+## Looks
+
+Nine come with the dock. None of them is a picture: every pixel is worked out for your screen, so the bar stays sharp
+at any length.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/pictures/look-liquid-glass.webp" alt="Liquid Glass"><br><b>Liquid Glass</b><br><sub>Blurs and bends your wallpaper</sub></td>
+    <td width="50%" align="center"><img src="docs/pictures/look-neon-hud.webp" alt="Neon HUD"><br><b>Neon HUD</b><br><sub>Light runs along the edges and scans the grid</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/pictures/look-living-energy.webp" alt="Living Energy"><br><b>Living Energy</b><br><sub>Plasma and embers that react to the mouse</sub></td>
+    <td align="center"><img src="docs/pictures/look-carbon-metal.webp" alt="Carbon and Metal"><br><b>Carbon and Metal</b><br><sub>Woven carbon in a brushed, riveted frame</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/pictures/look-classic-red.webp" alt="Classic Red"><br><b>Classic Red</b><br><sub>The original w0rmerDock, rebuilt from its skin</sub></td>
+    <td align="center"><img src="docs/pictures/look-classic-blue.webp" alt="Classic Blue"><br><b>Classic Blue</b><br><sub>Four settings away from red</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/pictures/look-classic-pink.webp" alt="Classic Pink"><br><b>Classic Pink</b></td>
+    <td align="center"><img src="docs/pictures/look-classic-white.webp" alt="Classic White"><br><b>Classic White</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/pictures/look-blue-pink.webp" alt="Blue Pink"><br><b>Blue Pink</b></td>
+    <td align="center"><img src="docs/pictures/look-photoshop.webp" alt="A skin made in Photoshop"><br><b>Your own skin</b><br><sub>PNG skins from Photoshop still work, at any length</sub></td>
+  </tr>
+</table>
+
+## Matching icons
+
+<img src="docs/pictures/plates.webp" width="100%" alt="An icon between a back plate and a layer of gloss, and four icons on the plates of four looks">
+
+Apps bring square, round and odd-shaped icons in every size. The dock trims each one, brings it to the same visual size
+and puts it between a back plate and a layer of gloss, so everything on the bar belongs together. Each look has a plate
+of its own, and two pictures you made yourself work as well.
+
+Want a different icon? Right-click it, choose *Change icon…* and search the folders you keep your icon packs in.
+
+## Folders
+
+<img src="docs/pictures/folder.webp" width="100%" alt="A folder called Workshop, open above a dock made of glass">
+
+Hold one icon over another for a moment, and they share a folder. It opens as a panel in the style of the dock. Drag
+apps in, out and around, and click the name to change it.
+
+## Style Studio
+
+<img src="docs/pictures/studio.webp" width="100%" alt="Style Studio with a green look called Toxic, and the dock below wearing it">
+
+Right-click the bar and choose *Style Studio*. Pick a look, drag a slider, and the dock changes as you go: colours, glow,
+breathing, frame, materials, plates, gloss and moving effects. Every step can be undone, and a finished look can be
+exported as one file and shared.
+
+## Drawn, not painted
+
+<img src="docs/pictures/layers.webp" width="100%" alt="How the bar is put together: body, frame, light on the edges, glow, plates and icons, and the same with other settings">
+
+A small program on the graphics card, a [shader](src/Ui/src/surface/shader.ts), works out the colour of every pixel.
+A look only tells it which shape, material and lights to use. A look that stands still is drawn once and then costs
+nothing; one that moves rests while a window covers the dock.
+
+## Get started
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and
+[Node.js](https://nodejs.org) 22 or newer.
+
+```powershell
+git clone https://github.com/ZxPwdz/w0rmerDock2.git
+cd w0rmerDock2
+.\build.ps1
+```
+
+Then start `dist\w0rmerDock2\w0rmerDock2.exe`. That folder is the whole program. Copy it wherever you like; icons, looks
+and settings come along in its `data` folder.
+
+If Windows won't run the script, use `powershell -ExecutionPolicy Bypass -File build.ps1`.
+
+### The settings in this repository
+
+[`settings`](settings) is a complete dock: its icons, shortcuts and looks. A fresh clone starts with exactly that one.
+To keep the current state of your own dock in the repository, run this and commit the folder:
+
+```powershell
+.\save-settings.ps1
+```
+
+Without a `settings` folder, a new build starts with an empty dock.
+
+## Everyday use
 
 | To… | do this |
 |---|---|
@@ -22,37 +116,40 @@ its `data` folder.
 | make a folder | hold one icon over another for a moment, or right-click the bar, *New folder* |
 | take something off | drag it away from the bar (there is an Undo) |
 | rename, change the icon, set a hotkey | right-click the icon |
-| change the look, size, position, hover effect | right-click the bar, *Style Studio*, or double-click the tray icon |
+| fix a shortcut marked with **!** | right-click it, *Find it again…* |
+| change the look, size, position or hover effect | right-click the bar, *Style Studio*, or double-click the tray icon |
+| start it with Windows | *Style Studio*, *Dock*, *Start with Windows* |
+| bring over w0rmerDock 1 | *Style Studio*, *Dock*, *Bring over w0rmerDock 1…* (version 1 is only read, never changed) |
 
-## Making a look
+## Make a look
 
-**In Style Studio.** Pick a look and change anything; a built-in look is copied first. The dock changes as you go.
-*Export* saves a look, pictures included, as one file to share.
+**In Style Studio.** Pick a look and change anything; a built-in look is copied first. *Export* saves a look, pictures
+included, as one file.
 
-**From a Photoshop skin.** *New look*, then *Skin picture*. The corners keep their shape at any width, so no more
-"extended" versions. For your own icon plates choose *Icon plates*, *My own pictures*: one goes behind the icon, one
-over it.
+**From a Photoshop skin.** *New look*, then *Skin picture*. The corners keep their shape at any width. For your own icon
+plates choose *Icon plates*, *My own pictures*: one goes behind the icon, one over it.
 
 **By hand.** A look is a small file, `data\themes\<name>\theme.json`, that only lists what differs from Classic Red.
-[theme.ts](src/Ui/src/theme/theme.ts) has every setting with its default. The looks that come with the dock are in
-[themes](themes). For example:
+This one is the green look in the picture above:
 
 ```json
-{ "name": "Toxic", "accent": "#39ff14", "material": "carbon", "glow": 24, "glowStrength": 0.5, "embers": 0.6 }
+{
+  "name": "Toxic",
+  "accent": "#39ff14",
+  "material": "carbon",
+  "glow": 24,
+  "glowStrength": 0.5,
+  "embers": 0.6
+}
 ```
 
-Restart the dock, or choose *Reload* in its tray menu, to see a file you edited by hand.
+[theme.ts](src/Ui/src/theme/theme.ts) has every setting with its default, and [themes](themes) the looks that come with
+the dock. Restart the dock, or choose *Reload* in its tray menu, to see a file you edited by hand.
 
-## Changing the program
+## Development
 
-Needs the .NET 10 SDK and Node.js 22 or newer.
-
-```powershell
-.\build.ps1
-```
-
-builds everything into `dist\w0rmerDock2`. A dock that is running from there is closed, updated and started again; its
-`data` folder is not touched. `.\build.ps1 -Test` runs the tests first, which takes a little over a minute.
+`.\build.ps1` builds everything into `dist\w0rmerDock2`. A dock that is running from there is closed, updated and started
+again; its `data` folder is not touched. `.\build.ps1 -Test` runs the tests first, which takes a little over a minute.
 
 For work on the looks and the interface, use a normal browser, where every change shows up at once:
 
@@ -60,34 +157,45 @@ For work on the looks and the interface, use a normal browser, where every chang
 npm --prefix src/Ui run dev
 ```
 
-Then open <http://localhost:5199> for the dock, [/studio.html](http://localhost:5199/studio.html) for Style Studio, or
-[/gallery.html](http://localhost:5199/gallery.html) for all looks under each other. It borrows the icons of the dock in
-`dist` and changes nothing there.
+| Page | What it shows |
+|---|---|
+| <http://localhost:5199> | the dock |
+| <http://localhost:5199/studio.html> | Style Studio |
+| <http://localhost:5199/gallery.html> | all looks below each other |
+
+It borrows the icons of the dock in `dist`, or the ones in `settings`, and changes nothing there.
 
 | Folder | What is in it |
 |---|---|
-| `src\Host` | The program (C#, WinForms, WebView2): the see-through window, tray, hotkeys, icons, launching, import |
-| `src\Ui` | The pages (React, TypeScript): `surface` draws the bar, `plate` the icon plates, `dock`, `folders`, `studio` |
-| `themes` | The looks that come with the dock |
-| `tests` | `Host.Tests` for the program, `Ui.E2E` for the pages in a real browser, `WindowGate` for the window itself |
-| `v1-source` | What was recovered of version 1 |
+| [`src/Host`](src/Host) | The program (C#, WinForms, WebView2): the see-through window, tray, hotkeys, icons, launching, import |
+| [`src/Ui`](src/Ui) | The pages (React, TypeScript): `surface` draws the bar, `plate` the icon plates, `dock`, `folders`, `studio` |
+| [`themes`](themes) | The looks that come with the dock |
+| [`settings`](settings) | The dock a fresh clone starts with |
+| [`tests`](tests) | `Host.Tests` for the program, `Ui.E2E` for the pages in a real browser, `WindowGate` for the window itself |
+| [`docs`](docs) | The pictures on this page, and `make-pictures.mjs`, which takes them again |
+| [`v1-source`](v1-source) | What was recovered of version 1, for reference |
 
-To add a setting to looks: give it a default and a control in `theme.ts`, then use it in `surface\shader.ts`.
-
-`tests\WindowGate` checks the window with real mouse clicks on the real desktop, so it takes over the mouse for about
-ten seconds:
-
-```powershell
-dotnet run --project tests/WindowGate -c Release
-```
-
-`w0rmerDock2.exe --data <folder>` runs a second dock with its own settings, for trying things out.
+- **A new setting for looks:** give it a default and a control in `theme.ts`, then use it in `surface\shader.ts`.
+- **Trying things out:** `w0rmerDock2.exe --data <folder>` runs a second dock with its own settings.
+- **Checking the window itself:** `dotnet run --project tests/WindowGate -c Release` uses real mouse clicks on the real
+  desktop, so it takes over the mouse for about ten seconds.
+- **New pictures for this page:** `node docs/make-pictures.mjs`, or only some of them: `node docs/make-pictures.mjs looks studio`.
 
 ## Good to know
 
-- The dock lies on the desktop, behind other windows, and stays there during Win+D. It comes to the front while a
-  folder or menu is open.
-- Moving effects rest while the dock is covered, the PC is locked or the screen is off. They can be switched off
-  altogether in Style Studio, *Dock*, *Moving effects*.
+- The dock lies on the desktop, behind other windows, and stays there during <kbd>Win</kbd> + <kbd>D</kbd>. It comes to
+  the front while a folder or menu is open. *Position*, *Always on top* changes that.
+- A still look uses no graphics power and next to no processor time. On an Intel HD 520, the liveliest looks take 2 to
+  3 % of the processor and about 9 % of the graphics chip.
+- It runs on WebView2, which needs memory: about 170 MB of its own, around 410 MB including shared parts.
 - Glass bends the wallpaper picture. It can't see desktop icons or an animated wallpaper behind the bar.
 - When something goes wrong, `data\dock.log` says what.
+
+## Ideas for later
+
+- [ ] An installer, so it works out of the box for everyone
+- [ ] Hide the dock until the mouse comes near
+- [ ] Dots under apps that are running
+- [ ] Docking on the left and right
+- [ ] More than one monitor
+- [ ] Folders that show a real Windows folder
