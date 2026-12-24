@@ -9,6 +9,26 @@ const brightness = (hex: string) => {
   return r * 0.299 + g * 0.587 + b * 0.114;
 };
 
+/** Turns a picture into shades of one colour, none of them so dark that the icon gets lost. */
+function tint(colour: string, amount: number) {
+  if (!amount) return ' '; // "none" could not stand beside other filters
+  const light = [0.28, 0.48, 0.18], darkest = 0.34, keep = 1 - amount;
+  const rows = rgb(colour).map((c, row) =>
+    [...light.map((l, column) => l * c * amount + (row === column ? keep : 0)), 0, darkest * c * amount].map((n) => n.toFixed(3)).join(' '));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg"><filter id="t" color-interpolation-filters="sRGB"><feColorMatrix values="${rows.join(' ')} 0 0 0 1 0"/></filter></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}#t")`;
+}
+
+/** The colour of the bar at a place on it, from 0 at the left end to 1 at the right. Undefined where it is the accent anyway. */
+export function edgeAt(t: Theme, place: number): string | undefined {
+  if (!t.plateFlow || t.accent === t.accent2) return undefined;
+  const x = Math.max(0, Math.min(1, place)), share = t.accentFlow === 'down' ? 0.5 : x * x * (3 - 2 * x);
+  const from = rgb(t.accent), to = rgb(t.accent2);
+  return `rgb(${from.map((c, i) => Math.round((c + (to[i] - c) * share) * 255)).join(' ')})`;
+}
+
+const corners = { round: 'round', squircle: 'squircle', cut: 'bevel' };
+
 /** What everything drawn with HTML (plates, names, menus) needs to know about the look. */
 export function themeStyle(t: Theme): CSSProperties {
   // Menus stay dark and readable even when the bar itself is bright or made of glass.
@@ -17,14 +37,19 @@ export function themeStyle(t: Theme): CSSProperties {
   return {
     '--accent': t.accent,
     '--accent2': t.accent2,
+    '--edge': t.accent,
     '--text': t.textColor,
     '--font': `"${t.font}"`,
     '--card': card,
-    '--corner': { round: 'round', squircle: 'squircle', cut: 'bevel' }[t.shape],
+    '--corner': corners[t.shape],
+    '--plate-corner': corners[t.plateShape === 'bar' ? t.shape : t.plateShape],
     '--plate': t.plateColor,
     '--plate-radius': `${t.plateRadius * 100}%`,
     '--plate-edge': t.plateEdge,
     '--gloss': t.gloss,
+    '--light': t.hoverStrength,
+    '--speed': t.speed,
+    '--icon-filter': tint(t.accent, t.iconTint),
     '--plate-back': picture(t.plateBack),
     '--plate-front': picture(t.plateFront),
   } as CSSProperties;

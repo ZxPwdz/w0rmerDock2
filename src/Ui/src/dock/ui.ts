@@ -4,6 +4,8 @@ import type { Rect } from './layout';
 
 export interface Toast {
   text: string;
+  /** Messages with the same id replace each other in place. */
+  id?: string;
   actions?: { label: string; act: () => void }[];
   seconds?: number;
 }

@@ -34,7 +34,7 @@ const names = () => getState().themes.map((t) => t.name);
 
 /** The looks that come with the dock stay as they are: changing one starts a copy. */
 const own = (look: Theme): Theme =>
-  look.builtIn ? { ...look, builtIn: undefined, id: '', name: freeName(`My ${look.name}`, names()) } : look;
+  look.builtIn ? { ...look, builtIn: undefined, group: undefined, id: '', name: freeName(`My ${look.name}`, names()) } : look;
 
 // ---- changing -------------------------------------------------------------------------------------------------------
 
@@ -47,6 +47,7 @@ export function change(patch: Partial<Theme>) {
   const what = Object.keys(patch).join(), now = performance.now();
   const goesOn = what === gesture.what && now - gesture.at < SAME_GESTURE && past.length > 0;
   gesture = { what, at: now };
+  if (patch.hoverLight && getState().config.hoverLight !== 'look') saveConfig({ hoverLight: 'look' }); // or it would not be seen
   show({ ...own(before), ...patch }, goesOn ? past : [...past, before], []);
 }
 
@@ -130,7 +131,7 @@ export async function importLook() {
   if (id) await select(id);
 }
 
-export async function choosePicture(key: 'skin' | 'plateBack' | 'plateFront') {
+export async function choosePicture(key: 'skin' | 'logo' | 'plateBack' | 'plateFront') {
   // Pictures are kept with the look, so it has to be one of yours, and on disk.
   if (current().builtIn) show(own(current()), [...get().past, current()], []);
   await save();

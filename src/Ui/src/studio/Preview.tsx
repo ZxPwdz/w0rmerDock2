@@ -1,10 +1,12 @@
 // A look as it will be on the desktop: a piece of your wallpaper, the bar, and your own icons on it.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { layoutBar, slotX, type Rect } from '../dock/layout';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { DESIGN_SIZE, layoutBar, scaleOf, slotAt, slotX, type BarLayout, type Rect } from '../dock/layout';
 import type { Item } from '../model/config';
-import { getState, useStore } from '../model/store';
+import { getState, useStore, useWorn } from '../model/store';
 import { ItemIcon } from '../plate/FolderIcon';
-import { themeStyle } from '../plate/Plate';
+import { Light } from '../plate/Light';
+import { edgeAt, themeStyle } from '../plate/Plate';
+import { Front } from '../surface/Front';
 import { SurfaceRenderer } from '../surface/renderer';
 import { Surface, type SurfaceHandle } from '../surface/Surface';
 import { isAnimated, reach, type Theme } from '../theme/theme';
@@ -23,14 +25,33 @@ function usePreviewItems(count: number): Item[] {
 }
 
 /** Where the bar goes in the middle of a preview, and how many icons fit on it. */
-function usePreview(theme: Theme, width: number, height: number, most = 99) {
-  const plateSize = useStore((s) => s.config.plateSize), gap = useStore((s) => s.config.gap);
-  const margin = Math.max(18, reach(theme).side + 4);
-  const fitting = Math.floor((width - 2 * margin - 2 * theme.padX * (plateSize / 52) + gap) / (plateSize + gap));
+function usePreview(theme: Theme, width: number, height: number, { plateSize, gap }: { plateSize: number; gap: number }, most = 99) {
+  const k = scaleOf(plateSize), margin = Math.max(18, reach(theme, k).side + 4);
+  const fitting = Math.floor((width - 2 * margin - (2 * theme.padX - gap) * k) / (plateSize + gap * k));
   const items = usePreviewItems(Math.max(1, Math.min(most, fitting)));
-  const layout = layoutBar(items.length, { plateSize, gap, edge: 'top', edgeMargin: 0 }, theme, { width, height, side: margin });
+  const layout = layoutBar(items.length, { plateSize, gap, edge: 'top', edgeMargin: 0 }, theme, { width, height, side: margin / k });
   const bar: Rect = { ...layout.bar, y: Math.round((height - layout.bar.height) / 2) };
-  return { items, layout, bar, middle: bar.y + bar.height / 2 };
+  return { items, layout, bar };
+}
+
+/** The icons, and what a look puts in front of its bar. */
+function Icons({ theme, items, layout, bar, lit }: { theme: Theme; items: Item[]; layout: BarLayout; bar: Rect; lit?: boolean }) {
+  const half = layout.size / 2, middle = bar.y + bar.height / 2;
+  return (
+    <>
+      <div className="front" style={{ transform: `translate(${bar.x}px, ${bar.y}px)` }}><Front theme={theme} size={layout.size} height={bar.height} /></div>
+      {items.map((item, i) => {
+        const x = slotX(layout, i), edge = edgeAt(theme, (x - bar.x) / bar.width);
+        return (
+          <div key={item.id} className="stage-icon" title={lit ? item.name : undefined}
+            style={{ left: x - half, top: middle - half, width: layout.size, height: layout.size, ...(edge && { '--edge': edge }) } as CSSProperties}>
+            {lit && <Light kind={theme.hoverLight} />}
+            <ItemIcon theme={theme} item={item} />
+          </div>
+        );
+      })}
+    </>
+  );
 }
 
 /** The part of the wallpaper that lies behind the real dock, so that glass looks here the way it will there. */
@@ -47,7 +68,8 @@ function wallpaperBehind(width: number, height: number) {
 const wallStyle = (at: { x: number; y: number }, wallpaper: { width: number; height: number; image: HTMLImageElement } | null) =>
   wallpaper ? { backgroundImage: `url("${wallpaper.image.src}")`, backgroundSize: `${wallpaper.width}px ${wallpaper.height}px`, backgroundPosition: `${-at.x}px ${-at.y}px` } : {};
 
-export function Stage({ theme }: { theme: Theme }) {
+export function Stage({ theme: look }: { theme: Theme }) {
+  const theme = useWorn(look);
   const element = useRef<HTMLDivElement>(null), surface = useRef<SurfaceHandle>(null);
   const [{ width, height }, setSize] = useState({ width: 760, height: 212 });
   useLayoutEffect(() => {
@@ -58,28 +80,24 @@ export function Stage({ theme }: { theme: Theme }) {
     return () => watch.disconnect();
   }, []);
 
-  const wallpaper = useStore((s) => s.wallpaper), hoverScale = useStore((s) => s.config.hoverScale);
-  const { items, layout, bar, middle } = usePreview(theme, width, height);
+  const wallpaper = useStore((s) => s.wallpaper), hoverScale = useStore((s) => s.config.hoverScale), still = useStore((s) => s.config.animations === 0);
+  const plateSize = useStore((s) => s.config.plateSize), gap = useStore((s) => s.config.gap);
+  const { items, layout, bar } = usePreview(theme, width, height, { plateSize, gap });
   const wallAt = wallpaperBehind(width, height);
 
   const point = (e: React.PointerEvent | null) => {
-    if (!e) return surface.current?.point(null);
-    const r = element.current!.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-    surface.current?.point(x > bar.x && x < bar.x + bar.width && y > bar.y && y < bar.y + bar.height ? { x, y } : null);
+    const r = element.current!.getBoundingClientRect(), x = (e?.clientX ?? -1) - r.left, y = (e?.clientY ?? -1) - r.top;
+    const over = x > bar.x && x < bar.x + bar.width && y > bar.y && y < bar.y + bar.height, slot = over ? slotAt(layout, x) : -1;
+    surface.current?.point(over ? { x, y } : null);
+    surface.current?.guide(slot >= 0 ? slotX(layout, slot) : null);
   };
 
   const hover: Record<string, number> = { '--hover': hoverScale };
   return (
-    <div ref={element} className="stage" style={{ ...themeStyle(theme), ...wallStyle(wallAt, wallpaper), ...hover, height }}
-      onPointerMove={point} onPointerLeave={() => point(null)}>
+    <div ref={element} className="stage" style={{ ...themeStyle(theme), ...wallStyle(wallAt, wallpaper), ...hover, height }} data-calm={still || undefined}
+      onPointerMove={point} onPointerLeave={() => point(null)} onClick={(e) => surface.current?.send(e.clientX - element.current!.getBoundingClientRect().left)}>
       <Surface key={theme.skin ? 'skin' : 'live'} theme={theme} body={bar} size={layout.size} handle={surface} wallAt={wallAt} />
-      {theme.tag && !theme.skin && <div className="tag" style={{ transform: `translate(${bar.x + 30}px, ${bar.y}px) translateY(-50%)` }}>{theme.tag}</div>}
-      {items.map((item, i) => (
-        <div key={item.id} className="stage-icon" title={item.name}
-          style={{ left: slotX(layout, i) - layout.size / 2, top: middle - layout.size / 2, width: layout.size, height: layout.size }}>
-          <ItemIcon theme={theme} item={item} />
-        </div>
-      ))}
+      <Icons theme={theme} items={items} layout={layout} bar={bar} lit />
     </div>
   );
 }
@@ -88,53 +106,61 @@ export function Stage({ theme }: { theme: Theme }) {
 
 const SCALE = 0.5, THUMB = { width: 236, height: 70 };
 const scene = { width: THUMB.width / SCALE, height: THUMB.height / SCALE };
+const normal = { plateSize: DESIGN_SIZE, gap: 10 }; // whatever the size of the dock is
 
 // A browser only allows a handful of live graphics canvases, so all thumbnails are drawn by one and copied.
 let painter: { canvas: OffscreenCanvas; renderer: SurfaceRenderer } | null = null;
 
-function paint(target: HTMLCanvasElement, theme: Theme, body: Rect, time: number, origin: { x: number; y: number }) {
+/** False while the graphics card is still preparing this look. */
+function paint(target: HTMLCanvasElement, theme: Theme, body: Rect, time: number, origin: { x: number; y: number }): boolean {
   if (!painter) {
     const canvas = new OffscreenCanvas(1, 1);
     painter = { canvas, renderer: new SurfaceRenderer(canvas) };
   }
-  painter.renderer.draw(scene.width, scene.height, devicePixelRatio * SCALE, {
-    theme, body, time, mouse: { x: 0, y: 0, near: 0 }, wallpaper: getState().wallpaper, origin,
-  });
+  if (!painter.renderer.draw(scene.width, scene.height, devicePixelRatio * SCALE, {
+    theme, scale: 1, body, time, mouse: { x: 0, y: 0, near: 0 }, wallpaper: getState().wallpaper, origin,
+  })) return false;
   Object.assign(target, { width: painter.canvas.width, height: painter.canvas.height });
   target.getContext('2d')!.drawImage(painter.canvas, 0, 0);
+  return true;
 }
+
+/** The first time, preparing a look keeps the graphics card busy for a moment. So they take turns, from the top of the list. */
+let queue = Promise.resolve();
+const takeTurns = (done: () => boolean) => {
+  queue = queue.then(async () => { while (!done()) await new Promise((r) => setTimeout(r, 25)); });
+};
+
+/** Looks that have been drawn before. */
+const known = new Set<string>();
 
 /** A small picture of a look. It comes to life while "moving" is set. */
 export function Thumbnail({ theme, moving }: { theme: Theme; moving: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null), time = useRef(2.4);
   const wallpaper = useStore((s) => s.wallpaper);
-  const { items, layout, bar, middle } = usePreview(theme, scene.width, scene.height, 6);
+  const { items, layout, bar } = usePreview(theme, scene.width, scene.height, normal, 6);
   const wallAt = wallpaperBehind(scene.width, scene.height);
 
   useEffect(() => {
     if (theme.skin) return;
-    const draw = () => paint(canvas.current!, theme, bar, time.current, wallAt);
-    draw();
-    if (!moving || !isAnimated(theme)) return;
-    let last = performance.now(), frame = requestAnimationFrame(function next(now) {
-      time.current += (now - last) / 1000;
+    let gone = false, last = performance.now(), frame = 0;
+    const draw = () => gone || paint(canvas.current!, theme, bar, time.current, wallAt);
+    if (!known.has(theme.id)) takeTurns(() => { const done = draw(); if (done) known.add(theme.id); return done; });
+    else if (!draw()) takeTurns(draw);
+    if (moving && isAnimated(theme)) frame = requestAnimationFrame(function next(now) {
+      time.current += ((now - last) / 1000) * theme.speed;
       last = now;
       draw();
       frame = requestAnimationFrame(next);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => { gone = true; cancelAnimationFrame(frame); };
   }, [theme, moving, wallpaper, bar.x, bar.y, bar.width, bar.height]);
 
   return (
     <div className="thumb" style={THUMB}>
       <div className="thumb-scene" style={{ ...themeStyle(theme), ...wallStyle(wallAt, wallpaper), ...scene, transform: `scale(${SCALE})` }}>
         {theme.skin ? <Surface theme={theme} body={bar} size={layout.size} /> : <canvas ref={canvas} style={scene} />}
-        {items.map((item, i) => (
-          <div key={item.id} className="stage-icon"
-            style={{ left: slotX(layout, i) - layout.size / 2, top: middle - layout.size / 2, width: layout.size, height: layout.size }}>
-            <ItemIcon theme={theme} item={item} />
-          </div>
-        ))}
+        <Icons theme={theme} items={items} layout={layout} bar={bar} />
       </div>
     </div>
   );

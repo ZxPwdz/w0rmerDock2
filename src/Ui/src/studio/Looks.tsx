@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { useStore } from '../model/store';
-import type { Theme } from '../theme/theme';
+import { lookGroups, type Theme } from '../theme/theme';
 import { duplicate, importLook, select, useLook } from './editor';
 import { Thumbnail } from './Preview';
 
@@ -9,13 +9,12 @@ export function Looks() {
   const themes = useStore((s) => s.themes), look = useLook();
   // The one being changed is shown the way it is now, not the way it was saved.
   const shown = themes.map((t) => (t.id === look.id ? look : t));
-  const groups = [['Built in', shown.filter((t) => t.builtIn)], ['Yours', shown.filter((t) => !t.builtIn)]] as const;
   return (
     <>
       <div className="looks">
-        {groups.map(([title, looks]) => looks.length > 0 && (
+        {lookGroups(shown).map(({ title, special, looks }) => (
           <section key={title}>
-            <h4>{title}</h4>
+            <h4 data-special={special || undefined}>{title}</h4>
             {looks.map((t) => <LookButton key={t.id} theme={t} chosen={t.id === look.id} />)}
           </section>
         ))}

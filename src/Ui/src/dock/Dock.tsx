@@ -5,27 +5,32 @@ import { FolderPanel } from '../folders/FolderPanel';
 import { MenuCard } from '../menu/MenuCard';
 import { PopoverCard } from '../menu/PopoverCard';
 import type { Item } from '../model/config';
-import { themeOf, useStore } from '../model/store';
-import { themeStyle } from '../plate/Plate';
+import { themeOf, useStore, useWorn } from '../model/store';
+import { edgeAt, themeStyle } from '../plate/Plate';
+import { Front } from '../surface/Front';
 import { Surface, type SurfaceHandle } from '../surface/Surface';
 import { reach } from '../theme/theme';
-import { addApps, addFolder, open } from './actions';
+import { addApps, addFolder, open, resize } from './actions';
 import { setArea, setBar } from './areas';
 import { DragControl } from './drag';
-import { BarEngine } from './engine';
+import { BarEngine, LIFT } from './engine';
 import { Label, Leaving, SystemInfo, ToastCard } from './Extras';
 import { contains, expand, measure, union, type Point } from './geometry';
-import { slotAt, slotX, waveGrowth, type Rect } from './layout';
+import { scaleOf, slotAt, slotX, waveGrowth, type Rect } from './layout';
 import { useRoom } from './room';
 import { Tile } from './Tile';
 import { closeEverything, closeTopmost, showToast, ui } from './ui';
 import './dock.css';
 
 const LABEL_ROOM = { side: 130, above: 40 };
+/** How far the light around an icon reaches out of it, as a share of its size. See plate/light.css. */
+const LIGHT = 0.46;
+/** How far the mouse wheel turns for one step in size, in the pixels a page would scroll. */
+const WHEEL_STEP = 30;
 
 export function Dock() {
   const config = useStore((s) => s.config);
-  const theme = useStore(themeOf);
+  const theme = useWorn(useStore(themeOf));
   const missing = useStore((s) => s.missing);
   const folderId = ui.use((s) => s.folder), drag = ui.use((s) => s.drag);
   const menu = ui.use((s) => s.menu), popover = ui.use((s) => s.popover);
@@ -39,15 +44,18 @@ export function Dock() {
 
   // ---- things that move -----------------------------------------------------------------------------------------------
 
-  const surface = useRef<SurfaceHandle>(null), tag = useRef<HTMLDivElement>(null);
-  const [engine] = useState(() => new BarEngine((body) => {
+  const surface = useRef<SurfaceHandle>(null), front = useRef<HTMLDivElement>(null);
+  const [engine] = useState(() => new BarEngine((body, hovered) => {
     surface.current?.place(body);
-    if (tag.current) tag.current.style.transform = `translate(${(body.x + 30).toFixed(1)}px, ${body.y}px) translateY(-50%)`;
+    surface.current?.guide(hovered);
+    front.current!.style.transform = `translate(${body.x.toFixed(1)}px, ${body.y}px)`;
   }));
   const [dragging] = useState(() => new DragControl(engine, (item) => click(item)));
 
   const click = (item: Item) => {
     engine.hop(item.id);
+    const at = engine.rectOf(item.id); // null for an icon inside a folder
+    if (at) surface.current?.send(at.x + at.width / 2);
     if (item.kind === 'folder') return ui.set({ folder: ui.get().folder === item.id ? null : item.id, naming: false, landed: null });
     void open(item.id);
     ui.set({ folder: null, naming: false });
@@ -60,8 +68,8 @@ export function Dock() {
 
   // ---- where the window has to exist ------------------------------------------------------------------------------------
 
-  const extra = hoverScale - 1;
-  const atRest = expand(bar.bar, reach(theme));
+  const extra = hoverScale - 1, scale = scaleOf(bar.size);
+  const atRest = expand(bar.bar, reach(theme, scale));
   const lastBar = useRef(atRest);
   useLayoutEffect(() => {
     setBar(bar.bar);
@@ -72,10 +80,11 @@ export function Dock() {
 
   useLayoutEffect(() => {
     if (!hovering) return engine.whenStill(() => setArea('hover', null));
-    const names = Math.ceil(extra * bar.size) + LABEL_ROOM.above, around = reach(theme);
+    const names = Math.ceil(extra * bar.size * (0.5 + LIFT)) + LABEL_ROOM.above, around = reach(theme, scale);
+    const light = theme.hoverLight === 'none' ? 0 : Math.ceil(bar.size * (LIGHT * hoverScale + extra) - (bar.bar.height - bar.size) / 2);
     setArea('hover', expand(bar.bar, {
       side: LABEL_ROOM.side + (hover === 'wave' ? waveGrowth(bar, extra) : 0),
-      top: Math.max(around.top, edge === 'bottom' ? names : 0), bottom: Math.max(around.bottom, edge === 'top' ? names : 0),
+      top: Math.max(around.top, light, edge === 'bottom' ? names : 0), bottom: Math.max(around.bottom, light, edge === 'top' ? names : 0),
     }));
   }, [hovering, bar, hover, extra, edge, theme]);
 
@@ -107,6 +116,15 @@ export function Dock() {
       if (ui.get().drag) dragging.cancel();
       else closeTopmost();
     });
+    let turned = 0; // a mouse wheel turns 100 at a time, a touchpad reports many small steps
+    addEventListener('wheel', (e) => {
+      if (!e.ctrlKey || !e.deltaY) return;
+      e.preventDefault();
+      turned = turned * e.deltaY > 0 ? turned + e.deltaY : e.deltaY;
+      if (Math.abs(turned) < WHEEL_STEP) return;
+      resize(turned < 0 ? 'larger' : 'smaller');
+      turned = 0;
+    }, { passive: false });
   }, []);
 
   // ---- the mouse ------------------------------------------------------------------------------------------------------
@@ -136,7 +154,7 @@ export function Dock() {
     const covered = !!e && !!(e.target as Element).closest('.floating, .panel');
     surface.current?.point(at && !covered && contains(bar.bar, at) ? at : null);
     const item = at && !covered && !menu && !popover ? barItemAt(at) : null;
-    engine.point(at?.x ?? null, item?.id ?? null);
+    engine.point(at, item?.id ?? null);
     if ((item?.id ?? null) !== ui.get().hovered) ui.set({ hovered: item?.id ?? null });
   };
 
@@ -164,17 +182,18 @@ export function Dock() {
   };
 
   const onto = drag?.over.kind === 'onto' && drag.over.ready ? drag.over.id : null;
+  const placeOf = (item: Item) => (slotX(bar, slots.indexOf(item)) - bar.bar.x) / bar.bar.width;
   return (
-    <div className="dock" style={themeStyle(theme)} data-edge={edge} data-dragging={holding || undefined}
+    <div className="dock" style={themeStyle(theme)} data-edge={edge} data-dragging={holding || undefined} data-calm={config.animations === 0 || undefined}
       onPointerMove={point} onPointerLeave={() => point(null)} onPointerDown={press} onContextMenu={showMenu}>
       <Surface theme={theme} body={bar.bar} size={bar.size} handle={surface} moves />
-      {theme.tag && !theme.skin && <div ref={tag} className="tag">{theme.tag}</div>}
+      <div ref={front} className="front"><Front theme={theme} size={bar.size} height={bar.bar.height} /></div>
       {config.showSystemInfo && <SystemInfo bar={bar.bar} edge={edge} />}
       {!slots.length && (
         <p className="empty" style={{ left: bar.bar.x, top: bar.bar.y, width: bar.bar.width, height: bar.bar.height }}>Drop apps, files or folders here</p>
       )}
       {tiles.map((item) => (
-        <Tile key={item.id} item={item} theme={theme} size={bar.size} engine={engine} missing={missing.includes(item.id)}
+        <Tile key={item.id} item={item} theme={theme} size={bar.size} edge={edgeAt(theme, placeOf(item))} engine={engine} missing={missing.includes(item.id)}
           held={drag?.item?.id === item.id} entering={onto !== null && drag?.item?.id === item.id} ready={onto === item.id} open={folderId === item.id} />
       ))}
       <Label engine={engine} />
@@ -187,7 +206,7 @@ export function Dock() {
       </AnimatePresence>
       <AnimatePresence>{menu && <MenuCard key={`${menu.kind} ${menu.anchor.x} ${menu.anchor.y}`} menu={menu} />}</AnimatePresence>
       <AnimatePresence>{popover && <PopoverCard key={`${popover.kind} ${popover.id}`} popover={popover} />}</AnimatePresence>
-      <AnimatePresence>{toast && <ToastCard key={toast.text} toast={toast} bar={bar.bar} edge={edge} />}</AnimatePresence>
+      <AnimatePresence>{toast && <ToastCard key={toast.id ?? toast.text} toast={toast} bar={bar.bar} edge={edge} />}</AnimatePresence>
     </div>
   );
 }

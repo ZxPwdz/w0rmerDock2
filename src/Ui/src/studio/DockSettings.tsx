@@ -1,15 +1,15 @@
 import { host } from '../bridge/host';
-import { layoutBar } from '../dock/layout';
-import type { Config } from '../model/config';
-import { saveConfig, setState, useStore } from '../model/store';
-import { reach } from '../theme/theme';
+import { DESIGN_SIZE, LARGEST, layoutBar, scaleOf, SMALLEST } from '../dock/layout';
+import { hoverModes, type Config } from '../model/config';
+import { saveConfig, setState, useStore, useWorn } from '../model/store';
+import { hoverLights, reach } from '../theme/theme';
 import { Card, Choice, Confirm, Range, Toggle } from './Controls';
 import { useLook } from './editor';
 
 /** Everything about the dock that has nothing to do with how it looks. */
 export function DockSettings() {
   const config = useStore((s) => s.config), autostart = useStore((s) => s.autostart);
-  const look = useLook();
+  const look = useWorn(useLook());
   const set = <K extends keyof Config>(key: K) => (value: Config[K]) => saveConfig({ [key]: value });
 
   const wide = config.items.length * (config.plateSize + config.gap);
@@ -23,19 +23,23 @@ export function DockSettings() {
           <Range label="Distance from the edge" value={config.edgeMargin} min={0} max={200} step={1} unit="px" onChange={set('edgeMargin')} />
           <Choice label="Layer" value={config.layer} options={[['desktop', 'On the desktop, behind windows'], ['top', 'Always on top']]} onChange={set('layer')} />
         </Card>
-        <Card title="Size" note={size < config.plateSize ? `Your ${config.items.length} icons need more room than the screen has, so they are drawn at ${size} px. A few folders would help.` : undefined}>
-          <Range label="Icons" value={config.plateSize} min={28} max={96} step={1} unit="px" onChange={set('plateSize')} />
-          <Range label="Space between them" value={config.gap} min={0} max={36} step={1} unit="px" onChange={set('gap')} />
+        <Card title="Size" note={size < config.plateSize ? `Your ${config.items.length} icons need more room than the screen has, so the dock is drawn at ${Math.round(scaleOf(size) * 100)} %. A few folders would help.` : undefined}>
+          <Range label="Dock size" hint="Or hold Ctrl and turn the mouse wheel over the dock" value={scaleOf(config.plateSize)} min={SMALLEST / DESIGN_SIZE} max={LARGEST / DESIGN_SIZE}
+            step={1 / DESIGN_SIZE} unit="%" onChange={(to) => saveConfig({ plateSize: Math.round(to * DESIGN_SIZE) })} />
+          <Range label="Space between icons" value={config.gap} min={0} max={36} step={1} unit="px" onChange={set('gap')} />
         </Card>
-        <Card title="Under the mouse">
-          <Choice label="Icons" value={config.hover} options={[['pop', 'Pop up'], ['wave', 'Wave'], ['none', 'Stay put']]} onChange={set('hover')} />
-          {config.hover !== 'none' && <Range label="How much larger" value={config.hoverScale} min={1} max={2} step={0.01} unit="%" onChange={set('hoverScale')} />}
+        <Card title="Hover effects">
+          <Choice label="Movement" value={config.hover} options={hoverModes} onChange={set('hover')} />
+          {config.hover !== 'none' && <Range label="How much" value={config.hoverScale} min={1} max={2} step={0.01} unit="%" onChange={set('hoverScale')} />}
+          <Choice label="Light on the icon" value={config.hoverLight} options={[['look', 'As in the look'], ...hoverLights]} onChange={set('hoverLight')} />
           <Toggle label="Show names" value={config.showNames} onChange={set('showNames')} />
         </Card>
       </div>
       <div>
+        <Card title="Animations" note="Lightning, running lights, embers and all else that moves by itself. It rests while a window covers the dock.">
+          <Range label="Intensity" hint="Weaker and slower the further down; at 0 % the dock is a still picture" value={config.animations} min={0} max={1} step={0.05} unit="%" onChange={set('animations')} />
+        </Card>
         <Card title="Extras">
-          <Toggle label="Moving effects" hint="Breathing, plasma, embers and the like. They rest while a window covers the dock." value={config.effects} onChange={set('effects')} />
           <Toggle label="System info" hint="Free space, graphics card and processor beside the bar" value={config.showSystemInfo} onChange={set('showSystemInfo')} />
           <Toggle label="Start with Windows" value={autostart} onChange={(on) => { setState({ autostart: on }); void host.call('app.autostart', { on }); }} />
         </Card>

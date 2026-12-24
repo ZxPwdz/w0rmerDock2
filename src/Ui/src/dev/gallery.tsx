@@ -1,9 +1,10 @@
 // Every look at real size over the wallpaper, with real icons. For development only: npm run dev, then /gallery.html
-// ?only=<id> shows one look, ?width=<px> changes the bar.
+// ?only=<id>,<id> shows some looks, ?special only the special ones, ?icons=<n> fewer icons.
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Config } from '../model/config';
-import { Plate, themeStyle } from '../plate/Plate';
+import { edgeAt, Plate, themeStyle } from '../plate/Plate';
+import { Front } from '../surface/Front';
 import type { Wallpaper } from '../surface/renderer';
 import { SurfaceView } from '../surface/view';
 import { completeTheme, type Theme } from '../theme/theme';
@@ -24,22 +25,27 @@ function Row({ theme, config, wall }: { theme: Theme; config: Config; wall: Wall
     const v = (view.current = new SurfaceView(canvas.current!));
     v.setWallpaper(wall);
     v.setTheme(theme, query.get('still') === null);
-    v.place({ x, y, width, height }, { x: 0, y: wall.height - STRIP });
+    v.place({ x, y, width, height }, 1, { x: 0, y: wall.height - STRIP });
     return () => v.dispose();
   }, [theme, wall]);
 
   const point = (e: React.PointerEvent) => {
     const r = e.currentTarget.getBoundingClientRect();
     view.current?.point({ x: e.clientX - r.left - 960, y: e.clientY - r.top - STRIP / 2 });
+    view.current?.guide(e.clientX - r.left - 960);
   };
 
   return (
     <div style={{ ...themeStyle(theme), position: 'relative', width: 1920, height: STRIP, overflow: 'hidden', background: `url(wallpaper) 0 ${STRIP - wall.height}px` }}
-      onPointerMove={point} onPointerLeave={() => view.current?.point(null)}>
+      onPointerMove={point} onPointerLeave={() => { view.current?.point(null); view.current?.guide(null); }} onClick={(e) => view.current?.send(e.clientX - 960)}>
       <span style={{ position: 'absolute', left: 8, top: 6, font: '13px Segoe UI', color: '#888' }}>{theme.name}</span>
       {!theme.skin && <canvas ref={canvas} style={{ position: 'absolute' }} />}
+      <div className="front" style={{ transform: `translate(${x}px, ${y}px)` }}><Front theme={theme} size={size} height={height} /></div>
       {icons.map((item, i) => (
-        <div key={item.id} style={{ position: 'absolute', left: x + theme.padX + i * (size + gap), top: y + theme.padY, width: size, height: size }}>
+        <div key={item.id} style={{
+          position: 'absolute', left: x + theme.padX + i * (size + gap), top: y + theme.padY, width: size, height: size,
+          '--edge': edgeAt(theme, (theme.padX + i * (size + gap) + size / 2) / width) ?? theme.accent,
+        } as React.CSSProperties}>
           <Plate theme={theme} icon={item.icon} shape={item.iconShape} />
         </div>
       ))}
@@ -59,7 +65,7 @@ function Gallery() {
     })();
   }, []);
   const only = query.get('only')?.split(',');
-  return data?.themes.filter((t) => !t.skin && (!only || only.includes(t.id)))
+  return data?.themes.filter((t) => !t.skin && (!only || only.includes(t.id)) && (!query.has('special') || t.group === 'special'))
     .map((t) => <Row key={t.id} theme={t} config={data.config} wall={data.wall} />);
 }
 

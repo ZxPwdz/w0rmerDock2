@@ -1,8 +1,10 @@
 // Everything you can do to the dock, wherever it is started from: a click, a menu, the tray or a drop.
 import { host } from '../bridge/host';
 import { findItem, folderOf, insertItems, moveItem, newFolder, removeItem, ungroup, updateItem, type Item } from '../model/config';
-import { getState, saveItems } from '../model/store';
-import type { Rect } from './layout';
+import { getState, saveConfig, saveItems, wornBy } from '../model/store';
+import { reach } from '../theme/theme';
+import { LARGEST, layoutBar, scaleOf, SMALLEST, type Rect } from './layout';
+import { currentRoom } from './room';
 import { showToast, ui } from './ui';
 
 const items = () => getState().config.items;
@@ -54,6 +56,30 @@ export function remove(id: string, from?: Rect | null) {
 export function takeOut(id: string) {
   const folder = folderOf(items(), id);
   if (folder) saveItems(moveItem(items(), id, { index: items().indexOf(folder) + 1 }));
+}
+
+/** The size icons have when the dock is to be this large, which is less when they would not all fit on the screen. */
+export function fittingSize(plateSize: number) {
+  const { config } = getState(), look = wornBy(getState());
+  return layoutBar(config.items.length, { ...config, plateSize }, look, { ...currentRoom(), side: reach(look).side }).size;
+}
+
+/** Makes the whole dock larger or smaller, by one step or to a certain size of its icons. */
+export function resize(to: 'larger' | 'smaller' | number) {
+  const now = fittingSize(getState().config.plateSize); // what is seen, not what was wished for
+  const wanted = Math.max(SMALLEST, Math.min(LARGEST, typeof to === 'number' ? to : now + (to === 'larger' ? 2 : -2)));
+  const plateSize = Math.min(wanted, Math.max(SMALLEST, fittingSize(wanted)));
+  if (plateSize !== getState().config.plateSize) saveConfig({ plateSize });
+  const full = plateSize < wanted ? ', the most that fits' : '';
+  showToast(`Dock size ${Math.round(scaleOf(plateSize) * 100)} %${full}`, { id: 'size', seconds: 1.6, actions: [] });
+}
+
+/** Turns everything that moves by itself up or down, by one step or to a certain intensity. */
+export function animate(to: 'stronger' | 'weaker' | number) {
+  const now = getState().config.animations;
+  const animations = typeof to === 'number' ? to : Math.max(0, Math.min(1, Math.round(now * 10 + (to === 'stronger' ? 1 : -1)) / 10));
+  if (animations !== now) saveConfig({ animations });
+  showToast(animations ? `Animations ${Math.round(animations * 100)} %` : 'Animations off', { id: 'animations', seconds: 1.6, actions: [] });
 }
 
 export function dissolve(id: string) {

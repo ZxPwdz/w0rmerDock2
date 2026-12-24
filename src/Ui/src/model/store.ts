@@ -1,6 +1,7 @@
+import { useMemo } from 'react';
 import { host, type Snapshot, type SystemReading } from '../bridge/host';
 import type { Wallpaper } from '../surface/renderer';
-import { completeTheme, type Theme } from '../theme/theme';
+import { calmed, completeTheme, type Theme } from '../theme/theme';
 import type { Config, Item } from './config';
 import { createStore } from './createStore';
 
@@ -18,6 +19,17 @@ export const { get: getState, set: setState, use: useStore } = createStore<State
 /** The look on screen. */
 export const themeOf = (s: State): Theme =>
   s.preview ?? s.themes.find((t) => t.id === s.config.theme) ?? s.themes.find((t) => t.id === 'classic-red') ?? s.themes[0];
+
+/** A look the way this dock wears it: with the light chosen for its icons, and its animations as strong as wished. */
+const wear = (look: Theme, light: Config['hoverLight'], animations: number) =>
+  calmed(light === 'look' ? look : { ...look, hoverLight: light }, animations);
+
+export const wornBy = (s: State): Theme => wear(themeOf(s), s.config.hoverLight, s.config.animations);
+
+export function useWorn(look: Theme): Theme {
+  const light = useStore((s) => s.config.hoverLight), animations = useStore((s) => s.config.animations);
+  return useMemo(() => wear(look, light, animations), [look, light, animations]);
+}
 
 export function saveConfig(patch: Partial<Config>) {
   setState({ config: { ...getState().config, ...patch } });

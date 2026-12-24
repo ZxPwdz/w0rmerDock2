@@ -35,6 +35,7 @@ public sealed class ThemeStore(AppPaths paths)
         theme = (JsonObject)theme.DeepClone();
         theme.Remove("builtIn");
         theme.Remove("order");
+        theme.Remove("group");
         var id = (string?)theme["id"];
         if (string.IsNullOrEmpty(id) || !IsSafeId(id) || IsBuiltIn(id)) id = FreeId((string?)theme["name"] ?? "My look");
         theme["id"] = id;

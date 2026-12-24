@@ -32,6 +32,21 @@ async function open(browser, width, height, path = '', sharp = SHARP) {
   return page;
 }
 
+/** Waits until the graphics card has every look on the page ready and everything has moved into place. */
+const ready = async (page, more = 500) => {
+  await wait(200);
+  await page.eval(`
+    const places = () => [...document.querySelectorAll('.tile, .cell, canvas')].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width].join(); }).join();
+    for (let same = 0, before = ''; same < 12;) {
+      await new Promise(requestAnimationFrame); // a page in the background may not have drawn anything for a while
+      const now = places();
+      same = now === before && !document.querySelector('canvas[data-waiting]') ? same + 1 : 0;
+      before = now;
+    }
+    return 1`);
+  await wait(more);
+};
+
 /** Paints the desktop and shows it to the glass as well. */
 const desktop = (page, mood, seed = 3) => page.eval(`
   const picture = landscape(innerWidth, innerHeight, devicePixelRatio, ${JSON.stringify(moods[mood])}, ${seed});
@@ -41,11 +56,12 @@ const desktop = (page, mood, seed = 3) => page.eval(`
   emitHost('wallpaper', url);
   return 1`);
 
-/** Puts these apps on the bar. A nested list is a folder: [name, ...apps]. */
+/** Puts these apps on the bar, or others in place of those that are not on your dock. A nested list is a folder: [name, ...apps]. */
 const icons = (page, names, more = {}) => page.eval(`
-  const app = (name) => { const found = allApps.find((a) => a.name.startsWith(name)); return found && { ...found, name }; };
+  const spare = allApps.filter((a) => !${JSON.stringify(names.flat())}.some((name) => a.name.startsWith(name)));
+  const app = (name) => { const found = allApps.find((a) => a.name.startsWith(name)); return found ? { ...found, name } : spare.shift(); };
   const items = ${JSON.stringify(names)}.map((n) => Array.isArray(n) ? { id: n[0], kind: 'folder', name: n[0], items: n.slice(1).map(app).filter(Boolean) } : app(n)).filter(Boolean);
-  emitHost('config', { edge: 'bottom', hover: 'pop', hoverScale: 1.2, showNames: true, showSystemInfo: false, plateSize: 52, gap: 10, items, ...${JSON.stringify(more)} });
+  emitHost('config', { edge: 'bottom', hover: 'pop', hoverScale: 1.2, animations: 1, hoverLight: 'look', showNames: true, showSystemInfo: false, plateSize: 52, gap: 10, items, ...${JSON.stringify(more)} });
   return items.length`);
 
 const picture = async (page, clip) =>
@@ -57,9 +73,18 @@ const save = (name, data) => {
   console.log(`${name}.webp`.padEnd(28), `${Math.round(data.length / 1024)} KB`);
 };
 
+/** A page to put pictures together on. It answers with a WebP picture of what the code draws on "c". */
+const mix = (mixer, width, height, quality, images, code) => mixer.eval(`
+  const load = async (d) => createImageBitmap(await (await fetch('data:image/png;base64,' + d)).blob());
+  const images = await Promise.all(${JSON.stringify(images)}.map(load)), canvas = new OffscreenCanvas(${width}, ${height}), c = canvas.getContext('2d');
+  ${code}
+  return new Uint8Array(await (await canvas.convertToBlob({ type: 'image/webp', quality: ${quality} })).arrayBuffer()).toBase64()`).then((d) => Buffer.from(d, 'base64'));
+
+const POINTER = 'M.6.9v13.6l3.2-3 2 4.9 2.3-1-2-4.7h4.4z';
+
 const SIX = ['Brave', 'Discord', 'Steam', 'Premiere', 'Visual Studio Code', 'Everything'];
 
-const TEN = ['This PC', 'Brave', 'Discord', 'Steam', 'Premiere', 'Visual Studio Code', 'Notepad++', 'Everything', 'Ghidra', 'MobaXterm'];
+const TEN = ['This PC', 'Brave', 'Discord', 'Steam', 'Premiere', 'Visual Studio Code', 'Notepad++', 'Everything', 'x32dbg', 'MobaXterm'];
 
 /** The example in the README. */
 const toxic = { id: 'toxic', name: 'Toxic', accent: '#39ff14', material: 'carbon', glow: 24, glowStrength: 0.5, embers: 0.6 };
@@ -69,8 +94,8 @@ const toxic = { id: 'toxic', name: 'Toxic', accent: '#39ff14', material: 'carbon
 const pictures = {
   /** The top of the page: the dock goes through its looks while the mouse glides over it. */
   async hero(browser) {
-    const height = 440, sharp = 1.5, looks = ['classic-red', 'neon-hud', 'living-energy', 'liquid-glass', 'carbon-metal'];
-    const FRAME = 50, EACH = 48, FADE = 8, total = looks.length * EACH;
+    const height = 440, sharp = 1.5, looks = ['classic-red', 'neon-hud-overdrive', 'solar-flare', 'aurora', 'cursex-crimson', 'matrix-terminal', 'liquid-glass-ice'];
+    const FRAME = 50, EACH = 40, FADE = 8, total = looks.length * EACH;
     const band = { x: 0, y: 232, width: WIDTH, height: 192 }; // all that moves while a look is on
     const whole = { x: 0, y: 0, width: WIDTH, height };
 
@@ -84,18 +109,18 @@ const pictures = {
           #title p { margin: 14px 0 0; font-size: 16px; font-weight: 600; letter-spacing: .42em; text-indent: .42em; text-transform: uppercase; opacity: .82; text-shadow: 0 1px 10px rgb(0 0 0 / .6) }
           #pointer { position: fixed; left: 0; top: 0; z-index: 99; pointer-events: none; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .5)) }</style>\`);
         document.body.insertAdjacentHTML('beforeend', \`<div id="title"><h1>w<b>0</b>rmerDock <b>2</b></h1><p>${name}</p></div>
-          <svg id="pointer" width="20" height="30" viewBox="0 0 12 18"><path d="M.6.9v13.6l3.2-3 2 4.9 2.3-1-2-4.7h4.4z" fill="#fff" stroke="#111" stroke-width=".9"/></svg>\`);
+          <svg id="pointer" width="20" height="30" viewBox="0 0 12 18"><path d="${POINTER}" fill="#fff" stroke="#111" stroke-width=".9"/></svg>\`);
         window.glide = async (n) => {
-          const x = innerWidth / 2 + 325 * Math.sin((n / ${total}) * 4 * Math.PI), y = areas.bar[1] + areas.bar[3] / 2 + 5;
+          const x = innerWidth / 2 + 288 * Math.sin((n / ${total}) * 4 * Math.PI), y = areas.bar[1] + areas.bar[3] / 2 + 5;
           document.getElementById('pointer').style.transform = 'translate(' + x + 'px, ' + y + 'px)';
           document.querySelector('.dock').dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true }));
           await passTime(${FRAME});
         };
         return 1`);
       await desktop(page, id);
-      await icons(page, ['This PC', 'Brave', 'Discord', ['Games', 'Steam', 'Discord'], 'Steam', 'Premiere', ['Workshop', 'Visual Studio Code', 'Notepad++', 'Ghidra', 'MobaXterm'],
-        'Visual Studio Code', 'Notepad++', 'Everything', 'Ghidra', 'MobaXterm'], { theme: id, hover: 'wave', hoverScale: 1.45, showNames: false, edgeMargin: 74 - padY });
-      await wait(800);
+      await icons(page, ['This PC', 'Brave', 'Discord', ['Games', 'Steam', 'Discord'], 'Steam', 'Premiere', ['Workshop', 'Visual Studio Code', 'Notepad++', 'x32dbg', 'MobaXterm'],
+        'Visual Studio Code', 'Everything', 'MobaXterm'], { theme: id, hover: 'wave', hoverScale: 1.45, showNames: false, edgeMargin: 74 - padY });
+      await ready(page);
       const first = k * EACH - FADE / 2, count = EACH + FADE, frames = [];
       await page.eval(`holdClock(); for (let i = 24; i > 0; i--) await glide(${first} - i); return 1`);
       for (let i = 0; i < count; i++) {
@@ -118,15 +143,9 @@ const pictures = {
     for (const [k, frames] of takes.entries()) {
       const before = takes.at(k - 1).slice(-FADE);
       for (let i = 0; i < FADE; i++) {
-        const mixed = await mixer.eval(`
-          const [a, b] = await Promise.all(${JSON.stringify([before[i], frames[i]])}.map(async (d) => createImageBitmap(await (await fetch('data:image/png;base64,' + d)).blob())));
-          const canvas = new OffscreenCanvas(a.width, a.height), c = canvas.getContext('2d');
-          c.drawImage(a, 0, 0);
-          c.globalAlpha = ${(i + 1) / FADE};
-          c.drawImage(b, 0, 0);
-          const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/webp', quality: ${i === FADE - 1 ? 0.9 : 0.72} })).arrayBuffer());
-          return bytes.toBase64()`);
-        film.push({ ...at(whole), data: Buffer.from(mixed, 'base64') });
+        const data = await mix(mixer, WIDTH * sharp, height * sharp, i === FADE - 1 ? 0.9 : 0.72, [before[i], frames[i]],
+          `c.drawImage(images[0], 0, 0); c.globalAlpha = ${(i + 1) / FADE}; c.drawImage(images[1], 0, 0);`);
+        film.push({ ...at(whole), data });
       }
       for (const data of frames.slice(FADE, -FADE)) film.push({ ...at(band), data: Buffer.from(data, 'base64') });
     }
@@ -136,25 +155,114 @@ const pictures = {
   /** Every look that comes with the dock, at the size it has on the desktop, and one skin made in Photoshop. */
   async looks(browser) {
     const height = 190, skin = 'v1-dock-jay-pink', page = await open(browser, 500, height);
-    const looks = await page.eval(`return hostThemes.filter((t) => t.builtIn || t.id === '${skin}').map((t) => [t.id, t.padY ?? 23])`);
-    for (const [id, padY] of looks) {
+    const looks = await page.eval(`return hostThemes.filter((t) => t.builtIn || t.id === '${skin}').map((t) => ({ padY: 23, ...t }))`);
+    for (const { id, padY, group } of looks) {
+      // Much of what makes a special look happens at its ends, so those get more room. Some have a row of the page to themselves.
+      const [width, apps] = ['neon-hud-overdrive', 'cursex-crimson', skin].includes(id) ? [WIDTH, TEN] : group === 'special' ? [630, SIX.slice(0, 5)] : [500, SIX];
+      await page.size(width, height, SHARP);
       await desktop(page, moods[id] ? id : 'blue-pink');
-      await icons(page, SIX, { theme: id, edgeMargin: Math.round((height - 52 - 2 * padY) / 2) });
-      await wait(1100);
+      await icons(page, apps, { theme: id, edgeMargin: Math.round((height - 52 - 2 * padY) / 2) });
+      await ready(page, 900);
       save(`look-${id === skin ? 'photoshop' : id}`, await picture(page));
     }
+  },
+
+  /** What an icon can do under the mouse: six lights and five movements, side by side. */
+  async hover(browser) {
+    const sharp = 1.5, FRAME = 50, COUNT = 52, height = 392, top = 46;
+    // Each light in the look that comes with it.
+    const lights = [['glow', 'Brave', 'titanium'], ['ring', 'Discord', 'aurora'], ['beam', 'Steam', 'steam-inspired'],
+      ['shine', 'Premiere', 'liquid-glass-ice'], ['sparks', 'Visual Studio Code', 'cursex-crimson'], ['glitch', 'Everything', 'matrix-terminal']];
+    const cells = [
+      ...lights.map(([hoverLight, app, theme], i) => ({ name: hoverLight, x: 24 + i * 160.4, y: top, width: 150, height: 130, apps: [lights.at(i - 1)[1], app, lights[(i + 1) % 6][1]], set: { theme, hover: 'none', plateSize: 64 } })),
+      ...['pop', 'wave', 'lift', 'tilt', 'jelly'].map((hover, i) => ({ name: hover, x: 24 + i * 192.5, y: 226, width: 182, height: 130, apps: ['Brave', 'Discord', 'Steam'],
+        set: { theme: 'steam-inspired', hover, hoverLight: 'none', hoverScale: 1.35, plateSize: 44, gap: 8 } })),
+    ];
+
+    const record = async (cell) => {
+      const page = await open(browser, 600, cell.height, '', sharp), left = 300 - cell.width / 2, frames = [];
+      await page.eval(`document.getElementById('desktop').style.borderRadius = 0; return 1`);
+      await desktop(page, cell.set.theme);
+      await icons(page, cell.apps, { showNames: false, ...cell.set, edgeMargin: Math.round((cell.height - cell.set.plateSize * (1 + 2 * look(cell.set.theme).padY / 52)) / 2) });
+      await ready(page);
+      await page.eval('holdClock(); await passTime(1000); return 1');
+      cell.mouse = [];
+      for (let i = 0; i < COUNT; i++) {
+        const k = (i - 4) / (COUNT - 12), over = k >= 0 && k <= 1;
+        const at = !over ? null : { x: cell.set.hover === 'none' ? cell.width / 2 + 9 : cell.width * (0.02 + 0.96 * k), y: cell.height / 2 + 8 };
+        if (at) await page.move(left + at.x, at.y);
+        else await page.leave();
+        await page.eval(`await passTime(${FRAME}); return 1`);
+        cell.mouse.push(at);
+        frames.push((await page.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, clip: { x: left, y: 0, width: cell.width, height: cell.height, scale: 1 } })).data);
+      }
+      await page.send('Page.close');
+      return frames;
+    };
+    const takes = [], waiting = [...cells.entries()];
+    await Promise.all([1, 2].map(async () => { for (let next; (next = waiting.shift());) takes[next[0]] = await record(next[1]); }));
+
+    const mixer = await browser.open('about:blank'), film = [];
+    for (let i = 0; i < COUNT; i++) {
+      const data = await mix(mixer, WIDTH * sharp, height * sharp, 0.8, takes.map((frames) => frames[i]), `
+        const cells = ${JSON.stringify(cells.map(({ name, x, y, width, height, mouse }) => ({ name, x, y, width, height, at: mouse[i] })))};
+        c.scale(${sharp}, ${sharp});
+        c.beginPath(); c.roundRect(0, 0, ${WIDTH}, ${height}, 16); c.clip();
+        const back = c.createRadialGradient(500, 0, 0, 500, 0, 640);
+        back.addColorStop(0, '#262a34'); back.addColorStop(1, '#14161c');
+        c.fillStyle = back; c.fillRect(0, 0, ${WIDTH}, ${height});
+        c.fillStyle = '#a4a9b5'; c.font = '600 12px "Segoe UI"'; c.letterSpacing = '2px';
+        c.fillText('LIGHT', 26, 32); c.fillText('MOVEMENT', 26, 212);
+        c.letterSpacing = '0px'; c.textAlign = 'center'; c.imageSmoothingQuality = 'high';
+        cells.forEach((e, n) => {
+          c.save();
+          c.beginPath(); c.roundRect(e.x, e.y, e.width, e.height - 14, 10); c.clip();
+          c.drawImage(images[n], e.x, e.y - 7, e.width, e.height);
+          if (e.at) {
+            c.translate(e.x + e.at.x, e.y - 7 + e.at.y); c.scale(1.3, 1.3);
+            const arrow = new Path2D('${POINTER}');
+            c.fillStyle = '#fff'; c.strokeStyle = '#111'; c.lineWidth = 0.9; c.fill(arrow); c.stroke(arrow);
+          }
+          c.restore();
+          c.fillStyle = '#eef0f4'; c.font = '600 13.5px "Segoe UI"';
+          c.fillText(e.name[0].toUpperCase() + e.name.slice(1), e.x + e.width / 2, e.y + e.height + 5);
+        });`);
+      film.push({ x: 0, y: 0, width: WIDTH * sharp, height: height * sharp, duration: FRAME, data });
+    }
+    save('hover', animatedWebp(WIDTH * sharp, height * sharp, film));
+  },
+
+  /** The same dock, tiny, normal and huge. */
+  async sizes(browser) {
+    const id = 'steam-inspired', docks = [];
+    for (const plateSize of [28, 52, 80]) {
+      const tall = Math.round(plateSize * 1.5 + 60), page = await open(browser, WIDTH, tall);
+      await page.eval(`document.getElementById('desktop').remove(); return 1`);
+      await icons(page, SIX, { theme: id, plateSize, edgeMargin: 30 });
+      await ready(page);
+      docks.push([tall, (await page.send('Page.captureScreenshot', { format: 'png' })).data]);
+      await page.send('Page.close');
+    }
+    const page = await open(browser, WIDTH, 390);
+    await desktop(page, id);
+    await page.eval(`
+      document.querySelector('.dock').remove();
+      document.getElementById('desktop').innerHTML = ${JSON.stringify(docks)}.map(([tall, data], i) => '<img style="position: absolute; left: 0; width: 100%; top: ' + [4, 78, 194][i] + 'px" src="data:image/png;base64,' + data + '">').join('');
+      return 1`);
+    await wait(400);
+    save('sizes', await picture(page));
   },
 
   async folder(browser) {
     const page = await open(browser, WIDTH, 500);
     await desktop(page, 'liquid-glass');
-    await icons(page, ['This PC', 'Brave', 'Discord', ['Workshop', 'Visual Studio Code', 'Notepad++', 'Premiere', 'Ghidra', 'MobaXterm', 'Everything', 'x32dbg'],
-      ['Games', 'Steam', 'GunzLauncher'], 'RustDesk'], { theme: 'liquid-glass', edgeMargin: 34 });
-    await wait(700);
+    await icons(page, ['This PC', 'Brave', 'Discord', ['Workshop', 'Visual Studio Code', 'Notepad++', 'Premiere', 'x32dbg', 'MobaXterm', 'Everything', 'Video2MP3'],
+      ['Games', 'Steam', 'Discord'], 'RustDesk'], { theme: 'liquid-glass', edgeMargin: 34 });
+    await ready(page);
     const at = await page.eval(`const r = document.querySelector('.dock [data-id="Workshop"] .plate').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }`);
     await page.click(at.x, at.y);
     await page.leave();
-    await wait(900);
+    await ready(page);
     save('folder', await picture(page));
   },
 
@@ -166,11 +274,12 @@ const pictures = {
     await icons(studio, TEN, { theme: 'toxic' });
     await studio.eval(`
       document.getElementById('desktop').style.display = 'none';
-      emitHost('themes', [...hostThemes.filter((t) => t.builtIn).slice(0, 5), ${themes}]);
+      const some = ['cursex-crimson', 'matrix-terminal', 'aurora', 'classic-red'];
+      emitHost('themes', [...hostThemes.filter((t) => some.includes(t.id)), ${themes}]);
       return 1`);
-    await wait(1200);
+    await ready(studio);
     await studio.eval(`document.querySelector('.looks').scrollTop = 1e4; return 1`);
-    await wait(600);
+    await ready(studio);
     const { data } = await studio.send('Page.captureScreenshot', { format: 'png' });
 
     const page = await open(browser, WIDTH, 740);
@@ -186,7 +295,7 @@ const pictures = {
         <div class="window"><span>Style Studio</span><svg width="98" height="11" fill="none" stroke="#c9c9d0"><path d="M0 5.5h10M44.5.5h9v9h-9zM87 .5l10 10M97 .5l-10 10"/></svg>
         <img src="data:image/png;base64,${data}"></div>\`);
       return 1`);
-    await wait(1200);
+    await ready(page);
     save('studio', await picture(page));
   },
 
@@ -241,7 +350,7 @@ const pictures = {
     const cells = [];
     for (const [title, text, settings, full] of steps) {
       await page.eval(`emitHost('preview', ${JSON.stringify({ id: 'step', name: 'step', ...settings })}); document.getElementById('hide').textContent = '${full ? '' : '.tile { visibility: hidden }'}'; return 1`);
-      await wait(700);
+      await ready(page, 400);
       const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
       cells.push(`<div><img src="data:image/png;base64,${data}"><b><i>${cells.length + 1}</i>${title}</b><span>${text}</span></div>`);
     }

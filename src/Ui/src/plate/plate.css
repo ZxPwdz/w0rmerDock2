@@ -11,7 +11,7 @@
 .plate-back, .plate-gloss, .plate-icon, .plate-blank {
   position: absolute;
   border-radius: var(--plate-radius);
-  corner-shape: var(--corner);
+  corner-shape: var(--plate-corner);
 }
 
 .plate-back, .plate-gloss { inset: 0; }
@@ -23,6 +23,7 @@
   border-radius: 0;
   object-fit: contain;
   user-select: none;
+  filter: var(--icon-filter);
 }
 
 .plate-icon.full {
@@ -93,7 +94,7 @@
   border-radius: inherit;
   corner-shape: inherit;
   opacity: var(--plate-edge);
-  box-shadow: inset 0 0 0 1px var(--accent), inset 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: inset 0 0 0 1px var(--edge), inset 0 0 10px color-mix(in srgb, var(--edge) 45%, transparent);
 }
 
 /* ---- glass ---- */
@@ -117,7 +118,7 @@
 
 .plate-outline .plate-back {
   background:
-    linear-gradient(to bottom, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%),
+    linear-gradient(to bottom, color-mix(in srgb, var(--edge) 16%, transparent), transparent 60%),
     color-mix(in srgb, var(--plate) 78%, transparent);
 }
 
@@ -142,10 +143,53 @@
   background: linear-gradient(162deg, rgb(255 255 255 / .34), rgb(255 255 255 / .10) 38%, transparent 38.6%);
 }
 
+/* ---- socket: let into the bar, with light coming up from below ---- */
+
+.plate-socket .plate-back {
+  background:
+    radial-gradient(120% 60% at 50% 108%, color-mix(in srgb, var(--edge) 24%, transparent), transparent),
+    linear-gradient(to bottom, rgb(0 0 0 / .5), transparent 38%),
+    var(--plate);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--plate) 62%, #9aa4b5),
+    0 0 0 2.5px rgb(0 0 0 / .62), 0 -1px 0 2.5px rgb(0 0 0 / .5), 0 1px 0 2.5px color-mix(in srgb, var(--plate) 74%, #8b93a3);
+}
+.plate-socket .plate-back::after {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--edge) 78%, transparent), inset 0 -1px 1px var(--edge), inset 0 -5px 9px -3px color-mix(in srgb, var(--edge) 55%, transparent);
+  mask: linear-gradient(rgb(0 0 0 / .45), #000);
+}
+.plate-socket .plate-gloss { opacity: var(--gloss); background: linear-gradient(to bottom, rgb(255 255 255 / .22), rgb(255 255 255 / .03) 42%, transparent 43%); }
+
+/* ---- crystal: clear, with a bright rim ---- */
+
+.plate-crystal .plate-back {
+  background:
+    linear-gradient(to bottom, color-mix(in srgb, var(--edge) 20%, transparent), transparent 34% 62%, color-mix(in srgb, var(--edge) 26%, transparent)),
+    color-mix(in srgb, var(--plate) 52%, transparent);
+  box-shadow:
+    inset 0 0 0 1.3px color-mix(in srgb, var(--edge) 82%, #fff 18%), inset 0 0 9px color-mix(in srgb, var(--edge) 48%, transparent),
+    0 0 7px color-mix(in srgb, var(--edge) 42%, transparent);
+}
+.plate-crystal .plate-gloss {
+  opacity: var(--gloss);
+  background:
+    radial-gradient(30% 13% at 21% 8%, rgb(255 255 255 / .8), transparent), radial-gradient(10% 34% at 5% 24%, rgb(255 255 255 / .4), transparent),
+    radial-gradient(24% 9% at 82% 95%, rgb(255 255 255 / .62), transparent),
+    linear-gradient(to bottom, rgb(255 255 255 / .2), rgb(255 255 255 / .04) 34%, transparent 52%);
+}
+
+/* ---- screen: a line of light, and the rows of an old monitor ---- */
+
+.plate-screen .plate-back {
+  background: color-mix(in srgb, var(--edge) 7%, color-mix(in srgb, var(--plate) 78%, transparent));
+  box-shadow: inset 0 0 0 1.4px var(--edge), inset 0 0 8px color-mix(in srgb, var(--edge) 34%, transparent), 0 0 6px color-mix(in srgb, var(--edge) 38%, transparent);
+}
+.plate-screen .plate-gloss { opacity: var(--gloss); background: repeating-linear-gradient(to bottom, rgb(0 0 0 / .42) 0 1px, transparent 1px 3px); }
+
 /* ---- none ---- */
 
 .plate-none .plate-back, .plate-none .plate-gloss { display: none; }
-.plate-none .plate-icon { filter: drop-shadow(0 3px 4px rgb(0 0 0 / .45)); }
+.plate-none .plate-icon { filter: var(--icon-filter) drop-shadow(0 3px 4px rgb(0 0 0 / .45)); }
 
 /* ---- your own two pictures ---- */
 
@@ -172,4 +216,5 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+  filter: var(--icon-filter);
 }

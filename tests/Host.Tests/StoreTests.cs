@@ -58,6 +58,40 @@ public sealed class StoreTests : IDisposable
     }
 
     [Fact]
+    public void Hover_effects_can_be_chosen_and_are_left_to_the_look_until_then()
+    {
+        File.WriteAllText(_box.Paths.Config, """{ "hover": "wave" }""");
+        var store = new ConfigStore(_box.Paths);
+        Assert.Equal((HoverMode.Wave, HoverLight.Look), (store.Current.Hover, store.Current.HoverLight));
+
+        store.Merge(new JsonObject { ["hover"] = "jelly" });
+        store.Merge(new JsonObject { ["hoverLight"] = "ring" });
+        store.Save();
+
+        var saved = JsonNode.Parse(File.ReadAllText(_box.Paths.Config))!;
+        Assert.Equal(("jelly", "ring"), ((string)saved["hover"]!, (string)saved["hoverLight"]!));
+    }
+
+    [Theory]
+    [InlineData("{ }", 1)]
+    [InlineData("{ \"effects\": true }", 1)]
+    [InlineData("{ \"effects\": false }", 0)]
+    public void Animations_take_over_from_the_switch_there_was_before(string settings, double animations)
+    {
+        File.WriteAllText(_box.Paths.Config, settings);
+        var store = new ConfigStore(_box.Paths);
+        Assert.Equal(animations, store.Current.Animations);
+
+        store.Merge(new JsonObject { ["animations"] = 0.3 });
+        store.Save();
+
+        var saved = JsonNode.Parse(File.ReadAllText(_box.Paths.Config))!.AsObject();
+        Assert.Equal(0.3, (double)saved["animations"]!);
+        Assert.False(saved.ContainsKey("effects"));
+        Assert.Equal(0.3, new ConfigStore(_box.Paths).Current.Animations);
+    }
+
+    [Fact]
     public void Keeps_one_backup_a_day_and_not_forever()
     {
         for (var day = 10; day < 25; day++) File.WriteAllText(Path.Combine(_box.Paths.Backups, $"dock-2020-01-{day}.json"), "{}");
@@ -89,6 +123,22 @@ public sealed class StoreTests : IDisposable
         Assert.Equal("#ff0000", (string)looks["classic-red"]["accent"]!);
         Assert.Equal("#00ff00", (string)looks["classic-red-2"]["accent"]!);
         Assert.Null(looks["classic-red-2"]["builtIn"]);
+    }
+
+    [Fact]
+    public void A_look_of_yours_is_never_among_the_special_ones()
+    {
+        var themes = Directory.CreateDirectory(_box.Paths.BuiltInThemes).FullName;
+        File.WriteAllText(Path.Combine(themes, "aurora.json"), """{ "id": "aurora", "name": "Aurora", "order": 15, "group": "special", "veils": 1 }""");
+
+        var copy = _box.Themes.Copy("aurora", "Mine");
+        _box.Themes.Export("aurora", _box.At("aurora.w0rmtheme"));
+        var imported = _box.Themes.Import(_box.At("aurora.w0rmtheme"));
+
+        var looks = _box.Themes.List().ToDictionary(t => (string)t["id"]!);
+        Assert.Equal("special", (string)looks["aurora"]["group"]!);
+        foreach (var id in new[] { copy, imported })
+            Assert.Equal((null, null, 1), ((string?)looks[id]["group"], (int?)looks[id]["order"], (int)looks[id]["veils"]!));
     }
 
     [Fact]

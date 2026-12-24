@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { ui, type Menu } from '../dock/ui';
 import { getState, setState, useStore } from '../model/store';
 import type { Theme } from '../theme/theme';
@@ -15,7 +15,8 @@ const Swatch = ({ look }: { look: Theme }) => (
 export function MenuCard({ menu }: { menu: Menu }) {
   const edge = useStore((s) => s.config.edge);
   const [entries] = useState(() => entriesFor(menu));
-  const [page, setPage] = useState<{ title: string; entries: Entry[] } | null>(null);
+  const [page, setPage] = useState<{ title: string; entries: () => Entry[] } | null>(null);
+  const [, again] = useReducer((n: number) => n + 1, 0);
 
   // A look that was only being tried on goes back in the wardrobe.
   useEffect(() => () => { if (getState().preview) setState({ preview: null }); }, []);
@@ -24,13 +25,14 @@ export function MenuCard({ menu }: { menu: Menu }) {
     <Floating anchor={menu.anchor} edge={edge} className="menu">
       {page && <button className="menu-back" onClick={() => setPage(null)}><Arrow back />{page.title}</button>}
       <div className="menu-list" key={page?.title} onPointerLeave={() => { if (getState().preview) setState({ preview: null }); }}>
-        {(page?.entries ?? entries).map((entry, i) => entry === 'line' ? <hr key={i} /> : (
+        {(page?.entries() ?? entries).map((entry, i) => entry === 'line' ? <hr key={i} /> : 'title' in entry ? <h5 key={i} data-special={entry.special || undefined}>{entry.title}</h5> : (
           <button key={i} className={`${entry.danger ? 'danger' : ''} ${entry.strong ? 'strong' : ''}`}
             onPointerEnter={entry.onEnter}
             onClick={() => {
-              if (entry.more) return setPage({ title: entry.label, entries: entry.more() });
-              ui.set({ menu: null });
+              if (entry.more) return setPage({ title: entry.label, entries: entry.more });
+              if (!entry.stay) ui.set({ menu: null });
               entry.act?.();
+              again();
             }}>
             {entry.look && <Swatch look={entry.look} />}
             <span>{entry.label}</span>

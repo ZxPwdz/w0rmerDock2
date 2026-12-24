@@ -1,19 +1,21 @@
 // What the right-click menus offer. The components only draw this.
 import { host } from '../bridge/host';
-import { addApps, addFolder, change, dissolve, fix, item, open, remove, takeOut } from '../dock/actions';
-import type { Rect } from '../dock/layout';
+import { addApps, addFolder, animate, change, dissolve, fix, item, open, remove, resize, takeOut } from '../dock/actions';
+import { scaleOf, type Rect } from '../dock/layout';
 import { ui, type Menu, type Popover } from '../dock/ui';
-import { folderOf } from '../model/config';
+import { folderOf, hoverModes } from '../model/config';
 import { getState, saveConfig, setState } from '../model/store';
-import type { Theme } from '../theme/theme';
+import { hoverLights, lookGroups, type Theme } from '../theme/theme';
 
-export type Entry = 'line' | {
+export type Entry = 'line' | { title: string; special?: boolean } | {
   label: string;
   /** Shown at the right end, for example the hotkey. */
   hint?: string;
   act?: () => void;
   /** Opens another page of the menu instead of doing something. */
   more?: () => Entry[];
+  /** The menu stays open, to try the next one as well. */
+  stay?: boolean;
   checked?: boolean;
   danger?: boolean;
   strong?: boolean;
@@ -62,13 +64,49 @@ function forFolder(id: string, anchor: Rect): Entry[] {
 
 const tryLook = (look: Theme | null) => setState({ preview: look });
 
-const looks = (): Entry[] => getState().themes.map((look) => ({
-  label: look.name,
-  look,
-  checked: look.id === getState().config.theme,
-  onEnter: () => tryLook(look),
-  act: () => { saveConfig({ theme: look.id }); tryLook(null); },
-}));
+const looks = (): Entry[] => lookGroups(getState().themes).flatMap(({ title, special, looks }) => [
+  { title, special },
+  ...looks.map((look) => ({
+    label: look.name,
+    look,
+    checked: look.id === getState().config.theme,
+    onEnter: () => tryLook(look),
+    act: () => { saveConfig({ theme: look.id }); tryLook(null); },
+  })),
+]);
+
+const sizes: [name: string, icons: number][] = [['Tiny', 28], ['Small', 40], ['Normal', 52], ['Large', 64], ['Huge', 80]];
+
+const size = (): Entry[] => [
+  { label: 'Larger', hint: 'Ctrl + wheel', stay: true, act: () => resize('larger') },
+  { label: 'Smaller', stay: true, act: () => resize('smaller') },
+  'line',
+  ...sizes.map(([label, icons]) => ({
+    label, hint: `${Math.round(scaleOf(icons) * 100)} %`, stay: true, checked: getState().config.plateSize === icons, act: () => resize(icons),
+  })),
+];
+
+const intensities: [name: string, animations: number][] = [['Off', 0], ['Calm', 0.3], ['Medium', 0.6], ['Full', 1]];
+
+const animations = (): Entry[] => [
+  { label: 'Stronger', stay: true, act: () => animate('stronger') },
+  { label: 'Weaker', stay: true, act: () => animate('weaker') },
+  'line',
+  ...intensities.map(([label, animations]) => ({
+    label, hint: `${animations * 100} %`, stay: true, checked: getState().config.animations === animations, act: () => animate(animations),
+  })),
+];
+
+const hover = (): Entry[] => {
+  const { hover, hoverLight } = getState().config;
+  return [
+    { title: 'Movement' },
+    ...hoverModes.map(([mode, label]) => ({ label, checked: hover === mode, act: () => saveConfig({ hover: mode }) })),
+    { title: 'Light' },
+    { label: 'As in the look', checked: hoverLight === 'look', act: () => saveConfig({ hoverLight: 'look' }) },
+    ...hoverLights.map(([light, label]) => ({ label, checked: hoverLight === light, act: () => saveConfig({ hoverLight: light }) })),
+  ];
+};
 
 function position(): Entry[] {
   const { edge, layer } = getState().config;
@@ -87,6 +125,10 @@ const forBar = (): Entry[] => [
   'line',
   { label: 'Looks', more: looks },
   { label: 'Style Studio…', act: () => void host.call('studio.open') },
+  'line',
+  { label: 'Size', more: size },
+  { label: 'Hover effects', more: hover },
+  { label: 'Animations', more: animations },
   { label: 'Position', more: position },
   'line',
   { label: 'Exit', act: () => void host.call('app.quit') },

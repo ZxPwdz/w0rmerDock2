@@ -10,7 +10,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-30363d?style=for-the-badge&labelColor=161b22&logo=typescript&logoColor=3b9eff)
 ![WebGL 2](https://img.shields.io/badge/WebGL-2-30363d?style=for-the-badge&labelColor=161b22&logo=webgl&logoColor=ff5a5a)
 
-[Looks](#looks) · [Matching icons](#matching-icons) · [Folders](#folders) · [Style Studio](#style-studio) · [Get started](#get-started) · [Make a look](#make-a-look) · [Development](#development)
+[Special styles](#special-styles) · [Looks](#looks) · [Hover, size and motion](#hover-size-and-motion) · [Matching icons](#matching-icons) · [Folders](#folders) · [Style Studio](#style-studio) · [Get started](#get-started) · [Make a look](#make-a-look) · [Development](#development)
 
 </div>
 
@@ -20,33 +20,78 @@ w0rmerDock began as a small WPF program, inspired by RocketDock. Its source got 
 session in Photoshop. **Version 2 is a complete rebuild:** the bar is drawn live on the graphics card, icons can live in
 folders, and a look is a handful of settings you change while you watch.
 
-## Looks
+## Special styles
 
-Nine come with the dock. None of them is a picture: every pixel is worked out for your screen, so the bar stays sharp
-at any length.
+Ten showpieces at the top of the list. Light runs around their edges, lamps follow the mouse, and a click sends a wave
+of light along the whole bar. Right-click the dock, choose *Looks*, and point at a name to try it on.
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/pictures/look-liquid-glass.webp" alt="Liquid Glass"><br><b>Liquid Glass</b><br><sub>Blurs and bends your wallpaper</sub></td>
+    <td colspan="2" align="center"><img src="docs/pictures/look-neon-hud-overdrive.webp" width="100%" alt="Neon HUD // Overdrive"><br><b>Neon HUD // Overdrive</b><br><sub>Neon HUD with all its lights turned up</sub></td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><img src="docs/pictures/look-neon-hud.webp" alt="Neon HUD"><br><b>Neon HUD</b><br><sub>Light runs along the edges and scans the grid</sub></td>
+    <td width="50%" align="center"><img src="docs/pictures/look-steam-inspired.webp" alt="Steam Inspired"><br><b>Steam Inspired</b><br><sub>Cut steel and rivets, lit by blue lamps</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/pictures/look-cursex-crimson.webp" width="100%" alt="CurseX // Crimson"><br><b>CurseX // Crimson</b><br><sub>Lightning crackles along the edge</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/pictures/look-liquid-glass-ice.webp" alt="Liquid Glass // Ice"><br><b>Liquid Glass // Ice</b><br><sub>Ribbons of light in thick, cold glass</sub></td>
+    <td align="center"><img src="docs/pictures/look-matrix-terminal.webp" alt="Matrix Terminal"><br><b>Matrix Terminal</b><br><sub>Code rains behind the icons</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/pictures/look-titanium.webp" alt="Titanium"><br><b>Titanium</b><br><sub>Brushed metal plates and amber lamps</sub></td>
+    <td align="center"><img src="docs/pictures/look-aurora.webp" alt="Aurora"><br><b>Aurora</b><br><sub>Northern lights drift through the bar</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/pictures/look-retro-crt.webp" alt="Retro CRT"><br><b>Retro CRT</b><br><sub>An old green screen, and the icons are on it</sub></td>
+    <td align="center"><img src="docs/pictures/look-solar-flare.webp" alt="Solar Flare"><br><b>Solar Flare</b><br><sub>Embers rise from a molten frame</sub></td>
+  </tr>
+</table>
+
+## Looks
+
+Eight more, from calm to lively, and any skin of your own. No look is a picture: every pixel is worked out for your
+screen, so the bar stays sharp at any length and any size.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/pictures/look-classic-red.webp" alt="Classic Red"><br><b>Classic Red</b><br><sub>The original w0rmerDock, rebuilt from its skin</sub></td>
+    <td width="50%" align="center"><img src="docs/pictures/look-liquid-glass.webp" alt="Liquid Glass"><br><b>Liquid Glass</b><br><sub>Blurs and bends your wallpaper</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/pictures/look-living-energy.webp" alt="Living Energy"><br><b>Living Energy</b><br><sub>Plasma and embers that react to the mouse</sub></td>
     <td align="center"><img src="docs/pictures/look-carbon-metal.webp" alt="Carbon and Metal"><br><b>Carbon and Metal</b><br><sub>Woven carbon in a brushed, riveted frame</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/pictures/look-classic-red.webp" alt="Classic Red"><br><b>Classic Red</b><br><sub>The original w0rmerDock, rebuilt from its skin</sub></td>
     <td align="center"><img src="docs/pictures/look-classic-blue.webp" alt="Classic Blue"><br><b>Classic Blue</b><br><sub>Four settings away from red</sub></td>
+    <td align="center"><img src="docs/pictures/look-classic-pink.webp" alt="Classic Pink"><br><b>Classic Pink</b><br><sub>One colour away from red</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/pictures/look-classic-pink.webp" alt="Classic Pink"><br><b>Classic Pink</b></td>
-    <td align="center"><img src="docs/pictures/look-classic-white.webp" alt="Classic White"><br><b>Classic White</b></td>
+    <td align="center"><img src="docs/pictures/look-classic-white.webp" alt="Classic White"><br><b>Classic White</b><br><sub>The quiet one</sub></td>
+    <td align="center"><img src="docs/pictures/look-blue-pink.webp" alt="Blue Pink"><br><b>Blue Pink</b><br><sub>Blue light from above, pink from below</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/pictures/look-blue-pink.webp" alt="Blue Pink"><br><b>Blue Pink</b></td>
-    <td align="center"><img src="docs/pictures/look-photoshop.webp" alt="A skin made in Photoshop"><br><b>Your own skin</b><br><sub>PNG skins from Photoshop still work, at any length</sub></td>
+    <td colspan="2" align="center"><img src="docs/pictures/look-photoshop.webp" width="100%" alt="Your own skin"><br><b>Your own skin</b><br><sub>PNG skins from Photoshop still work, at any length</sub></td>
   </tr>
 </table>
+
+## Hover, size and motion
+
+<img src="docs/pictures/hover.webp" width="100%" alt="Six lights for the icon under the mouse: glow, ring, beam, shine, sparks and glitch. Five movements: pop, wave, lift, tilt and jelly">
+
+The icon under the mouse can light up and move. Every look brings the light that suits it, and *Hover effects* in the
+right-click menu lets you use any other instead, with any movement.
+
+<img src="docs/pictures/sizes.webp" width="100%" alt="The same dock in three sizes, one below the other">
+
+Hold <kbd>Ctrl</kbd> and turn the mouse wheel over the dock to make it smaller or larger, or right-click it and choose
+*Size*. The bar, its frame, the icons and the glow all change together.
+
+Too lively? *Animations* in the same menu turns down whatever moves by itself, in every look at once: lightning, running
+lights, embers. At *Calm* they are faint and slow, at *Off* the dock is a still picture. Style Studio has a slider for
+everything in between.
 
 ## Matching icons
 
@@ -117,7 +162,11 @@ Without a `settings` folder, a new build starts with an empty dock.
 | take something off | drag it away from the bar (there is an Undo) |
 | rename, change the icon, set a hotkey | right-click the icon |
 | fix a shortcut marked with **!** | right-click it, *Find it again…* |
-| change the look, size, position or hover effect | right-click the bar, *Style Studio*, or double-click the tray icon |
+| try another look | right-click the bar, *Looks*, and point at one; the special styles are at the top |
+| make it smaller or larger | hold <kbd>Ctrl</kbd> and turn the mouse wheel over it, or right-click the bar, *Size* |
+| change how icons react to the mouse | right-click the bar, *Hover effects* |
+| calm it down | right-click the bar, *Animations* |
+| change everything else | right-click the bar, *Style Studio*, or double-click the tray icon |
 | start it with Windows | *Style Studio*, *Dock*, *Start with Windows* |
 | bring over w0rmerDock 1 | *Style Studio*, *Dock*, *Bring over w0rmerDock 1…* (version 1 is only read, never changed) |
 
@@ -149,7 +198,7 @@ the dock. Restart the dock, or choose *Reload* in its tray menu, to see a file y
 ## Development
 
 `.\build.ps1` builds everything into `dist\w0rmerDock2`. A dock that is running from there is closed, updated and started
-again; its `data` folder is not touched. `.\build.ps1 -Test` runs the tests first, which takes a little over a minute.
+again; its `data` folder is not touched. `.\build.ps1 -Test` runs the tests first, which takes about four minutes.
 
 For work on the looks and the interface, use a normal browser, where every change shows up at once:
 
@@ -161,9 +210,10 @@ npm --prefix src/Ui run dev
 |---|---|
 | <http://localhost:5199> | the dock |
 | <http://localhost:5199/studio.html> | Style Studio |
-| <http://localhost:5199/gallery.html> | all looks below each other |
+| <http://localhost:5199/gallery.html> | all looks below each other, or with `?special` only the special styles |
 
-It borrows the icons of the dock in `dist`, or the ones in `settings`, and changes nothing there.
+It borrows the icons and settings of the dock in `dist`, or the ones in `settings`, and changes nothing there. Add
+`?plain` to see a new dock instead. The tests do that, so it doesn't matter to them what yours looks like.
 
 | Folder | What is in it |
 |---|---|
@@ -175,7 +225,10 @@ It borrows the icons of the dock in `dist`, or the ones in `settings`, and chang
 | [`docs`](docs) | The pictures on this page, and `make-pictures.mjs`, which takes them again |
 | [`v1-source`](v1-source) | What was recovered of version 1, for reference |
 
-- **A new setting for looks:** give it a default and a control in `theme.ts`, then use it in `surface\shader.ts`.
+- **A new setting for looks:** give it a default and a control in `theme.ts`, hand it over in `surface\renderer.ts`, then
+  use it in `surface\shader.ts`. Each look gets a program with only the parts it uses, so a new effect costs the other
+  looks nothing.
+- **A new special style:** add its file to `themes` with `"group": "special"`.
 - **Trying things out:** `w0rmerDock2.exe --data <folder>` runs a second dock with its own settings.
 - **Checking the window itself:** `dotnet run --project tests/WindowGate -c Release` uses real mouse clicks on the real
   desktop, so it takes over the mouse for about ten seconds.
@@ -185,17 +238,35 @@ It borrows the icons of the dock in `dist`, or the ones in `settings`, and chang
 
 - The dock lies on the desktop, behind other windows, and stays there during <kbd>Win</kbd> + <kbd>D</kbd>. It comes to
   the front while a folder or menu is open. *Position*, *Always on top* changes that.
-- A still look uses no graphics power and next to no processor time. On an Intel HD 520, the liveliest looks take 2 to
-  3 % of the processor and about 9 % of the graphics chip.
+- A still look uses no graphics power and next to no processor time. On an Intel HD 520, a lively one takes about 4 % of
+  the processor and 5 % of the graphics chip, and Overdrive twice as much of the processor. Turned down to *Calm*, it
+  needs about half.
+- Only *Exit*, in the menu of the bar or of the tray icon, ends the dock. Alt + F4 just closes an open folder or menu.
 - It runs on WebView2, which needs memory: about 170 MB of its own, around 410 MB including shared parts.
 - Glass bends the wallpaper picture. It can't see desktop icons or an animated wallpaper behind the bar.
 - When something goes wrong, `data\dock.log` says what.
 
 ## Ideas for later
 
-- [ ] An installer, so it works out of the box for everyone
-- [ ] Hide the dock until the mouse comes near
-- [ ] Dots under apps that are running
-- [ ] Docking on the left and right
-- [ ] More than one monitor
-- [ ] Folders that show a real Windows folder
+**On the desktop**
+
+- [ ] Dots under apps that are running, and a click brings them to the front
+- [ ] Hide the dock until the mouse comes near, leaving only a thin line of light
+- [ ] Widgets in the colours of the look: clock, weather, processor and graphics load, the song that is playing
+- [ ] Several docks to switch between, such as work, games and editing
+- [ ] A search field above the dock: two letters, Enter, and the app opens
+- [ ] Folders that show a real Windows folder, such as Downloads, and a recycle bin to drop things on
+- [ ] Small pictures of an app's windows while the mouse rests on it
+- [ ] Docking on the left and right, and on more than one monitor
+
+**Looks**
+
+- [ ] Lights that move to the music
+- [ ] Colours taken from the wallpaper
+- [ ] Another look in the evening, or while a certain game is running
+- [ ] Sounds that go with a look
+- [ ] Looks shared as a short code
+
+**For everyone**
+
+- [ ] An installer with updates, so it works out of the box

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { host } from '../bridge/host';
-import { startStore, useStore, wantWallpaper } from '../model/store';
+import { startStore, wantWallpaper } from '../model/store';
 import { themeStyle } from '../plate/Plate';
 import { DockSettings } from './DockSettings';
 import { save, useLook } from './editor';
@@ -14,11 +14,11 @@ const tabs = [['look', 'Looks'], ['dock', 'Dock']] as const;
 function Studio() {
   const [tab, setTab] = useState<'look' | 'dock'>('look');
   const [message, setMessage] = useState('');
-  const look = useLook(), effects = useStore((s) => s.config.effects);
+  const look = useLook();
   useState(() => host.on('toast', (text) => setMessage(text ?? '')));
 
   return (
-    <div className="studio" style={themeStyle(look)} data-effects={effects}>
+    <div className="studio" style={themeStyle(look)}>
       <nav>
         <div className="tabs" role="tablist">
           {tabs.map(([id, text]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{text}</button>)}

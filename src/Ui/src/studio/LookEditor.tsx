@@ -46,12 +46,17 @@ export function LookEditor() {
   );
 }
 
-const Settings = ({ section, look }: { section: Section; look: Theme }) => (
-  <Card title={section.title}>
-    {section.title === 'Colour' && <Presets look={look} />}
-    {section.fields.map((field) => <Fragment key={field.key}><Setting field={field} look={look} /></Fragment>)}
-  </Card>
-);
+function Settings({ section, look }: { section: Section; look: Theme }) {
+  const animations = useStore((s) => s.config.animations);
+  // Or one would wonder why these seem to do so little.
+  const turnedDown = section.title === 'Living effects' && animations < 1;
+  return (
+    <Card title={section.title} note={turnedDown ? `The animations of the whole dock are ${animations ? `at ${Math.round(animations * 100)} %` : 'off'} right now. See "Dock" to turn them up.` : undefined}>
+      {section.title === 'Colour' && <Presets look={look} />}
+      {section.fields.map((field) => <Fragment key={field.key}><Setting field={field} look={look} /></Fragment>)}
+    </Card>
+  );
+}
 
 function Setting({ field, look }: { field: Field; look: Theme }) {
   const { key, label, hint } = field, value = look[key] as never;

@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from 'react';
 import type { Rect } from '../dock/layout';
-import { SKIN_HEIGHT } from '../dock/layout';
+import { scaleOf, SKIN_HEIGHT } from '../dock/layout';
 import { useStore, wantWallpaper } from '../model/store';
 import type { Theme } from '../theme/theme';
 import { loadSkin, type Skin } from './skin';
@@ -12,12 +12,16 @@ export interface SurfaceHandle {
   place(body: Rect): void;
   /** Mouse position in the window, or null. */
   point(at: { x: number; y: number } | null): void;
+  /** Middle of the icon under the mouse, or null. */
+  guide(x: number | null): void;
+  /** Middle of an icon that was clicked. */
+  send(x: number): void;
 }
 
 interface Props {
   theme: Theme;
   body: Rect;
-  /** Icon size, which decides how large a skin's corners are drawn. */
+  /** Icon size, which decides how large everything else is drawn. */
   size: number;
   handle?: Ref<SurfaceHandle>;
   /** Whoever holds the handle decides where the body is, from left to right. "body" then only starts it off. */
@@ -35,26 +39,29 @@ export function Surface(props: Props) {
 
 const START = { x: 0, y: 0 };
 
-function LiveSurface({ theme, body, moves, handle, wallAt = START }: Props) {
+function LiveSurface({ theme, body, size, moves, handle, wallAt = START }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<SurfaceView>(null);
   const current = useRef(body);
   const paused = useStore((s) => s.paused);
-  const effects = useStore((s) => s.config.effects);
+  const alive = useStore((s) => s.config.animations > 0);
   const wallpaper = useStore((s) => s.wallpaper);
   const [failed, setFailed] = useState(false);
 
   const place = (to: Rect) => {
     current.current = to;
-    view.current?.place(to, wallAt);
+    view.current?.place(to, scaleOf(size), wallAt);
   };
+  const fromMiddle = (x: number) => x - current.current.x - current.current.width / 2;
 
   useImperativeHandle(handle, () => ({
     place,
     point: (at) => {
       const b = current.current;
-      view.current?.point(at && { x: at.x - b.x - b.width / 2, y: at.y - b.y - b.height / 2 });
+      view.current?.point(at && { x: fromMiddle(at.x), y: at.y - b.y - b.height / 2 });
     },
+    guide: (x) => view.current?.guide(x === null ? null : fromMiddle(x)),
+    send: (x) => view.current?.send(fromMiddle(x)),
   }));
 
   useLayoutEffect(() => {
@@ -64,12 +71,12 @@ function LiveSurface({ theme, body, moves, handle, wallAt = START }: Props) {
   }, []);
   useLayoutEffect(() => { if (theme.material === 'glass') wantWallpaper(); }, [theme.material]);
   useLayoutEffect(() => view.current?.setWallpaper(wallpaper), [wallpaper]);
-  useLayoutEffect(() => view.current?.setTheme(theme, effects && !calm.matches), [theme, effects]);
+  useLayoutEffect(() => view.current?.setTheme(theme, alive && !calm.matches), [theme, alive]);
   useLayoutEffect(() => view.current?.setPaused(paused), [paused]);
   useLayoutEffect(() => {
     const { x, width } = moves ? current.current : body;
     place({ ...body, x, width });
-  }, [body.x, body.y, body.width, body.height, wallAt.x, wallAt.y]);
+  }, [body.x, body.y, body.width, body.height, size, wallAt.x, wallAt.y]);
 
   return (
     <>
@@ -95,7 +102,7 @@ function SkinSurface({ theme, body, size, handle, moves }: Props) {
     return () => { wanted = false; };
   }, [theme.id, theme.skin]);
 
-  useImperativeHandle(handle, () => ({ place, point: () => {} }));
+  useImperativeHandle(handle, () => ({ place, point: () => {}, guide: () => {}, send: () => {} }));
   useLayoutEffect(() => place(moves ? current.current : body), [skin, body.x, body.width]);
 
   const box: CSSProperties = { top: body.y, height: body.height };

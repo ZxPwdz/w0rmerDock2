@@ -3,10 +3,10 @@ import { join, resolve, sep } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
-/** What the dock shows in a browser when there is no real one to borrow the icons from. */
+/** What the dock shows in a browser when there is no real one to borrow the icons from, and in the tests ("?plain"). */
 const plain = {
   theme: 'classic-red', edge: 'bottom', edgeMargin: 40, layer: 'desktop', plateSize: 52, gap: 10, hover: 'pop', hoverScale: 1.2,
-  showNames: true, showSystemInfo: false, effects: true, iconFolders: [] as string[],
+  showNames: true, showSystemInfo: false, iconFolders: [] as string[],
   items: ['Browser', 'Mail', 'Music', 'Photos', 'Notes', 'Games'].map((name) => ({ id: name.toLowerCase(), kind: 'app', name, target: `C:\\${name}.exe` })),
 };
 
@@ -36,8 +36,8 @@ function devData(): Plugin {
 
   const find = (path: string, query: string): Buffer | null => {
     const parts = path.split('/').filter(Boolean).map(decodeURIComponent), last = parts.at(-1) ?? '';
-    if (path === '/dev/config') return json(config());
-    if (path === '/dev/themes') return json([...builtIn(), ...own()]);
+    if (path === '/dev/config') return json(query === 'plain' ? plain : config());
+    if (path === '/dev/themes') return json(query === 'plain' ? builtIn() : [...builtIn(), ...own()]);
     if (path === '/dev/library') return json(library());
     if (path === '/library') return fromLibrary(decodeURIComponent(query));
     if (path === '/wallpaper') return read(join(process.env.APPDATA ?? '', 'Microsoft/Windows/Themes/TranscodedWallpaper'));

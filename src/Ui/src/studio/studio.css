@@ -34,7 +34,26 @@ nav {
 .tabs button[aria-selected="true"] { background: #2a2a32; color: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .5); }
 
 .looks { flex: 1; min-height: 0; padding: 0 8px 12px 14px; overflow: hidden scroll; scrollbar-width: thin; scrollbar-color: #3a3a44 transparent; }
-.looks h4 { padding: 10px 2px 6px; color: var(--quiet); font-size: 11.5px; font-weight: 600; }
+/* A heading is a line across the list with its title in it. It stays in view while its looks scroll by. */
+.looks h4 {
+  --ink: var(--quiet);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 -4px;
+  padding: 10px 6px 8px;
+  background: linear-gradient(#131317 78%, transparent);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.looks section:not(:first-child) { margin-top: 10px; }
+.looks h4::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--ink), transparent); }
+.looks h4[data-special] { --ink: color-mix(in srgb, var(--shine) 75%, #fff); }
+.looks h4[data-special]::before { content: '\2605'; margin-right: -4px; }
 
 .look { display: block; width: 240px; margin: 0 0 8px; padding: 2px; border: 0; border-radius: 11px; background: none; text-align: left; }
 .look > span { display: block; padding: 4px 6px 2px; overflow: hidden; color: #cfcfd8; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }

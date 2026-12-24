@@ -160,7 +160,7 @@ test('looks can be tried on from the menu', async () => {
   await still();
   await clickText('.menu button', 'Looks');
   const accent = () => dock.page.eval(`getComputedStyle(document.querySelector('.dock')).getPropertyValue('--accent')`);
-  const at = await dock.page.eval(`const r = [...document.querySelectorAll('.menu-list button')].find((b) => b.textContent === 'Classic Blue').getBoundingClientRect(); return { x: r.x + 60, y: r.y + 10 }`);
+  const at = await dock.page.eval(`const e = [...document.querySelectorAll('.menu-list button')].find((b) => b.textContent === 'Classic Blue'); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.x + 60, y: r.y + 10 }`);
   await dock.page.move(at.x, at.y);
   await still();
   assert.equal(await accent(), '#00d2ff');

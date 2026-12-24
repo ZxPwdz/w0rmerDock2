@@ -3,13 +3,24 @@
 
 export type Shape = 'round' | 'squircle' | 'cut';
 export type Material = 'solid' | 'glass' | 'carbon' | 'metal';
-export type Pattern = 'none' | 'grid' | 'hex' | 'lines' | 'dots';
-export type PlateStyle = 'classic' | 'glass' | 'outline' | 'metal' | 'none' | 'picture';
+export type Pattern = 'none' | 'grid' | 'hex' | 'lines' | 'dots' | 'screen';
+/** What the two ends of the bar are made of. */
+export type Ends = 'none' | 'armour' | 'steel' | 'blade' | 'casing' | 'corners' | 'terminal';
+/** A small drawing beside the icons. */
+export type Mark = 'none' | 'slashes' | 'dots' | 'prompt' | 'meter';
+export type PlateStyle = 'classic' | 'glass' | 'outline' | 'metal' | 'socket' | 'crystal' | 'screen' | 'none' | 'picture';
+export type HoverLight = 'none' | 'glow' | 'ring' | 'beam' | 'shine' | 'sparks' | 'glitch';
+/** What lights up on the icon under the mouse, in words. */
+export const hoverLights: [HoverLight, string][] = [
+  ['none', 'None'], ['glow', 'Glow'], ['ring', 'Neon ring'], ['beam', 'Spotlight'], ['shine', 'Shine'], ['sparks', 'Sparks'], ['glitch', 'Glitch'],
+];
 
 export interface Theme {
   id: string;
   name: string;
   builtIn?: boolean;
+  /** Looks that come with the dock and are listed in a section of their own. */
+  group?: 'special';
 
   accent: string;
   accent2: string;
@@ -55,6 +66,13 @@ export interface Theme {
   innerEnds: number;
   breathe: number;
 
+  ends: Ends;
+  markLeft: Mark;
+  markRight: Mark;
+  /** A picture at the left end: one that comes with the dock ("@cursex"), or a file of yours. */
+  logo: string;
+  strips: number;
+
   brackets: number;
   tag: string;
 
@@ -62,13 +80,27 @@ export interface Theme {
   scan: number;
   energy: number;
   embers: number;
+  veils: number;
+  electric: number;
+  rain: number;
+  speed: number;
+
+  hoverLight: HoverLight;
+  hoverStrength: number;
+  guide: number;
+  pulse: number;
 
   plate: PlateStyle;
   plateColor: string;
   plateRadius: number;
+  plateShape: 'bar' | Shape;
   plateEdge: number;
+  /** Each plate's edge has the colour the bar has at that place, instead of all having the accent. */
+  plateFlow: boolean;
   gloss: number;
   iconSize: number;
+  /** Icons in shades of the accent, like on a screen with one colour. */
+  iconTint: number;
   /** Icons that are full squares themselves cover the whole plate, like on a phone. */
   fillTiles: boolean;
   plateBack: string;
@@ -130,6 +162,12 @@ export const defaults: Theme = {
   innerEnds: 1,
   breathe: 0,
 
+  ends: 'none',
+  markLeft: 'none',
+  markRight: 'none',
+  logo: '',
+  strips: 0,
+
   brackets: 0,
   tag: '',
 
@@ -137,13 +175,25 @@ export const defaults: Theme = {
   scan: 0,
   energy: 0,
   embers: 0,
+  veils: 0,
+  electric: 0,
+  rain: 0,
+  speed: 1,
+
+  hoverLight: 'none',
+  hoverStrength: 1,
+  guide: 0,
+  pulse: 0,
 
   plate: 'classic',
   plateColor: '#272727',
   plateRadius: 0,
+  plateShape: 'bar',
   plateEdge: 0,
+  plateFlow: false,
   gloss: 1,
   iconSize: 1,
+  iconTint: 0,
   fillTiles: false,
   plateBack: '',
   plateFront: '',
@@ -173,33 +223,62 @@ export function trimTheme(theme: Theme): Partial<Theme> {
 
 /** Something moves on its own, so the dock has to keep drawing. */
 export const isAnimated = (t: Theme) =>
-  !t.skin && (t.cycle > 0 || t.breathe > 0 || t.runner > 0 || t.scan > 0 || t.energy > 0 || t.embers > 0);
+  !t.skin && [t.cycle, t.breathe, t.runner, t.scan, t.energy, t.embers, t.veils, t.electric, t.rain].some((amount) => amount > 0);
+
+/**
+ * The same look with its animations turned down, from 1 (as it was made) to 0 (nothing moves by itself): lights that only
+ * live from moving fade away, what fills the bar stays visible, and all of it slows down.
+ */
+export function calmed(t: Theme, intensity: number): Theme {
+  if (intensity >= 1) return t;
+  const soft = 0.45 + 0.55 * intensity;
+  return {
+    ...t, speed: t.speed * (0.35 + 0.65 * intensity), cycle: intensity > 0 ? t.cycle : 0,
+    breathe: t.breathe * intensity, runner: t.runner * intensity, scan: t.scan * intensity, electric: t.electric * intensity,
+    rain: t.rain * intensity, embers: t.embers * intensity, pulse: t.pulse * intensity,
+    energy: t.energy * soft, veils: t.veils * soft, hoverStrength: t.hoverStrength * soft,
+  };
+}
+
+/** The list of looks, in the order people get to see it: the showpieces, the others, and the ones they made themselves. */
+export const lookGroups = (looks: Theme[]) => ([
+  { title: 'Special styles', special: true, looks: looks.filter((t) => t.group === 'special') },
+  { title: 'More looks', special: false, looks: looks.filter((t) => t.builtIn && t.group !== 'special') },
+  { title: 'Yours', special: false, looks: looks.filter((t) => !t.builtIn) },
+]).filter((group) => group.looks.length > 0);
 
 /** A folder's panel wears the same look, without the things that only suit a long bar. */
 export function panelLook(t: Theme): Theme {
   // A skin picture has the wrong proportions for a panel, so that one is drawn, in the skin's colours.
   if (t.skin) t = completeTheme({ id: t.id, accent: t.accent, accent2: t.accent2, accentFlow: t.accentFlow, focus: 0.5, innerEnds: 0, radius: 6 });
-  return { ...t, tag: '', embers: 0, scan: 0, sheen: 0, energy: t.energy * 0.6, brackets: Math.min(t.brackets, 24) };
+  return {
+    ...t, tag: '', logo: '', ends: t.ends === 'corners' || t.ends === 'terminal' ? t.ends : 'none', markLeft: 'none', markRight: 'none',
+    strips: 0, guide: 0, pulse: 0, embers: 0, scan: 0, sheen: 0, electric: 0, rain: 0, veils: t.veils * 0.35, energy: t.energy * 0.6,
+    brackets: Math.min(t.brackets, 24), radius: Math.min(t.radius, 34),
+    frame: Math.min(t.frame, 6), rivets: t.ends === 'none' ? t.rivets : 0,
+    ...(t.ends === 'casing' && { frame: 6, frameTint: 0, bevel: 0.6 }), // or a screen would be just a green square
+  };
 }
 
 /** How far a look reaches past the edge of the bar, in pixels: nothing may be drawn further out. */
-export function reach(t: Theme) {
+export function reach(t: Theme, scale = 1) {
   if (t.skin) return { side: 0, top: 0, bottom: 0 };
   const glow = t.glowStrength > 0 ? t.glow : 0;
-  const around = Math.ceil(Math.max(
+  const around = Math.max(
     glow,
     t.shadow > 0 ? 18 : 0,
     t.brackets > 0 ? 13 : 0,
     t.runner > 0 ? 14 : 0,
+    t.scan > 0 ? 12 : 0,
+    t.ends === 'corners' || t.ends === 'terminal' ? 16 : 0,
     1,
-  ));
-  return {
-    side: around,
-    top: Math.max(around, t.embers > 0 ? EMBER_RISE : 0, t.tag ? 12 : 0),
-    bottom: Math.max(around, t.shadow > 0 ? 28 : 0),
-  };
+  );
+  const top = Math.max(around, t.embers > 0 ? EMBER_RISE : 0, t.tag ? 12 : 0, t.strips > 0 ? LAMP : 0);
+  const bottom = Math.max(around, t.shadow > 0 ? 28 : 0, t.strips > 0 || t.guide > 0 ? LAMP : 0, t.electric > 0 ? 14 : 0);
+  return { side: Math.ceil(around * scale), top: Math.ceil(top * scale), bottom: Math.ceil(bottom * scale) };
 }
 
+const LAMP = 20;
 export const EMBER_RISE = 46;
 
 // ---- Style Studio ---------------------------------------------------------------------------------------------------
@@ -227,6 +306,10 @@ const pixels = (key: Key, label: string, min: number, max: number, hint?: string
 const colour = (key: Key, label: string): Field => ({ key, label, kind: 'colour' });
 
 const live = (t: Theme) => !t.skin;
+
+const hoverLight: Field = { key: 'hoverLight', label: 'Light on the icon', kind: 'choice', options: hoverLights };
+const hoverStrength = amount('hoverStrength', 'How bright');
+const marks: [string, string][] = [['none', 'None'], ['slashes', 'Slashes'], ['dots', 'Dots'], ['prompt', 'Prompt'], ['meter', 'Level meter']];
 
 export const sections: Section[] = [
   {
@@ -267,9 +350,22 @@ export const sections: Section[] = [
       amount('lightSides', 'Side lights'),
       amount('focus', 'Gather in the middle'),
       amount('heat', 'White-hot edges'),
-      amount('sheen', 'Follow the mouse'),
+      amount('strips', 'Lamps in the edges'),
     ],
   },
+  {
+    title: 'Hover effects',
+    side: 'right',
+    when: live,
+    fields: [
+      hoverLight,
+      hoverStrength,
+      amount('sheen', 'Light follows the mouse'),
+      amount('guide', 'Lamp follows the icons', 'It waits in the middle and glides to the icon under the mouse'),
+      amount('pulse', 'Wave of light on a click'),
+    ],
+  },
+  { title: 'Hover effects', side: 'right', when: (t) => !!t.skin, fields: [hoverLight, hoverStrength] },
   {
     title: 'Living effects',
     side: 'right',
@@ -277,8 +373,12 @@ export const sections: Section[] = [
     fields: [
       amount('runner', 'Running light', 'Races around the edge'),
       amount('scan', 'Scanning beam'),
+      amount('electric', 'Electricity', 'Crackles along the lower edge'),
       amount('energy', 'Plasma'),
+      amount('veils', 'Veils of light', 'Sway at both ends, like an aurora'),
+      amount('rain', 'Falling code'),
       amount('embers', 'Embers'),
+      { key: 'speed', label: 'Speed', kind: 'range', min: 0.2, max: 2, step: 0.05, unit: '%', hint: 'Of everything that moves by itself' },
     ],
   },
   {
@@ -291,7 +391,7 @@ export const sections: Section[] = [
       colour('fillBottom', 'Bottom'),
       amount('fillOpacity', 'Opacity', 'With glass, the strength of its tint'),
       amount('fillTint', 'Tint with accent'),
-      { key: 'pattern', label: 'Pattern', kind: 'choice', options: [['none', 'None'], ['grid', 'Grid'], ['hex', 'Hexagons'], ['lines', 'Lines'], ['dots', 'Dots']] },
+      { key: 'pattern', label: 'Pattern', kind: 'choice', options: [['none', 'None'], ['grid', 'Grid'], ['hex', 'Hexagons'], ['lines', 'Lines'], ['dots', 'Dots'], ['screen', 'Old screen']] },
       amount('patternStrength', 'Pattern strength'),
     ],
   },
@@ -311,13 +411,17 @@ export const sections: Section[] = [
     fields: [
       {
         key: 'plate', label: 'Style', kind: 'choice',
-        options: [['classic', 'Classic'], ['glass', 'Glass'], ['outline', 'Outline'], ['metal', 'Metal'], ['none', 'None'], ['picture', 'My own pictures']],
+        options: [['classic', 'Classic'], ['glass', 'Glass'], ['outline', 'Outline'], ['metal', 'Metal'], ['socket', 'Socket'], ['crystal', 'Crystal'], ['screen', 'Screen'],
+          ['none', 'None'], ['picture', 'My own pictures']],
       },
       colour('plateColor', 'Colour'),
       { key: 'plateRadius', label: 'Corner size', kind: 'range', min: 0, max: 0.5, step: 0.01, unit: '%' },
+      { key: 'plateShape', label: 'Corners', kind: 'choice', options: [['bar', 'Like the bar'], ['round', 'Round'], ['squircle', 'Smooth'], ['cut', 'Cut']] },
       amount('plateEdge', 'Accent edge'),
+      { key: 'plateFlow', label: 'Edges follow the blend', kind: 'toggle', hint: 'With two accents: each plate in the colour of its place' },
       amount('gloss', 'Gloss'),
       { key: 'iconSize', label: 'Icon size', kind: 'range', min: 0.5, max: 1.2, step: 0.01, unit: '%' },
+      amount('iconTint', 'Icons in the accent colour'),
       { key: 'fillTiles', label: 'Square icons fill the plate', kind: 'toggle' },
     ],
   },
@@ -337,7 +441,7 @@ export const sections: Section[] = [
     fields: [
       { key: 'shape', label: 'Corners', kind: 'choice', options: [['round', 'Round'], ['squircle', 'Smooth'], ['cut', 'Cut']] },
       pixels('radius', 'Corner size', 0, 50),
-      pixels('padX', 'Space at the ends', 8, 80),
+      pixels('padX', 'Space at the ends', 8, 150),
       pixels('padY', 'Space above and below', 4, 40),
       pixels('frame', 'Frame width', 0, 20),
       colour('frameTop', 'Frame top'),
@@ -348,6 +452,25 @@ export const sections: Section[] = [
       amount('rivets', 'Bolts'),
       amount('shadow', 'Shadow'),
     ],
+  },
+  {
+    title: 'Ends',
+    side: 'left',
+    when: live,
+    fields: [
+      {
+        key: 'ends', label: 'Made of', kind: 'choice', hint: 'They fill the space at the ends, so give them some',
+        options: [['none', 'Nothing'], ['armour', 'Armour'], ['steel', 'Steel'], ['blade', 'Blade'], ['casing', 'Casing'], ['corners', 'Bright corners'], ['terminal', 'Terminal']],
+      },
+      { key: 'markLeft', label: 'Drawing on the left', kind: 'choice', options: marks },
+      { key: 'markRight', label: 'Drawing on the right', kind: 'choice', options: marks },
+    ],
+  },
+  {
+    title: 'Logo',
+    side: 'left',
+    when: live,
+    fields: [{ key: 'logo', label: 'At the left end', kind: 'picture' }],
   },
   {
     title: 'Details',

@@ -58,7 +58,7 @@ public sealed class DockWindow : Form
     /// <summary>Files, links or shell items being dragged over the dock from another program.</summary>
     public event Action<ExternalDrag>? DragFromOutside;
 
-    /// <summary>While raised: a click outside the dock (false), or Esc (true).</summary>
+    /// <summary>While raised: a click outside the dock (false), or Esc or Alt+F4 (true).</summary>
     public event Action<bool>? Dismissed;
 
     /// <summary>Resolution, scaling, work area or wallpaper changed.</summary>
@@ -283,6 +283,21 @@ public sealed class DockWindow : Form
         }
 
         base.WndProc(ref m);
+    }
+
+    /// <summary>
+    /// Alt+F4 while typing a name, or a tool that closes every window it finds, is not meant to end the dock. It only puts
+    /// away what is open. When Windows shuts down, the dock closes like everything else.
+    /// </summary>
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (e.CloseReason != CloseReason.WindowsShutDown)
+        {
+            e.Cancel = true;
+            Dismissed?.Invoke(true);
+        }
+
+        base.OnFormClosing(e);
     }
 
     protected override void OnDpiChanged(DpiChangedEventArgs e)

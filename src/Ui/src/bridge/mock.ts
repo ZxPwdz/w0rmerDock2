@@ -5,11 +5,16 @@ import type { Calls, Events, Host, LibraryIcon } from './host';
 
 const get = async <T,>(url: string): Promise<T> => (await fetch(url)).json();
 
-const [config, themes] = await Promise.all([get<Config>('/dev/config'), get<Record<string, unknown>[]>('/dev/themes')]);
 const query = new URLSearchParams(location.search);
+// "?plain" is a new dock, whatever the real one on this computer looks like by now. The tests count on that.
+const from = query.has('plain') ? '?plain' : '';
+const [config, themes] = await Promise.all([get<Config>(`/dev/config${from}`), get<Record<string, unknown>[]>(`/dev/themes${from}`)]);
+config.hoverLight ??= 'look';
+config.animations ??= 1;
 if (query.has('theme')) config.theme = query.get('theme')!;
 if (query.has('hover')) config.hover = query.get('hover') as Config['hover'];
 if (query.has('edge')) config.edge = query.get('edge') as Config['edge'];
+if (query.has('animations')) config.animations = Number(query.get('animations'));
 if (query.has('info')) config.showSystemInfo = true;
 
 const inStudio = location.pathname.includes('studio');
@@ -65,7 +70,7 @@ const answers: { [M in keyof Calls]?: (args: Exclude<Calls[M][0], void>) => Call
   },
   'theme.copy': ({ id, name }) => {
     const copy = freeId(name);
-    themes.push({ ...themes.find((t) => t.id === id), id: copy, name, builtIn: undefined });
+    themes.push({ ...themes.find((t) => t.id === id), id: copy, name, builtIn: undefined, group: undefined });
     tell('themes', [...themes], true);
     return copy;
   },

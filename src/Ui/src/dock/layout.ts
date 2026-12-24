@@ -16,40 +16,48 @@ export interface BarLayout {
   count: number;
 }
 
-/** The size the looks were designed at; their padding grows and shrinks with the icons. */
-const DESIGN_SIZE = 52;
-const SMALLEST = 20;
+/** The icon size the looks were designed for. All of a look grows and shrinks with the icons, down to its glow. */
+export const DESIGN_SIZE = 52;
+export const SMALLEST = 20;
+export const LARGEST = 96;
+
+/** How large a dock with icons of this size is, compared to how it was designed. */
+export const scaleOf = (size: number) => size / DESIGN_SIZE;
 const EMPTY_WIDTH = 330;
 
 /** v1 drew its skins 113 pixels tall behind 52 pixel icons, and that much wider than the row of icons. */
 export const SKIN_HEIGHT = 113 / DESIGN_SIZE;
 export const SKIN_EXTRA_WIDTH = 75 / DESIGN_SIZE;
 
+/** Never closer to the sides of the screen than this. */
+const MARGIN = 8;
+
 type Look = Pick<Theme, 'padX' | 'padY' | 'skin'>;
 type Setup = Pick<Config, 'plateSize' | 'gap' | 'edge' | 'edgeMargin'>;
 
+/** "room.side" is how far the look shines past the ends of a bar of normal size. */
 export function layoutBar(count: number, setup: Setup, look: Look, room: { width: number; height: number; side: number }): BarLayout {
   const padding = (size: number) => {
-    const k = size / DESIGN_SIZE;
+    const k = scaleOf(size);
     return look.skin
       ? { x: (SKIN_EXTRA_WIDTH * size) / 2, y: ((SKIN_HEIGHT - 1) * size) / 2 }
       : { x: look.padX * k, y: look.padY * k };
   };
-  const rowOf = (size: number, gap: number) => count * size + Math.max(0, count - 1) * gap;
-  const widest = room.width - 2 * room.side;
+  const gapOf = (size: number) => setup.gap * scaleOf(size);
+  const rowOf = (size: number) => count * size + Math.max(0, count - 1) * gapOf(size);
 
-  // More icons than fit: everything shrinks together, gaps and padding included.
-  const wanted = rowOf(setup.plateSize, setup.gap) + 2 * padding(setup.plateSize).x;
-  const shrink = Math.min(1, Math.max(SMALLEST / setup.plateSize, widest / wanted));
+  // More icons than fit: everything shrinks together, gaps, padding and glow included.
+  const wanted = rowOf(setup.plateSize) + 2 * padding(setup.plateSize).x, glow = room.side * scaleOf(setup.plateSize);
+  const fits = Math.min(room.width / (wanted + 2 * glow), (room.width - 2 * MARGIN) / wanted);
+  const shrink = Math.min(1, Math.max(SMALLEST / setup.plateSize, fits));
   const size = shrink === 1 ? setup.plateSize : Math.floor(setup.plateSize * shrink);
-  const gap = setup.gap * (size / setup.plateSize);
 
   const pad = padding(size);
-  const width = Math.round(count ? rowOf(size, gap) + 2 * pad.x : EMPTY_WIDTH);
+  const width = Math.round(count ? rowOf(size) + 2 * pad.x : EMPTY_WIDTH);
   const height = Math.round(size + 2 * pad.y);
   const x = Math.round((room.width - width) / 2);
   const y = setup.edge === 'top' ? setup.edgeMargin : room.height - setup.edgeMargin - height;
-  return { size, pitch: size + gap, bar: { x, y, width, height }, middle: y + height / 2, count };
+  return { size, pitch: size + gapOf(size), bar: { x, y, width, height }, middle: y + height / 2, count };
 }
 
 /** Centre of a slot while nothing is hovered. */

@@ -7,7 +7,10 @@ namespace W0rmerDock.Models;
 
 public enum DockEdge { Bottom, Top }
 
-public enum HoverMode { Pop, Wave, None }
+public enum HoverMode { Pop, Wave, Lift, Tilt, Jelly, None }
+
+/// <summary>What lights up on the icon under the mouse. "Look" leaves it to the look.</summary>
+public enum HoverLight { Look, None, Glow, Ring, Beam, Shine, Sparks, Glitch }
 
 /// <summary>
 /// Everything the dock remembers, saved as data\dock.json. The page has the same shape in src/Ui/src/model/config.ts.
@@ -23,9 +26,15 @@ public sealed class DockConfig
     public int Gap { get; set; } = 10;
     public HoverMode Hover { get; set; } = HoverMode.Pop;
     public double HoverScale { get; set; } = 1.2;
+    public HoverLight HoverLight { get; set; } = HoverLight.Look;
     public bool ShowNames { get; set; } = true;
     public bool ShowSystemInfo { get; set; }
-    public bool Effects { get; set; } = true;
+
+    /// <summary>How strong and fast everything moves that moves by itself: 1 is as the look was made, 0 a still picture.</summary>
+    public double Animations { get; set; } = 1;
+
+    /// <summary>The switch there was before "Animations". It is only read, from older settings, and never written again.</summary>
+    public bool Effects { set { if (!value) Animations = 0; } }
 
     /// <summary>Folders the icon picker searches.</summary>
     public List<string> IconFolders { get; set; } = [];

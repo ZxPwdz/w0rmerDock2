@@ -101,8 +101,8 @@ export function Picture({ label, hint, file, onChoose, onRemove }: { label: stri
   return (
     <Row label={label} hint={hint}>
       <span className="picture">
-        {file && <><em title={file}>{file}</em><button className="link" onClick={onRemove}>Remove</button></>}
-        <button className="button" onClick={onChoose}>{file ? 'Change…' : 'Choose…'}</button>
+        {file && <><em title={file}>{file.startsWith('@') ? 'Comes with the dock' : file}</em><button className="link" aria-label={`${label}: remove`} onClick={onRemove}>Remove</button></>}
+        <button className="button" aria-label={`${label}: ${file ? 'change' : 'choose'}`} onClick={onChoose}>{file ? 'Change…' : 'Choose…'}</button>
       </span>
     </Row>
   );

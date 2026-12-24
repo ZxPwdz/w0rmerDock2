@@ -1,10 +1,17 @@
-/* The bar itself, and the name tag that sits on its top edge. */
-.surface, .surface-plain, .tag { position: absolute; pointer-events: none; }
+/* The bar itself, the name tag that sits on its top edge, and the logo at its left end. */
+.surface, .surface-plain, .front, .tag, .logo { position: absolute; pointer-events: none; }
 .surface-plain { background: var(--card); border: 1px solid var(--accent); }
 
+.front { left: 0; top: 0; }
+
+.logo { display: grid; place-items: center; color: var(--accent); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 60%, transparent)); }
+.logo > * { max-width: 100%; max-height: 66%; }
+.logo > svg { width: 100%; }
+
 .tag {
-  left: 0;
   top: 0;
+  translate: 0 -50%;
+  transform-origin: left;
   padding: 1px 9px 2px;
   background: color-mix(in srgb, var(--card) 80%, #000);
   color: var(--accent);

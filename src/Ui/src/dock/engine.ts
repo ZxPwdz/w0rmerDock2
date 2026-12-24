@@ -2,12 +2,26 @@ import type { Edge, HoverMode } from '../model/config';
 import type { Point } from './geometry';
 import { pull, slotX, spring, wave, type BarLayout, type Rect, type Spring } from './layout';
 
-interface Tile { x: Spring; y: Spring; pop: Spring; slot: number; written: string }
+interface Tile {
+  x: Spring; y: Spring; pop: Spring;
+  /** Turned towards the mouse, in degrees. */
+  turn: Spring; nod: Spring;
+  /** Squeezed flat (above 0) or tall (below 0). */
+  squash: Spring;
+  slot: number; written: string;
+}
+
+const newTile = (x: number, y: number, pop: number, slot: number): Tile =>
+  ({ x: spring(x), y: spring(y), pop: spring(pop), turn: spring(0), nod: spring(0), squash: spring(0), slot, written: '' });
 
 interface Setup { layout: BarLayout; hover: HoverMode; scale: number; edge: Edge }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const LABEL_DISTANCE = 10;
+/** The most an icon turns towards the mouse, in degrees. */
+const TURN = 24;
+/** How high an icon lifts off, as a share of what it would grow by. */
+export const LIFT = 1.15;
 
 /**
  * Moves everything on the bar. React decides what exists; this decides where it is, straight on the elements and only
@@ -20,7 +34,7 @@ export class BarEngine {
   private left = spring(0);
   private right = spring(0);
   private swell = spring(0); // how far the wave has risen, 0 to 1
-  private mouse = 0;
+  private mouse: Point = { x: 0, y: 0 };
   private hovered: string | null = null;
   private held: { id: string; at: Point } | null = null;
   private label: { element: HTMLElement; width: number } | null = null;
@@ -28,7 +42,8 @@ export class BarEngine {
   private frame = 0;
   private last = 0;
 
-  constructor(private readonly onBar: (bar: Rect) => void) {}
+  /** Told at every step where the bar is, and the middle of the icon under the mouse. */
+  constructor(private readonly onBar: (bar: Rect, hovered: number | null) => void) {}
 
   /** Which icon goes in which slot. Null is a slot left open for something being dragged. */
   arrange(ids: (string | null)[], setup: Setup) {
@@ -40,7 +55,7 @@ export class BarEngine {
       if (!id) return;
       const tile = this.tiles.get(id);
       if (tile) tile.slot = slot;
-      else this.tiles.set(id, { x: spring(slotX(layout, slot)), y: spring(0), pop: spring(first ? 1 : 0.4), slot, written: '' });
+      else this.tiles.set(id, newTile(slotX(layout, slot), 0, first ? 1 : 0.4, slot));
     });
     if (first) {
       this.left.at = layout.bar.x;
@@ -63,9 +78,11 @@ export class BarEngine {
     this.drawLabel();
   }
 
-  point(x: number | null, hovered: string | null) {
-    if (x === null && !this.hovered) return;
-    if (x !== null) this.mouse = x;
+  point(at: Point | null, hovered: string | null) {
+    if (!at && !this.hovered) return;
+    if (at) this.mouse = at;
+    const tile = hovered && hovered !== this.hovered ? this.tiles.get(hovered) : null;
+    if (tile && this.setup?.hover === 'jelly' && !calm.matches) tile.squash.speed = -7 * Math.sqrt(this.setup.scale - 1);
     this.hovered = hovered;
     this.wake();
   }
@@ -76,7 +93,7 @@ export class BarEngine {
     this.held = { id, at };
     const y = at.y - this.setup.layout.middle, tile = this.tiles.get(id);
     if (tile) Object.assign(tile, { x: spring(at.x), y: spring(y) });
-    else this.tiles.set(id, { x: spring(at.x), y: spring(y), pop: spring(1), slot: 0, written: '' });
+    else this.tiles.set(id, newTile(at.x, y, 1, 0));
     this.wake();
   }
 
@@ -124,7 +141,7 @@ export class BarEngine {
   private readonly tick = (now: number) => {
     const seconds = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 120;
     this.last = now;
-    const { layout, hover, scale } = this.setup!, { bar } = layout;
+    const { layout, hover, scale, edge } = this.setup!, { bar } = layout, half = layout.size / 2;
     const move = (s: Spring, goal: number, stiffness: number, bounce: number, close?: number) =>
       pull(s, goal, calm.matches ? 10 : seconds, stiffness, bounce, close); // ten seconds in one go: straight to the end
 
@@ -132,13 +149,19 @@ export class BarEngine {
     moving = move(this.right, bar.x + bar.width, 20, 0.15) || moving;
     moving = move(this.swell, hover === 'wave' && this.hovered ? 1 : 0, 17, 0, 0.004) || moving;
     for (const [id, tile] of this.tiles) {
-      const held = id === this.held?.id;
+      const held = id === this.held?.id, hovered = !held && id === this.hovered;
+      const lifted = hovered && hover === 'lift' ? (edge === 'bottom' ? -LIFT : LIFT) * (scale - 1) * layout.size : 0;
       if (!held) {
         moving = move(tile.x, slotX(layout, tile.slot), 20, 0.15) || moving;
-        moving = move(tile.y, 0, 20, 0.15) || moving;
+        moving = move(tile.y, lifted, 20, lifted ? 0.4 : 0.15) || moving;
       }
-      const size = held ? 1.12 : hover === 'pop' && id === this.hovered ? scale : 1;
-      moving = move(tile.pop, size, 26, 0.32, 0.002) || moving;
+      const grown = hover === 'pop' || hover === 'tilt' || hover === 'jelly' ? scale : hover === 'lift' ? 1 + (scale - 1) * 0.25 : 1;
+      moving = move(tile.pop, held ? 1.12 : hovered ? grown : 1, 26, 0.32, 0.002) || moving;
+
+      const turned = hovered && hover === 'tilt', towards = (off: number) => (turned ? Math.max(-1, Math.min(1, off / half)) * TURN : 0);
+      moving = move(tile.turn, towards(this.mouse.x - tile.x.at), 18, 0.2, 0.1) || moving;
+      moving = move(tile.nod, towards(layout.middle - this.mouse.y), 18, 0.2, 0.1) || moving;
+      moving = move(tile.squash, 0, 21, 0.8, 0.002) || moving;
     }
 
     this.draw();
@@ -157,16 +180,17 @@ export class BarEngine {
   private place(id: string, tile: Tile) {
     const { layout, hover, edge } = this.setup!;
     if (hover !== 'wave' || id === this.held?.id) return { x: tile.x.at, y: layout.middle + tile.y.at, scale: tile.pop.at };
-    const w = wave(layout, this.mouse, this.extra()), scale = w.scale(tile.x.at) * tile.pop.at;
+    const w = wave(layout, this.mouse.x, this.extra()), scale = w.scale(tile.x.at) * tile.pop.at;
     // Grow away from the edge of the screen, out of the bar.
     const lift = ((scale - 1) * layout.size) / 2;
     return { x: w.move(tile.x.at), y: layout.middle + tile.y.at + (edge === 'bottom' ? -lift : lift), scale };
   }
 
   private draw() {
-    const { layout } = this.setup!, extra = this.extra(), w = extra ? wave(layout, this.mouse, extra) : null;
+    const { layout } = this.setup!, extra = this.extra(), w = extra ? wave(layout, this.mouse.x, extra) : null;
     const from = w ? w.move(this.left.at) : this.left.at, to = w ? w.move(this.right.at) : this.right.at;
-    this.onBar({ x: from, y: layout.bar.y, width: to - from, height: layout.bar.height });
+    const lit = this.hovered && !this.held ? this.tiles.get(this.hovered) : null;
+    this.onBar({ x: from, y: layout.bar.y, width: to - from, height: layout.bar.height }, lit ? this.place(this.hovered!, lit).x : null);
     for (const [id, tile] of this.tiles) this.drawTile(id, tile);
     this.drawLabel();
   }
@@ -178,7 +202,9 @@ export class BarEngine {
     // At rest, land on whole pixels, or every icon would be slightly soft.
     const still = scale === 1 && !tile.x.speed && !tile.y.speed;
     const left = still ? Math.round(x - half) : x - half, top = still ? Math.round(y - half) : y - half;
-    const transform = `translate(${left.toFixed(2)}px, ${top.toFixed(2)}px) scale(${scale.toFixed(4)})`;
+    const { turn, nod, squash } = tile, wide = scale * (1 + squash.at), tall = scale * (1 - squash.at);
+    const transform = `translate(${left.toFixed(2)}px, ${top.toFixed(2)}px) scale(${wide.toFixed(4)}, ${tall.toFixed(4)})`
+      + (turn.at || nod.at ? ` perspective(${(half * 9).toFixed()}px) rotateX(${nod.at.toFixed(2)}deg) rotateY(${turn.at.toFixed(2)}deg)` : '');
     if (transform === tile.written) return;
     tile.written = transform;
     element.style.transform = transform;

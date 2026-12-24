@@ -4,10 +4,12 @@ import { change } from '../dock/actions';
 import { useArea } from '../dock/areas';
 import { expand, union, type Geometry } from '../dock/geometry';
 import type { Edge, Item } from '../model/config';
+import { scaleOf } from '../dock/layout';
 import { useRoom } from '../dock/room';
 import { ui } from '../dock/ui';
 import { NameField } from '../menu/NameField';
 import { ItemIcon } from '../plate/FolderIcon';
+import { Light } from '../plate/Light';
 import { Surface } from '../surface/Surface';
 import { panelLook, reach, type Theme } from '../theme/theme';
 import { cellPosition, HEADER, type PanelLayout } from './panelLayout';
@@ -35,7 +37,7 @@ export function FolderPanel({ folder, panel, cells, from, theme, edge, size, mis
 
   // Down to the bar without a gap, so that dragging from one to the other never leaves the window.
   const bridge = { x: rect.x, y: Math.min(rect.y, from.y), width: rect.width, height: Math.abs(from.y - rect.y) };
-  useArea(union(expand(rect, reach(look)), bridge));
+  useArea(union(expand(rect, reach(look, scaleOf(size))), bridge));
 
   // Drawn in a fixed order: React would restart the movement of any cell that changes places in the page.
   const scroller = useRef<HTMLDivElement>(null);
@@ -66,7 +68,7 @@ export function FolderPanel({ folder, panel, cells, from, theme, edge, size, mis
                 <div key={item.id} className="cell" data-id={item.id} data-missing={missing.includes(item.id) || undefined}
                   data-landed={landed?.id === item.id || undefined} data-still={dragging || undefined}
                   style={{ width: cell.width, height: cell.height, ...place }}>
-                  <div className="cell-icon" style={{ width: size, height: size }}><ItemIcon theme={theme} item={item} /></div>
+                  <div className="cell-icon" style={{ width: size, height: size }}><Light kind={theme.hoverLight} /><ItemIcon theme={theme} item={item} /></div>
                   <span title={item.name}>{item.name}</span>
                 </div>
               );

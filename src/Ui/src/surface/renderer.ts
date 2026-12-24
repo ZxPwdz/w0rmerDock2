@@ -8,11 +8,17 @@ export interface Wallpaper { image: HTMLImageElement; width: number; height: num
 
 export interface Scene {
   theme: Theme;
+  /** Size of the dock: 1 is the size the looks were designed at. */
+  scale: number;
   body: Body;
   /** Seconds. */
   time: number;
   /** Relative to the centre of the body; "near" fades from 0 to 1 while the mouse is there. */
   mouse: { x: number; y: number; near: number };
+  /** The lamp that follows the icons: where it is, and how far it has gone to one. */
+  spot?: { x: number; near: number };
+  /** Where an icon was clicked, and the seconds since. */
+  pulse?: { x: number; age: number } | null;
   wallpaper: Wallpaper | null;
   /** Canvas corner on the wallpaper picture. */
   origin: { x: number; y: number };
@@ -21,7 +27,9 @@ export interface Scene {
 const order = {
   shape: ['round', 'squircle', 'cut'],
   material: ['solid', 'glass', 'carbon', 'metal'],
-  pattern: ['none', 'grid', 'hex', 'lines', 'dots'],
+  pattern: ['none', 'grid', 'hex', 'lines', 'dots', 'screen'],
+  ends: ['none', 'armour', 'steel', 'blade', 'casing', 'corners', 'terminal'],
+  mark: ['none', 'slashes', 'dots', 'prompt', 'meter'],
 } as const;
 
 export function rgb(hex: string): [number, number, number] {
@@ -29,33 +37,62 @@ export function rgb(hex: string): [number, number, number] {
   return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
+/** The parts of the shader a look is made of. Its program holds nothing else. */
+export function parts(t: Theme): Record<string, number> {
+  const ends = order.ends.indexOf(t.ends), metalEnds = ends >= 1 && ends <= 4;
+  return {
+    SHAPE: order.shape.indexOf(t.shape),
+    MATERIAL: order.material.indexOf(t.material),
+    PATTERN: t.patternStrength > 0 ? order.pattern.indexOf(t.pattern) : 0,
+    ENDS: ends,
+    MARK_LEFT: order.mark.indexOf(t.markLeft),
+    MARK_RIGHT: order.mark.indexOf(t.markRight),
+    SHADOW: +(t.shadow > 0), GLOW: +(t.glow > 0 && t.glowStrength > 0), INNER: +(t.innerGlow > 0),
+    FRAME: +(t.frame > 0), BRUSHED: +(t.brushed > 0 && (t.frame > 0 || metalEnds)), RIVETS: +(t.rivets > 0),
+    BRACKETS: +(t.brackets > 0), STRIPS: +(t.strips > 0), GUIDE: +(t.guide > 0), PULSE: +(t.pulse > 0),
+    CYCLE: +(t.cycle > 0), RUNNER: +(t.runner > 0), SCAN: +(t.scan > 0),
+    PLASMA: +(t.energy > 0), SPARKS: +(t.embers > 0), VEILS: +(t.veils > 0), ELECTRIC: +(t.electric > 0), RAIN: +(t.rain > 0),
+  };
+}
+
 /** The part of the shader's input that only changes with the look. */
 export function themeUniforms(t: Theme): Record<string, number | number[]> {
   return {
     uAccent: rgb(t.accent), uAccent2: rgb(t.accent2), uFlow: t.accentFlow === 'down' ? 1 : 0, uCycle: t.cycle,
     uHeat: t.heat,
-    uShape: order.shape.indexOf(t.shape), uRadius: t.radius, uShadow: t.shadow,
-    uMaterial: order.material.indexOf(t.material),
+    uRadius: t.radius, uShadow: t.shadow,
     uFillTop: rgb(t.fillTop), uFillBottom: rgb(t.fillBottom), uFillOpacity: t.fillOpacity, uFillTint: t.fillTint,
-    uPattern: order.pattern.indexOf(t.pattern), uPatternStrength: t.patternStrength,
+    uPatternStrength: t.patternStrength,
     uBend: t.bend, uFringe: t.fringe,
     uFrame: t.frame, uFrameTop: rgb(t.frameTop), uFrameBottom: rgb(t.frameBottom),
     uFrameTint: t.frameTint, uBevel: t.bevel, uBrushed: t.brushed, uRivets: t.rivets,
+    uEnd: Math.max(48, t.padX), // the ends fill the space beside the icons
     uLightTop: t.lightTop, uLightBottom: t.lightBottom, uLightSides: t.lightSides, uFocus: t.focus, uSheen: t.sheen,
     uGlow: t.glow, uGlowStrength: t.glowStrength, uInnerGlow: t.innerGlow, uInnerEnds: t.innerEnds,
     uBreathe: t.breathe,
-    uBrackets: t.brackets,
+    uBrackets: t.brackets, uStrips: t.strips, uGuide: t.guide, uPulseStrength: t.pulse,
     uRunner: t.runner, uScan: t.scan, uEnergy: t.energy, uEmbers: t.embers,
+    uVeils: t.veils, uElectric: t.electric, uRain: t.rain,
   };
+}
+
+interface Program {
+  program: WebGLProgram;
+  /** Filled in once the graphics card is done with it. */
+  uniforms: Map<string, { at: WebGLUniformLocation; type: number }> | null;
+  /** The look its settings were last taken from. */
+  look: Theme | null;
 }
 
 /** One WebGL canvas that can draw any look. */
 export class SurfaceRenderer {
   private gl: WebGL2RenderingContext | null = null;
-  private uniforms = new Map<string, { at: WebGLUniformLocation; type: number }>();
+  private programs = new Map<string, Program>();
+  /** What was drawn last: it stays on screen while the program for another look is being prepared. */
+  private shown: { program: Program; theme: Theme } | null = null;
+  private inBackground: KHR_parallel_shader_compile | null = null;
   private wallTexture: WebGLTexture | null = null;
   private wallKey = '';
-  private look: Theme | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement | OffscreenCanvas, onRestored?: () => void) {
     this.start();
@@ -71,42 +108,58 @@ export class SurfaceRenderer {
     }) as WebGL2RenderingContext | null;
     if (!gl) return;
 
-    const program = gl.createProgram();
-    for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
-      const shader = gl.createShader(type)!;
-      gl.shaderSource(shader, source);
-      gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? 'shader');
-      gl.attachShader(program, shader);
-    }
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'link');
-    gl.useProgram(program);
-
     // One triangle large enough to cover the canvas.
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const corner = gl.getAttribLocation(program, 'corner');
-    gl.enableVertexAttribArray(corner);
-    gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-    this.uniforms.clear();
-    for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i++) {
-      const { name, type } = gl.getActiveUniform(program, i)!;
-      this.uniforms.set(name, { at: gl.getUniformLocation(program, name)!, type });
-    }
-
+    this.inBackground = gl.getExtension('KHR_parallel_shader_compile');
+    this.programs.clear();
+    this.shown = null;
     this.wallTexture = gl.createTexture();
     this.wallKey = '';
-    this.look = null;
     this.gl = gl;
   }
 
-  private set(values: Record<string, number | number[]>) {
+  /** The program for a look, or null while the graphics card is still preparing it. */
+  private programFor(theme: Theme): Program | null {
+    const gl = this.gl!, needed = parts(theme), key = Object.values(needed).join();
+    let found = this.programs.get(key);
+    if (!found) {
+      const program = gl.createProgram();
+      for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment(needed)]] as const) {
+        const shader = gl.createShader(type)!;
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        gl.attachShader(program, shader);
+      }
+      gl.bindAttribLocation(program, 0, 'corner');
+      gl.linkProgram(program);
+      this.programs.set(key, (found = { program, uniforms: null, look: null }));
+    }
+    if (found.uniforms) return found;
+
+    const { program } = found;
+    // Asking for the result would stop everything until it is there.
+    if (this.inBackground && !gl.getProgramParameter(program, this.inBackground.COMPLETION_STATUS_KHR)) return null;
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      const wrong = gl.getAttachedShaders(program)!.map((s) => gl.getShaderInfoLog(s)).join('') || gl.getProgramInfoLog(program);
+      throw new Error(wrong || 'The shader does not work');
+    }
+    found.uniforms = new Map();
+    for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i++) {
+      const { name, type } = gl.getActiveUniform(program, i)!;
+      found.uniforms.set(name, { at: gl.getUniformLocation(program, name)!, type });
+    }
+    return found;
+  }
+
+  private set({ uniforms }: Program, values: Record<string, number | number[]>) {
     const gl = this.gl!;
     for (const [name, value] of Object.entries(values)) {
-      const uniform = this.uniforms.get(name);
-      if (!uniform) continue; // the compiler dropped it
+      const uniform = uniforms!.get(name);
+      if (!uniform) continue; // this look does without it
       const v = typeof value === 'number' ? [value] : value;
       if (uniform.type === gl.FLOAT) gl.uniform1fv(uniform.at, v);
       else if (uniform.type === gl.FLOAT_VEC2) gl.uniform2fv(uniform.at, v);
@@ -137,26 +190,37 @@ export class SurfaceRenderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
 
-  /** Draws the scene on a canvas of this size (CSS pixels). */
-  draw(width: number, height: number, dpr: number, scene: Scene) {
+  /**
+   * Draws the scene on a canvas of this size (CSS pixels). False when its look is still being prepared: the one before
+   * is shown for that long, and it is worth trying again soon.
+   */
+  draw(width: number, height: number, dpr: number, scene: Scene): boolean {
     const gl = this.gl;
-    if (!gl) return;
+    if (!gl) return true;
+    const ready = this.programFor(scene.theme);
+    if (ready) this.shown = { program: ready, theme: scene.theme };
+    if (!this.shown) return false;
+    const { program, theme } = this.shown, { body, wallpaper, scale: k, mouse, spot, pulse } = scene;
+
     const w = Math.max(1, Math.round(width * dpr)), h = Math.max(1, Math.round(height * dpr));
     if (this.canvas.width !== w || this.canvas.height !== h) Object.assign(this.canvas, { width: w, height: h });
     gl.viewport(0, 0, w, h);
 
-    const { theme, body, wallpaper } = scene;
     const useWall = theme.material === 'glass' && wallpaper;
     if (useWall) this.loadWallpaper(wallpaper, theme.blur);
-    if (theme !== this.look) this.set(themeUniforms((this.look = theme)));
-    this.set({
-      uCanvas: [w / dpr, h / dpr], uDpr: dpr, uTime: scene.time,
-      uBody: [body.x + body.width / 2, body.y + body.height / 2, body.width / 2, body.height / 2],
-      uMouse: [scene.mouse.x, scene.mouse.y, scene.mouse.near],
+    gl.useProgram(program.program);
+    if (theme !== program.look) this.set(program, themeUniforms((program.look = theme)));
+    this.set(program, {
+      uCanvas: [w / (dpr * k), h / (dpr * k)], uDpr: dpr * k, uTime: scene.time,
+      uBody: [body.x + body.width / 2, body.y + body.height / 2, body.width / 2, body.height / 2].map((n) => n / k),
+      uMouse: [mouse.x / k, mouse.y / k, mouse.near],
+      uSpot: [(spot?.x ?? 0) / k, spot?.near ?? 0],
+      uPulse: pulse ? [pulse.x / k, pulse.age] : [0, -1],
       uHasWall: useWall ? 1 : 0,
-      uWallAt: useWall ? [scene.origin.x, scene.origin.y, wallpaper.width, wallpaper.height] : [0, 0, 1, 1],
+      uWallAt: useWall ? [scene.origin.x, scene.origin.y, wallpaper.width, wallpaper.height].map((n) => n / k) : [0, 0, 1, 1],
     });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return !!ready;
   }
 
   dispose() {

@@ -29,6 +29,21 @@ describe('layout', () => {
     }
   });
 
+  it('is as large as it can be, whatever size was wished for', () => {
+    const size = (plateSize: number, side: number) => layoutBar(26, { ...setup, plateSize }, look, { ...room, side }).size;
+    for (const side of [0, 8, 24, 60]) {
+      const most = size(96, side);
+      expect(most).toBeGreaterThan(40);
+      for (const wished of [80, 70, most + 1, most]) expect(size(wished, side)).toBe(most);
+      expect(size(most - 1, side)).toBe(most - 1);
+    }
+  });
+
+  it('is the same picture when it is half as large', () => {
+    const l = bar(12), half = bar(12, { plateSize: 26 });
+    expect([half.bar.width, half.bar.height, half.pitch]).toEqual([l.bar.width / 2, l.bar.height / 2, l.pitch / 2]);
+  });
+
   it('hangs from the top edge when asked', () => expect(bar(5, { edge: 'top' }).bar.y).toBe(40));
 
   it('finds the icon under the mouse, gaps included, and nothing past the ends', () => {

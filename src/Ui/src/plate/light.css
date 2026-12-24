@@ -1,0 +1,118 @@
+/*
+ * What lights up on the icon under the mouse. "Lit" is an icon on the bar, in a folder, or in Style Studio's preview.
+ * Everything stays within half an icon around the plate: the dock's window ends a little further out.
+ */
+.light {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--plate-radius);
+  corner-shape: var(--plate-corner);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .2s, visibility 0s .2s;
+  pointer-events: none;
+}
+
+:is(.tile[data-lit], .cell:not([data-still]):hover, .stage-icon:hover) .light {
+  opacity: var(--light);
+  visibility: visible;
+  transition: opacity .12s;
+}
+
+:is(.tile, .cell-icon, .stage-icon) { isolation: isolate; }
+:where(.tile[data-lit], .cell:hover, .stage-icon:hover) { z-index: 1; } /* its light falls on the icons beside it */
+
+.light::before, .light::after { position: absolute; border-radius: inherit; corner-shape: inherit; }
+:is(.dock, .stage)[data-calm] .light::before, :is(.dock, .stage)[data-calm] .light::after { animation: none !important; }
+
+/* ---- a soft light behind the plate ---- */
+
+.light-glow {
+  box-shadow: 0 0 5px 2px color-mix(in srgb, var(--edge) 80%, #fff), 0 0 13px 4px var(--edge), 0 0 22px 2px color-mix(in srgb, var(--edge) 70%, transparent);
+}
+
+/* ---- a neon tube around it, with light running through ---- */
+
+@property --turned { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes turn { to { --turned: 360deg; } }
+
+.light-ring {
+  inset: -11%;
+  border-radius: calc((var(--plate-radius) + 11%) / 1.22);
+  filter: drop-shadow(0 0 2px var(--edge)) drop-shadow(0 0 6px var(--edge));
+}
+.light-ring::before {
+  content: '';
+  inset: 0;
+  padding: 2.2px;
+  background: conic-gradient(from var(--turned), var(--edge) 0 28%, #fff 46%, var(--accent2) 52% 78%, #fff 96%, var(--edge));
+  mask: linear-gradient(#000, #000) content-box exclude, linear-gradient(#000, #000);
+  animation: turn calc(1.6s / var(--speed)) linear infinite;
+}
+
+/* ---- a spotlight from the edge of the bar ---- */
+
+.light-beam {
+  --up: to top;
+  inset: -36% -22% -10%;
+  z-index: 1;
+  border-radius: 0;
+  background: linear-gradient(var(--up), color-mix(in srgb, var(--edge) 75%, #fff), color-mix(in srgb, var(--edge) 52%, transparent) 24%, color-mix(in srgb, var(--edge) 22%, transparent) 60%, transparent 96%);
+  clip-path: polygon(25% 100%, 75% 100%, 100% 0, 0 0);
+  mask: linear-gradient(to right, transparent, #000 36% 64%, transparent) intersect, linear-gradient(var(--up), transparent, #000 13%);
+  mix-blend-mode: screen;
+}
+.dock[data-edge="top"] .light-beam { --up: to bottom; inset: -10% -22% -36%; clip-path: polygon(25% 0, 75% 0, 100% 100%, 0 100%); }
+
+/* ---- light sliding over the icon ---- */
+
+.light-shine, .light-sparks { z-index: 1; }
+.light-shine { overflow: hidden; box-shadow: 0 0 9px 1px color-mix(in srgb, var(--edge) 60%, transparent); }
+.light-shine::before {
+  content: '';
+  inset: -10% auto -10% -95%;
+  width: 90%;
+  background: linear-gradient(105deg, transparent 24%, rgb(255 255 255 / .7) 50%, transparent 76%);
+}
+:is(.tile[data-lit], .cell:hover, .stage-icon:hover) .light-shine::before { animation: slide calc(.75s / var(--speed)) ease-out both; }
+@keyframes slide { to { transform: translateX(225%); } }
+
+/* ---- sparks flying off ---- */
+
+.light-sparks::before, .light-sparks::after {
+  --small: #fff 0 .5px, var(--edge) 1px, transparent 1.7px;
+  --large: #fff 0 .8px, var(--edge) 1.4px, color-mix(in srgb, var(--edge) 30%, transparent) 2px, transparent 3.6px;
+  content: '';
+  inset: -10%;
+  background:
+    radial-gradient(circle at 7% 30%, var(--large)), radial-gradient(circle at 21% 9%, var(--small)), radial-gradient(circle at 44% 3%, var(--small)),
+    radial-gradient(circle at 66% 6%, var(--large)), radial-gradient(circle at 90% 17%, var(--small)), radial-gradient(circle at 97% 41%, var(--small)),
+    radial-gradient(circle at 94% 71%, var(--large)), radial-gradient(circle at 72% 95%, var(--small)), radial-gradient(circle at 47% 97%, var(--large)),
+    radial-gradient(circle at 24% 92%, var(--small)), radial-gradient(circle at 4% 63%, var(--small));
+  opacity: 0;
+}
+.light-sparks::after { rotate: 34deg; }
+:is(.tile[data-lit], .cell:hover, .stage-icon:hover) .light-sparks::before { animation: burst calc(.9s / var(--speed)) ease-out infinite; }
+:is(.tile[data-lit], .cell:hover, .stage-icon:hover) .light-sparks::after { animation: burst calc(.9s / var(--speed)) ease-out calc(.45s / var(--speed)) infinite; }
+@keyframes burst { 0% { transform: scale(.7) rotate(-10deg); opacity: 0; } 20% { opacity: 1; } 100% { transform: scale(1.45) rotate(12deg); opacity: 0; } }
+
+/* ---- a picture that is losing its signal ---- */
+
+.light-glitch {
+  inset: -8%;
+  border-radius: calc((var(--plate-radius) + 8%) / 1.16);
+  box-shadow: inset 0 0 0 1.2px var(--edge), 0 0 10px var(--edge);
+}
+:is(.dock, .stage):not([data-calm]) :is(.tile[data-lit], .cell:hover, .stage-icon:hover) .light-glitch ~ * { --by: calc(var(--light) * 1px); animation: glitch calc(2.4s / var(--speed)) steps(1) infinite; }
+@keyframes glitch {
+  0% { transform: translate(calc(-3 * var(--by)), var(--by)); filter: drop-shadow(calc(4 * var(--by)) 0 #ff004c) drop-shadow(calc(-4 * var(--by)) 0 #00eaff); }
+  3.5% { transform: translate(calc(3 * var(--by)), calc(-1 * var(--by))) skewX(calc(9deg * var(--light))); filter: drop-shadow(calc(-3 * var(--by)) 0 #ff004c) drop-shadow(calc(3 * var(--by)) 0 #00eaff); }
+  7% { transform: translate(calc(-1 * var(--by)), 0) scaleY(calc(1 - .06 * var(--light))); filter: brightness(calc(1 + .9 * var(--light))) hue-rotate(calc(40deg * var(--light))); }
+  9.5% { transform: translate(calc(2 * var(--by)), var(--by)) skewX(calc(-7deg * var(--light))); filter: drop-shadow(calc(3 * var(--by)) 0 #00eaff); }
+  13% { transform: none; filter: brightness(calc(1 + .4 * var(--light))); }
+  16% { transform: translate(calc(-1 * var(--by)), 0); filter: none; }
+  18% { transform: none; }
+  61% { transform: translate(calc(2 * var(--by)), 0) skewX(calc(-5deg * var(--light))); filter: drop-shadow(calc(-3 * var(--by)) 0 #ff004c) drop-shadow(calc(3 * var(--by)) 0 #00eaff); }
+  64% { transform: none; filter: none; }
+}

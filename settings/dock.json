@@ -1,13 +1,14 @@
 {
   "version": 2,
-  "theme": "my-classic-red",
+  "theme": "cursex-crimson",
   "edge": "bottom",
   "edgeMargin": 40,
   "layer": "desktop",
-  "plateSize": 52,
+  "plateSize": 40,
   "gap": 10,
   "hover": "pop",
   "hoverScale": 1.2,
+  "hoverLight": "look",
   "showNames": true,
   "showSystemInfo": false,
   "effects": true,
@@ -21,14 +22,6 @@
       "name": "This PC",
       "target": "shortcuts\\This PC.lnk",
       "icon": "computer-3cd1524a.png",
-      "iconShape": "free"
-    },
-    {
-      "id": "b512981c96",
-      "kind": "app",
-      "name": "cyphera",
-      "target": "D:\\Cyphera 2.0\\cyphera2-project\\cyphera.lnk",
-      "icon": "red-black-folder-icon-1-5c9a3130.png",
       "iconShape": "free"
     },
     {
@@ -56,28 +49,12 @@
       "iconShape": "tile"
     },
     {
-      "id": "1c1d5cc815",
-      "kind": "app",
-      "name": "Telegram",
-      "target": "C:\\desk_shortcuts\\Telegram.lnk",
-      "icon": "telegram-382910aa.png",
-      "iconShape": "free"
-    },
-    {
       "id": "da544959dd",
       "kind": "app",
       "name": "Steam",
       "target": "shortcuts\\Steam.lnk",
       "icon": "steam-3165444b.png",
       "iconShape": "round"
-    },
-    {
-      "id": "726f913e7c",
-      "kind": "app",
-      "name": "PhotoshopPortable",
-      "target": "C:\\Users\\admin\\Downloads\\Adobe Photoshop 205\\photoshop\\PhotoshopPortable\\PhotoshopPortable.exe",
-      "icon": "photoshopportable-6b98c63e.png",
-      "iconShape": "free"
     },
     {
       "id": "5ffad2617f",
@@ -104,14 +81,6 @@
       "iconShape": "free"
     },
     {
-      "id": "73756d598f",
-      "kind": "app",
-      "name": "Cursor",
-      "target": "C:\\desk_shortcuts\\Cursor.lnk",
-      "icon": "cursor-b182f7d8.png",
-      "iconShape": "tile"
-    },
-    {
       "id": "decf05e4c3",
       "kind": "app",
       "name": "Everything",
@@ -120,28 +89,12 @@
       "iconShape": "free"
     },
     {
-      "id": "ed277b0849",
-      "kind": "app",
-      "name": "Warp",
-      "target": "C:\\desk_shortcuts\\Warp.lnk",
-      "icon": "warp-6574829b.png",
-      "iconShape": "round"
-    },
-    {
       "id": "088fb52e25",
       "kind": "app",
       "name": "x32dbg 2025",
       "target": "shortcuts\\x32dbg 2025.lnk",
       "icon": "x64dbg-0484b613.png",
       "iconShape": "free"
-    },
-    {
-      "id": "a65737025f",
-      "kind": "app",
-      "name": "Ghidra Debugger",
-      "target": "C:\\desk_shortcuts\\Ghidra Debugger.lnk",
-      "icon": "apple-touch-icon-92e728d5.png",
-      "iconShape": "tile"
     },
     {
       "id": "cab92e4e12",
@@ -174,22 +127,6 @@
       "target": "shortcuts\\MobaXterm_Personal_26.0.exe - Shortcut.lnk",
       "icon": "mobaxterm-personal-26-0-exe-shortcut-91986a50.png",
       "iconShape": "round"
-    },
-    {
-      "id": "9cf52ef22b",
-      "kind": "app",
-      "name": "Tailscale",
-      "target": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Tailscale.lnk",
-      "icon": "tailscale-5a46cf5c.png",
-      "iconShape": "tile"
-    },
-    {
-      "id": "640546a5fe",
-      "kind": "app",
-      "name": "GunzLauncher",
-      "target": "D:\\Atgunz\\Atgunz Server\\GunzLauncher.exe",
-      "icon": "gunzlauncher-507d4bd8.png",
-      "iconShape": "free"
     }
   ]
 }

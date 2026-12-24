@@ -1,7 +1,12 @@
 // The settings file as the pages see it. The host's half is src/Host/Models/DockConfig.cs.
+import type { HoverLight } from '../theme/theme';
 
 export type Edge = 'bottom' | 'top';
-export type HoverMode = 'pop' | 'wave' | 'none';
+export type HoverMode = 'pop' | 'wave' | 'lift' | 'tilt' | 'jelly' | 'none';
+/** What icons do under the mouse, in words. */
+export const hoverModes: [HoverMode, string][] = [
+  ['pop', 'Pop up'], ['wave', 'Wave'], ['lift', 'Lift off'], ['tilt', 'Tilt'], ['jelly', 'Jelly'], ['none', 'Stay put'],
+];
 export type IconShape = 'tile' | 'round' | 'free';
 
 export interface Item {
@@ -25,9 +30,12 @@ export interface Config {
   gap: number;
   hover: HoverMode;
   hoverScale: number;
+  /** "look" leaves it to the look which light an icon gets under the mouse. */
+  hoverLight: 'look' | HoverLight;
   showNames: boolean;
   showSystemInfo: boolean;
-  effects: boolean;
+  /** How strong and fast everything moves that moves by itself: 1 is as the look was made, 0 a still picture. */
+  animations: number;
   iconFolders: string[];
   items: Item[];
 }

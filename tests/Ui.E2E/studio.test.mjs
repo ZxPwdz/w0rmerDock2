@@ -8,11 +8,11 @@ let page, browser, stopServer;
 
 before(async () => {
   [stopServer, browser] = await Promise.all([startServer(), startBrowser(1080, 760)]);
-  page = await browser.open(`${address}studio.html?theme=neon-hud`);
+  page = await browser.open(`${address}studio.html?plain&theme=neon-hud`);
 });
 after(async () => { await browser?.close(); stopServer?.(); });
 beforeEach(async () => {
-  await page.go(`${address}studio.html?theme=neon-hud`);
+  await page.go(`${address}studio.html?plain&theme=neon-hud`);
   await page.eval('while (!document.querySelector(".group")) await new Promise((r) => setTimeout(r, 20)); return 1');
 });
 
@@ -57,14 +57,14 @@ test('changing a look that comes with the dock makes one copy, shown at once and
   assert.equal((await calls('theme.preview')).at(-1).theme, null, 'nothing is left hanging as a preview');
   assert.ok((await calls('theme.preview')).some(({ theme }) => theme?.glow === 28));
 
-  const looks = await page.eval('hostThemes.filter((t) => /neon/i.test(t.name)).map((t) => [t.id, t.glow, !!t.builtIn])');
+  const looks = await page.eval('hostThemes.filter((t) => /neon hud$/i.test(t.name)).map((t) => [t.id, t.glow, !!t.builtIn])');
   assert.deepEqual(looks, [['neon-hud', 22, true], ['my-neon-hud', 28, false]]);
   assert.equal(await page.eval('hostConfig.theme'), 'my-neon-hud');
   // From now on the same look is changed.
   await press('ArrowRight', 1);
   await saved();
   assert.equal((await theme()).glow, 29);
-  assert.equal(await page.eval('hostThemes.filter((t) => /neon/i.test(t.name)).length'), 2);
+  assert.equal(await page.eval('hostThemes.filter((t) => /neon hud$/i.test(t.name)).length'), 2);
 });
 
 test('undo takes back a whole move, and redo brings it back', async () => {
@@ -115,24 +115,63 @@ test('a look can be renamed, duplicated and, after asking, deleted', async () =>
 
 test('a Photoshop skin brings its colours along and hides what it replaces', async () => {
   await page.eval(`hostAnswers['theme.picture'] = () => ({ file: 'mine.png', accent: '#ff1414', accent2: '#0095ff' }); return 1`);
-  await click('.control .button', 'Choose');
+  await click('.control .button', 'Photoshop skin: choose');
   await saved();
   const look = await theme();
   assert.deepEqual([look.id, look.skin, look.accent, look.accent2, look.accentFlow], ['my-neon-hud', 'mine.png', '#ff1414', '#0095ff', 'down']);
   const titles = await page.eval(`[...document.querySelectorAll('.group h3')].map((h) => h.textContent)`);
-  assert.deepEqual(titles, ['Colours of menus and folders', 'Skin picture', 'Icon plates', 'Text']);
+  assert.deepEqual(titles, ['Colours of menus and folders', 'Skin picture', 'Hover effects', 'Icon plates', 'Text']);
 });
 
 test('the dock tab changes only what was touched', async () => {
   await click('[role=tab]', 'Dock');
   await click('.switch', '');
-  await focus('Icons');
+  await focus('Dock size');
   await press('ArrowRight', 2);
   await click('.choices span', 'Wave');
   const patches = (await calls('config.save')).map(({ patch }) => patch);
   assert.deepEqual(patches.at(-1), { hover: 'wave' });
   assert.ok(patches.every((p) => Object.keys(p).length === 1));
   assert.equal(await page.eval('hostConfig.plateSize'), 54);
+});
+
+test('one slider turns down the animations of the whole dock, whatever its look', async () => {
+  await click('[role=tab]', 'Dock');
+  assert.equal(await focus('Intensity'), '1');
+  await press('ArrowLeft', 10);
+  assert.equal(await page.eval('hostConfig.animations'), 0.5);
+  await click('[role=tab]', 'Looks');
+  const effects = await page.eval(`[...document.querySelectorAll('.group')].find((g) => g.querySelector('h3').textContent === 'Living effects').textContent`);
+  assert.ok(effects.includes('are at 50 % right now'), effects);
+  await saved();
+  assert.deepEqual(await calls('theme.save'), [], 'the look stays as it was made');
+});
+
+test('the special styles are a section of their own, and a copy of one is among yours', async () => {
+  const section = (name) => page.eval(`[...document.querySelectorAll('.looks section')].filter((s) => s.querySelector('h4').textContent === '${name}').flatMap((s) => [...s.querySelectorAll('.look > span')].map((e) => e.textContent))`);
+  const special = await section('Special styles');
+  assert.equal(special.length, 10);
+  assert.deepEqual(special.slice(0, 2), ['Neon HUD // Overdrive', 'Neon HUD']);
+  assert.ok((await section('More looks')).includes('Classic Red'));
+  assert.deepEqual((await section('More looks')).filter((name) => special.includes(name)), []);
+  await click('.look', 'Titanium');
+  await saved();
+  await click('.presets button', 'Green');
+  await saved();
+  assert.equal(await title(), 'My Titanium');
+  assert.ok((await section('Yours')).includes('My Titanium'));
+  assert.deepEqual(await section('Special styles'), special);
+  assert.equal((await theme()).ends, 'steel', 'all of it is copied');
+});
+
+test('the light of a look shows again as soon as it is changed here', async () => {
+  await click('[role=tab]', 'Dock');
+  await click('.choices span', 'Sparks');
+  assert.equal(await page.eval('hostConfig.hoverLight'), 'sparks');
+  await click('[role=tab]', 'Looks');
+  await click('.choices span', 'Neon ring');
+  await saved();
+  assert.deepEqual([await page.eval('hostConfig.hoverLight'), (await theme()).hoverLight], ['look', 'ring']);
 });
 
 test('bringing over version 1 asks before it replaces the icons', async () => {

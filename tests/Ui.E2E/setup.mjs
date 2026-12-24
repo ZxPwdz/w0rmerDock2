@@ -22,7 +22,7 @@ export async function startServer() {
 
 /** Every test starts with: Alpha Beta Gamma [Tools: Hammer, Saw, Drill] Delta Epsilon */
 const standard = {
-  theme: 'classic-red', edge: 'bottom', hover: 'pop', hoverScale: 1.2, showNames: true, plateSize: 52, gap: 10, edgeMargin: 40,
+  theme: 'classic-red', edge: 'bottom', hover: 'pop', hoverScale: 1.2, hoverLight: 'look', animations: 1, showNames: true, plateSize: 52, gap: 10, edgeMargin: 40,
   items: [app('Alpha'), app('Beta'), app('Gamma'), folder('Tools', 'Hammer', 'Saw', 'Drill'), app('Delta'), app('Epsilon')],
 };
 
@@ -46,10 +46,10 @@ export function useDock() {
       const look = () => [...document.querySelectorAll('.tile, .panel-layer, .cell, .floating, .label, .leaving')]
         .map((e) => { const r = e.getBoundingClientRect(); return [e.className, r.x, r.y, r.width, getComputedStyle(e).opacity].join(); }).join() + JSON.stringify(window.areas);
       let before = '', same = 0;
-      for (const end = performance.now() + 4000; same < 5 && performance.now() < end;) {
+      for (const end = performance.now() + 15000; same < 5 && performance.now() < end;) {
         await new Promise(requestAnimationFrame);
         const now = look();
-        same = now === before && settled() ? same + 1 : 0;
+        same = now === before && settled() && !document.querySelector('canvas[data-waiting]') ? same + 1 : 0;
         before = now;
       }
       return 1`),
@@ -74,10 +74,27 @@ export function useDock() {
     },
 
     async clickText(selector, wanted) {
-      const at = await page.eval(`const e = [...document.querySelectorAll('${selector}')].find((e) => e.textContent.includes('${wanted}')); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }`);
+      const at = await page.eval(`const e = [...document.querySelectorAll('${selector}')].find((e) => e.textContent.includes('${wanted}')); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }`);
       assert.ok(at, `There is no "${wanted}" in ${selector}: ${await dock.text(selector)}`);
       await page.click(at.x, at.y);
       await dock.still();
+    },
+
+    /** Fails if anything visible lies outside of the area the page has reported: Windows would cut it off with a hard edge. */
+    async staysInside(state) {
+      await page.eval(`document.documentElement.style.background = 'none'; return 1`); // no wallpaper, as in the real window
+      await page.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
+      const { data } = await page.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });
+      const worst = await page.eval(`
+        const picture = await createImageBitmap(await (await fetch('data:image/png;base64,${data}')).blob());
+        const c = new OffscreenCanvas(${WIDTH}, ${HEIGHT}).getContext('2d', { willReadFrequently: true });
+        c.drawImage(picture, 0, 0);
+        for (const [x, y, w, h] of areas.rects) c.clearRect(x, y, w, h);
+        const { data } = c.getImageData(0, 0, ${WIDTH}, ${HEIGHT});
+        let opacity = 0, at = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i] > opacity) { opacity = data[i]; at = i >> 2; }
+        return { opacity, x: at % ${WIDTH}, y: Math.floor(at / ${WIDTH}), areas: areas.rects }`);
+      assert.ok(worst.opacity <= 2, `${state}: ${JSON.stringify(worst)}`);
     },
 
     async pickUp(id) {
@@ -98,7 +115,7 @@ export function useDock() {
 
   before(async () => {
     [stopServer, browser] = await Promise.all([startServer(), startBrowser(WIDTH, HEIGHT)]);
-    page = await browser.open(address);
+    page = await browser.open(`${address}?plain`);
   });
   after(async () => {
     await browser?.close();
@@ -106,7 +123,7 @@ export function useDock() {
   });
   beforeEach(async () => {
     if (!clean) {
-      await page.go(address);
+      await page.go(`${address}?plain`);
       await page.eval('while (!document.querySelector(".tile")) await new Promise((r) => setTimeout(r, 20)); return 1');
     }
     clean = false;

@@ -27,7 +27,7 @@ const withGap = (list: Item[], drag: Drag | null, gap: number | null): (Item | n
 export function measure(config: Config, theme: Theme, view: { folder: string | null; drag: Drag | null }, room: Room): Geometry {
   const { drag } = view, over = drag?.over;
   const slots = withGap(config.items, drag, over?.kind === 'bar' || over?.kind === 'onto' ? over.gap : null);
-  const bar = layoutBar(slots.length, config, theme, { ...room, side: Math.max(8, reach(theme).side) });
+  const bar = layoutBar(slots.length, config, theme, { ...room, side: reach(theme).side });
   const folder = config.items.find((i) => i.kind === 'folder' && i.id === view.folder) ?? null;
   if (!folder) return { bar, slots, folder, panel: null, cells: [] };
 
