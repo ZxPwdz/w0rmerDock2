@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { app, folder, HEIGHT, useDock, WIDTH } from './setup.mjs';
 
 const dock = useDock();
-const { centre, click, clickText, emit, setUp, still } = dock;
+const { centre, click, clickText, drag, emit, setUp, still } = dock;
 
 const themes = resolve(import.meta.dirname, '../../themes');
 const looks = readdirSync(themes).map((file) => JSON.parse(readFileSync(resolve(themes, file), 'utf8')));
@@ -56,6 +56,19 @@ for (const edge of ['bottom', 'top']) {
     await emit('toast', 'Something to say');
     await still();
     await staysInside('message');
+  });
+}
+
+for (const edge of ['bottom', 'top']) {
+  test(`a bar widened by the wave stays inside, at the ${edge}`, async () => {
+    await setUp({ edge, theme: 'neon-hud', hover: 'wave', hoverScale: 1.4 }); // corner brackets reach furthest out
+    const { x, y } = await centre('gamma');
+    await dock.page.move(x, y);
+    await still();
+    await staysInside('wave');
+    const delta = await centre('delta');
+    await drag('beta', delta.x + 28, delta.y); // and the mouse stays where it let go
+    await staysInside('after a drop');
   });
 }
 

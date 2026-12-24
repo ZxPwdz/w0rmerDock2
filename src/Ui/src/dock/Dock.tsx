@@ -72,12 +72,12 @@ export function Dock() {
 
   useLayoutEffect(() => {
     if (!hovering) return engine.whenStill(() => setArea('hover', null));
-    const above = Math.ceil(extra * bar.size) + LABEL_ROOM.above;
+    const names = Math.ceil(extra * bar.size) + LABEL_ROOM.above, around = reach(theme);
     setArea('hover', expand(bar.bar, {
       side: LABEL_ROOM.side + (hover === 'wave' ? waveGrowth(bar, extra) : 0),
-      top: edge === 'bottom' ? above : 0, bottom: edge === 'top' ? above : 0,
+      top: Math.max(around.top, edge === 'bottom' ? names : 0), bottom: Math.max(around.bottom, edge === 'top' ? names : 0),
     }));
-  }, [hovering, bar, hover, extra, edge]);
+  }, [hovering, bar, hover, extra, edge, theme]);
 
   const holding = !!drag?.item;
   useLayoutEffect(() => {

@@ -80,6 +80,7 @@ export class DragControl {
     const { cells, slots } = now(), cell = cells.findIndex((c) => c?.id === item.id);
     const over: Over = cell >= 0 ? { kind: 'panel', gap: cell } : { kind: 'bar', gap: slots.findIndex((s) => s?.id === item.id) };
     const { folder } = ui.get();
+    this.engine.point(null, null); // the mouse now points at places, not at icons
     ui.set({
       drag: { item, over }, folder: folder === item.id ? null : folder,
       hovered: null, naming: false, menu: null, popover: null, toast: null, landed: null,
