@@ -15,5 +15,18 @@ internal static class UiThread
         if (failure is not null) throw new Xunit.Sdk.XunitException(failure.ToString());
     }
 
+    /// <summary>The same with messages flowing meanwhile, for what takes a moment.</summary>
+    public static void Run(Func<Task> test) => Run(() =>
+    {
+        SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+        for (var running = test(); ; Thread.Sleep(1))
+        {
+            Application.DoEvents();
+            if (!running.IsCompleted) continue;
+            running.GetAwaiter().GetResult();
+            return;
+        }
+    });
+
     [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr w, IntPtr l);
 }

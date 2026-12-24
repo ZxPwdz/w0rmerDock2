@@ -17,6 +17,7 @@ internal static class Win32
 
     // ---- messages ------------------------------------------------------------------------------------------------
 
+    public const int WM_SIZE = 0x0005;
     public const int WM_ACTIVATE = 0x0006;
     public const int WM_ERASEBKGND = 0x0014;
     public const int WM_SETTINGCHANGE = 0x001A;
@@ -44,6 +45,7 @@ internal static class Win32
 
     public const int HTCLIENT = 1;
     public const int MA_NOACTIVATE = 3;
+    public const int SIZE_MINIMIZED = 1;
     public const int PBT_POWERSETTINGCHANGE = 0x8013;
     public const int MK_ANYBUTTON = 0x0001 | 0x0002 | 0x0010 | 0x0020 | 0x0040;
 
@@ -135,6 +137,12 @@ internal static class Win32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool IsIconic(IntPtr hwnd);
 
+    public const int SW_SHOWNOACTIVATE = 4;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool ShowWindow(IntPtr hwnd, int how);
+
     [DllImport("user32.dll")]
     public static extern IntPtr WindowFromPoint(POINT point);
 
@@ -202,6 +210,7 @@ internal static class Win32
     // ---- being told about windows --------------------------------------------------------------------------------
 
     public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+    public const uint EVENT_SYSTEM_MINIMIZESTART = 0x0016;
     public const uint EVENT_OBJECT_SHOW = 0x8002;
     public const uint WINEVENT_OUTOFCONTEXT = 0x0000;
 

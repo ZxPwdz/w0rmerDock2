@@ -259,6 +259,11 @@ public sealed class DockWindow : Form
                 BeginInvoke(GiveFocusBack);
                 break;
 
+            case Win32.WM_SIZE when m.WParam == Win32.SIZE_MINIMIZED:
+                // Only a tool that minimises every window it finds does this. There is no taskbar button to undo it with.
+                BeginInvoke(() => Win32.ShowWindow(Handle, Win32.SW_SHOWNOACTIVATE));
+                return;
+
             case Win32.WM_ERASEBKGND:
                 m.Result = 1;
                 return;

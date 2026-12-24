@@ -453,10 +453,12 @@ public sealed class DockApp : ApplicationContext
     private static bool ShowInFront(CommonDialog dialog)
     {
         if (ActiveForm is StudioWindow studio) return dialog.ShowDialog(studio) == DialogResult.OK;
+        var screen = (Screen.PrimaryScreen ?? Screen.AllScreens[0]).WorkingArea;
         using var front = new Form
         {
-            FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false, TopMost = true, Opacity = 0,
-            StartPosition = FormStartPosition.CenterScreen, Size = new Size(1, 1),
+            FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false, TopMost = true, Opacity = 0, Size = new Size(1, 1),
+            // Windows opens the dialog at this window's corner. From here, one of the usual size ends up in the middle.
+            StartPosition = FormStartPosition.Manual, Location = new Point(screen.X + screen.Width / 4, screen.Y + screen.Height / 4),
         };
         front.Show();
         front.Activate();

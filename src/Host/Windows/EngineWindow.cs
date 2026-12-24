@@ -4,24 +4,30 @@ namespace W0rmerDock.Windows;
 
 /// <summary>
 /// WebView2 keeps an invisible window of its own (opacity 0) over the whole page area, even when it draws into ours.
-/// Behind an ordinary window nobody would notice. The dock lives at the bottom of the stack, so that window ends up on
-/// top of it and swallows every click and drop meant for the dock, and for the desktop around it. This finds the window
-/// as soon as it appears and makes it let everything through.
+/// For a dock it needs looking after, which this does from the moment it appears:
+///   - Behind an ordinary window nobody would notice it. The dock lives at the bottom of the stack, so it ends up on top
+///     and swallows every click and drop meant for the dock, and for the desktop around it. It has to let them through.
+///   - The page stops drawing while it is minimised, and tools that clear the desktop minimise every window they find.
 /// </summary>
 internal sealed class EngineWindow : IDisposable
 {
-    private readonly Win32.WinEventProc _callback; // kept alive for as long as the hook is
-    private IntPtr _hook;
+    private readonly Win32.WinEventProc _callback; // kept alive for as long as the hooks are
+    private readonly List<IntPtr> _hooks = [];
+    private readonly System.Windows.Forms.Timer _soon = new() { Interval = 50 };
     private uint _process;
 
-    public EngineWindow() => _callback = OnShown;
+    public EngineWindow()
+    {
+        _callback = OnEvent;
+        _soon.Tick += (_, _) => { _soon.Stop(); LookAgain(); };
+    }
 
     public void Watch(uint browserProcess)
     {
-        Stop();
+        StopListening();
         _process = browserProcess;
-        _hook = Win32.SetWinEventHook(Win32.EVENT_OBJECT_SHOW, Win32.EVENT_OBJECT_SHOW, IntPtr.Zero, _callback,
-            browserProcess, 0, Win32.WINEVENT_OUTOFCONTEXT);
+        Listen(Win32.EVENT_OBJECT_SHOW);
+        Listen(Win32.EVENT_SYSTEM_MINIMIZESTART);
         LookAgain();
     }
 
@@ -32,16 +38,19 @@ internal sealed class EngineWindow : IDisposable
         for (var w = Win32.GetTopWindow(IntPtr.Zero); w != IntPtr.Zero; w = Win32.GetWindow(w, Win32.GW_HWNDNEXT))
         {
             Win32.GetWindowThreadProcessId(w, out var process);
-            if (process == _process) LetEverythingThrough(w);
+            if (process == _process) LookAfter(w);
         }
     }
 
-    private void OnShown(IntPtr hook, uint eventType, IntPtr hwnd, int objectId, int childId, uint thread, uint time)
+    private void Listen(uint what) => _hooks.Add(Win32.SetWinEventHook(what, what, IntPtr.Zero, _callback, _process, 0, Win32.WINEVENT_OUTOFCONTEXT));
+
+    private void OnEvent(IntPtr hook, uint what, IntPtr hwnd, int objectId, int childId, uint thread, uint time)
     {
-        if (objectId == 0) LetEverythingThrough(hwnd); // 0: the window itself, not something inside it
+        if (what == Win32.EVENT_SYSTEM_MINIMIZESTART) _soon.Start(); // it has only just begun
+        else if (objectId == 0) LookAfter(hwnd); // 0: the window itself, not something inside it
     }
 
-    private static void LetEverythingThrough(IntPtr window)
+    private static void LookAfter(IntPtr window)
     {
         // Its menus and tooltips are visible, so only the one with opacity 0 is meant.
         var isIt = Win32.GetLayeredWindowAttributes(window, out _, out var opacity, out var used)
@@ -50,13 +59,18 @@ internal sealed class EngineWindow : IDisposable
         var style = Win32.GetWindowLongPtr(window, Win32.GWL_EXSTYLE).ToInt64();
         if ((style & Win32.WS_EX_TRANSPARENT) == 0)
             Win32.SetWindowLongPtr(window, Win32.GWL_EXSTYLE, new IntPtr(style | Win32.WS_EX_TRANSPARENT));
+        if (Win32.IsIconic(window)) Win32.ShowWindow(window, Win32.SW_SHOWNOACTIVATE);
     }
 
-    private void Stop()
+    private void StopListening()
     {
-        if (_hook != IntPtr.Zero) Win32.UnhookWinEvent(_hook);
-        _hook = IntPtr.Zero;
+        _hooks.ForEach(hook => Win32.UnhookWinEvent(hook));
+        _hooks.Clear();
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        StopListening();
+        _soon.Dispose();
+    }
 }
