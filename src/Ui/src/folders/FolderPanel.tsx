@@ -35,7 +35,7 @@ export function FolderPanel({ folder, panel, cells, from, theme, edge, size, mis
 
   // Down to the bar without a gap, so that dragging from one to the other never leaves the window.
   const bridge = { x: rect.x, y: Math.min(rect.y, from.y), width: rect.width, height: Math.abs(from.y - rect.y) };
-  useArea('panel', union(expand(rect, reach(look)), bridge));
+  useArea(union(expand(rect, reach(look)), bridge));
 
   // Drawn in a fixed order: React would restart the movement of any cell that changes places in the page.
   const scroller = useRef<HTMLDivElement>(null);

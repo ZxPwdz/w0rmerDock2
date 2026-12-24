@@ -52,7 +52,7 @@ export function ToastCard({ toast, bar, edge }: { toast: Toast; bar: Rect; edge:
   useEffect(() => { leave(toast.seconds ?? 6); return stay; }, [toast]);
 
   return (
-    <Floating name="toast" anchor={{ ...bar, x: bar.x + bar.width / 2, width: 0 }} edge={edge} gap={ABOVE_NAMES} className="toast">
+    <Floating anchor={{ ...bar, x: bar.x + bar.width / 2, width: 0 }} edge={edge} gap={ABOVE_NAMES} className="toast">
       <div onPointerEnter={stay} onPointerLeave={() => leave(3)}>
         <span>{toast.text}</span>
         {(toast.actions ?? [{ label: 'OK', act: () => {} }]).map(({ label, act }) => (
@@ -74,7 +74,7 @@ export function SystemInfo({ bar, edge }: { bar: Rect; edge: Edge }) {
   const hidden = ui.use((s) => s.hovered !== null || s.folder !== null || !!(s.menu || s.popover || s.toast || s.drag));
   const width = 380, height = 24;
   const area = { x: bar.x + (bar.width - width) / 2, y: edge === 'bottom' ? bar.y - height - 9 : bar.y + bar.height + 9, width, height };
-  useArea('system', reading && area);
+  useArea(reading && area);
   if (!reading) return null;
   return (
     <div className="system" data-hidden={hidden || undefined} style={{ left: area.x, top: area.y, width, height }}>
@@ -89,7 +89,7 @@ export function SystemInfo({ bar, edge }: { bar: Rect; edge: Edge }) {
 export function Leaving({ leaving: { item, from, to }, theme }: { leaving: NonNullable<Ui['leaving']>; theme: Theme }) {
   const end = to ? { x: to.x - from.x - from.width / 2, y: to.y - from.y - from.height / 2, scale: 0.15, opacity: 0.2 } : { scale: 0.3, opacity: 0, filter: 'blur(6px)' };
   const reachable = to ? { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), width: Math.abs(to.x - from.x) + from.width, height: Math.abs(to.y - from.y) + from.height } : from;
-  useArea('leaving', expand(reachable, 8));
+  useArea(expand(reachable, 8));
   return (
     <motion.div className="leaving" style={{ left: from.x, top: from.y, width: from.width, height: from.height }}
       initial={{ x: 0, y: 0, scale: 1, opacity: 1 }} animate={end} transition={{ duration: to ? 0.2 : 0.24, ease: to ? 'easeIn' : 'easeOut' }}

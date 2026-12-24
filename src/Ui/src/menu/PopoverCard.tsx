@@ -17,7 +17,7 @@ export function PopoverCard({ popover: { kind, id, anchor } }: { popover: Popove
   const item = useStore((s) => findItem(s.config.items, id));
   if (!item) return null;
   return (
-    <Floating name="popover" anchor={anchor} edge={edge} className={`popover popover-${kind}`}>
+    <Floating anchor={anchor} edge={edge} className={`popover popover-${kind}`}>
       {kind === 'icon' ? <IconPicker item={item} onClose={close} />
         : kind === 'hotkey' ? <HotkeyCard app={item} />
         : <><h3>Name</h3><NameField value={item.name} onDone={(name) => { if (name) change(id, { name }); close(); }} /></>}

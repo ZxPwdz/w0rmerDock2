@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { useId, useLayoutEffect } from 'react';
 import { host } from '../bridge/host';
 import type { Rect } from './layout';
 
@@ -42,7 +42,9 @@ export function setBar(area: Rect) {
   plan();
 }
 
-export function useArea(name: string, area: Rect | null) {
-  useLayoutEffect(() => setArea(name, area), [name, area?.x, area?.y, area?.width, area?.height]);
-  useLayoutEffect(() => () => setArea(name, null), [name]);
+/** The area of something that comes and goes. Each has its own: a menu that is fading out must not take the next one's with it. */
+export function useArea(area: Rect | null) {
+  const owner = useId();
+  useLayoutEffect(() => setArea(owner, area), [owner, area?.x, area?.y, area?.width, area?.height]);
+  useLayoutEffect(() => () => setArea(owner, null), [owner]);
 }

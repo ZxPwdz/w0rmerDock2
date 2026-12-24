@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
-import { HEIGHT, WIDTH, useDock } from './setup.mjs';
+import { app, folder, HEIGHT, useDock, WIDTH } from './setup.mjs';
 
 const dock = useDock();
 const { centre, click, clickText, emit, setUp, still } = dock;
@@ -56,6 +56,20 @@ for (const edge of ['bottom', 'top']) {
     await emit('toast', 'Something to say');
     await still();
     await staysInside('message');
+  });
+}
+
+// The first is still fading away while the second opens. It must not take the window away from under it.
+const oneAfterAnother = {
+  'menu': async () => { await click('alpha', 'right'); await click('beta', 'right'); },
+  'folder': async () => { await click('tools'); await click('games'); },
+  'message': async () => { await emit('toast', 'One thing'); await emit('toast', 'And another'); await still(); },
+};
+for (const [what, open] of Object.entries(oneAfterAnother)) {
+  test(`a ${what} that takes the place of another stays inside`, async () => {
+    await setUp({ items: [app('Alpha'), app('Beta'), folder('Tools', 'Hammer', 'Saw'), folder('Games', 'Chess', 'Go')] });
+    await open();
+    await staysInside(what);
   });
 }
 

@@ -10,7 +10,6 @@ import type { Edge } from '../model/config';
 const SHADOW = { side: 25, top: 17, bottom: 33 };
 
 interface Props {
-  name: string;
   anchor: Rect;
   edge: Edge;
   gap?: number;
@@ -19,7 +18,7 @@ interface Props {
 }
 
 /** A card that opens next to something on the dock and stays on screen, whatever its size. */
-export function Floating({ name, anchor, edge, gap, className = '', children }: Props) {
+export function Floating({ anchor, edge, gap, className = '', children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const room = useRoom();
@@ -35,7 +34,7 @@ export function Floating({ name, anchor, edge, gap, className = '', children }: 
   }, []);
 
   const at = size && placeNear(anchor, size, edge, room, gap);
-  useArea(name, at && expand({ ...at, ...size }, SHADOW));
+  useArea(at && expand({ ...at, ...size }, SHADOW));
 
   const above = !at || at.y < anchor.y;
   return (

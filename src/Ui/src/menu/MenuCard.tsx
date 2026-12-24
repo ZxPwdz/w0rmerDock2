@@ -21,7 +21,7 @@ export function MenuCard({ menu }: { menu: Menu }) {
   useEffect(() => () => { if (getState().preview) setState({ preview: null }); }, []);
 
   return (
-    <Floating name="menu" anchor={menu.anchor} edge={edge} className="menu">
+    <Floating anchor={menu.anchor} edge={edge} className="menu">
       {page && <button className="menu-back" onClick={() => setPage(null)}><Arrow back />{page.title}</button>}
       <div className="menu-list" key={page?.title} onPointerLeave={() => { if (getState().preview) setState({ preview: null }); }}>
         {(page?.entries ?? entries).map((entry, i) => entry === 'line' ? <hr key={i} /> : (
