@@ -68,6 +68,7 @@ test('changing a look that comes with the dock makes one copy, shown at once and
 });
 
 test('undo takes back a whole move, and redo brings it back', async () => {
+  await page.eval('performance.now = () => 5000; return 1'); // steps more than a second apart count as two moves, and a busy PC can be that slow
   await focus('Glow size');
   await press('ArrowRight', 5);
   await click('.presets button', 'Gold');

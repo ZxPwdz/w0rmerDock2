@@ -38,8 +38,7 @@ if ($Test) {
         dotnet build tests/Host.Tests -c Release -v quiet --nologo
         if (-not $LASTEXITCODE) { & tests\Host.Tests\bin\Release\net10.0-windows\Host.Tests.exe }
     }
-    # Two browsers at a time: more would slow each other down until things time out.
-    Step 'Testing the dock in a browser' { node --test --test-concurrency=2 "tests/Ui.E2E/*.test.mjs" }
+    Step 'Testing the dock in a browser' { node tests/Ui.E2E/run.mjs }
 }
 
 if (Test-Path $fresh) { Remove-Item $fresh -Recurse -Force }

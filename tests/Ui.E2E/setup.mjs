@@ -1,5 +1,5 @@
 // What the tests of the dock page share: a dock in a real browser (headless Edge), and what a person does with it.
-// Each test file has a browser of its own, so they run side by side: node --test "tests/Ui.E2E/*.test.mjs"
+// Each test file has a browser of its own, so they run side by side: node tests/Ui.E2E/run.mjs
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
@@ -15,7 +15,7 @@ export const folder = (name, ...apps) => ({ id: name.toLowerCase(), kind: 'folde
 export async function startServer() {
   const answers = () => fetch(address).then(() => true, () => false);
   if (await answers()) return () => {};
-  const server = spawn('npm', ['run', 'dev'], { cwd: resolve(import.meta.dirname, '../../src/Ui'), shell: true, stdio: 'ignore' });
+  const server = spawn('npm run dev', { cwd: resolve(import.meta.dirname, '../../src/Ui'), shell: true, stdio: 'ignore' });
   for (let i = 0; i < 100 && !(await answers()); i++) await wait(150);
   return () => spawn('taskkill', ['/pid', server.pid, '/t', '/f'], { stdio: 'ignore' });
 }
