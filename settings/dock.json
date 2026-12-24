@@ -1,0 +1,195 @@
+{
+  "version": 2,
+  "theme": "my-classic-red",
+  "edge": "bottom",
+  "edgeMargin": 40,
+  "layer": "desktop",
+  "plateSize": 52,
+  "gap": 10,
+  "hover": "pop",
+  "hoverScale": 1.2,
+  "showNames": true,
+  "showSystemInfo": false,
+  "effects": true,
+  "iconFolders": [
+    "C:\\w0rmerdock_2\\Resources"
+  ],
+  "items": [
+    {
+      "id": "46ed13b6ae",
+      "kind": "app",
+      "name": "This PC",
+      "target": "shortcuts\\This PC.lnk",
+      "icon": "computer-3cd1524a.png",
+      "iconShape": "free"
+    },
+    {
+      "id": "b512981c96",
+      "kind": "app",
+      "name": "cyphera",
+      "target": "D:\\Cyphera 2.0\\cyphera2-project\\cyphera.lnk",
+      "icon": "red-black-folder-icon-1-5c9a3130.png",
+      "iconShape": "free"
+    },
+    {
+      "id": "da2e644a77",
+      "kind": "app",
+      "name": "Brave",
+      "target": "shortcuts\\Brave.lnk",
+      "icon": "brave-96e912f2.png",
+      "iconShape": "free"
+    },
+    {
+      "id": "859d1b1b10",
+      "kind": "app",
+      "name": "RustDesk",
+      "target": "shortcuts\\RustDesk.lnk",
+      "icon": "rustdesk-2f877fef.png",
+      "iconShape": "tile"
+    },
+    {
+      "id": "65be90d061",
+      "kind": "app",
+      "name": "Discord",
+      "target": "shortcuts\\Discord.lnk",
+      "icon": "discord-01-b662ed75.png",
+      "iconShape": "tile"
+    },
+    {
+      "id": "1c1d5cc815",
+      "kind": "app",
+      "name": "Telegram",
+      "target": "C:\\desk_shortcuts\\Telegram.lnk",
+      "icon": "telegram-382910aa.png",
+      "iconShape": "free"
+    },
+    {
+      "id": "da544959dd",
+      "kind": "app",
+      "name": "Steam",
+      "target": "shortcuts\\Steam.lnk",
+      "icon": "steam-3165444b.png",
+      "iconShape": "round"
+    },
+    {
+      "id": "726f913e7c",
+      "kind": "app",
+      "name": "PhotoshopPortable",
+      "target": "C:\\Users\\admin\\Downloads\\Adobe Photoshop 205\\photoshop\\PhotoshopPortable\\PhotoshopPortable.exe",
+      "icon": "photoshopportable-6b98c63e.png",
+      "iconShape": "free"
+    },
+    {
+      "id": "5ffad2617f",
+      "kind": "app",
+      "name": "Premiere",
+      "target": "shortcuts\\Premiere.lnk",
+      "icon": "premiere-e15a0a7d.png",
+      "iconShape": "tile"
+    },
+    {
+      "id": "ca24414aaa",
+      "kind": "app",
+      "name": "Notepad++",
+      "target": "shortcuts\\Notepad++.lnk",
+      "icon": "notepad-3eafc88c.png",
+      "iconShape": "free"
+    },
+    {
+      "id": "1d05c182e9",
+      "kind": "app",
+      "name": "Visual Studio Code",
+      "target": "shortcuts\\Visual Studio Code.lnk",
+      "icon": "visual-studio-code-ab9f0d59.png",
+      "iconShape": "free"
+    },
+    {
+      "id": "73756d598f",
+      "kind": "app",
+      "name": "Cursor",
+      "target": "C:\\desk_shortcuts\\Cursor.lnk",
+      "icon": "cursor-b182f7d8.png",
+      "iconShape": "tile"
+    },
+    {
+      "id": "decf05e4c3",
+      "kind": "app",
+      "name": "Everything",
+      "target": "shortcuts\\Everything.lnk",
+      "icon": "everything-170cfa7a.png",
+      "iconShape": "free"
+    },
+    {
+      "id": "ed277b0849",
+      "kind": "app",
+      "name": "Warp",
+      "target": "C:\\desk_shortcuts\\Warp.lnk",
+      "icon": "warp-6574829b.png",
+      "iconShape": "round"
+    },
+    {
+      "id": "088fb52e25",
+      "kind": "app",
+      "name": "x32dbg 2025",
+      "target": "shortcuts\\x32dbg 2025.lnk",
+      "icon": "x64dbg-0484b613.png",
+      "iconShape": "free"
+    },
+    {
+      "id": "a65737025f",
+      "kind": "app",
+      "name": "Ghidra Debugger",
+      "target": "C:\\desk_shortcuts\\Ghidra Debugger.lnk",
+      "icon": "apple-touch-icon-92e728d5.png",
+      "iconShape": "tile"
+    },
+    {
+      "id": "cab92e4e12",
+      "kind": "app",
+      "name": "ShortcutRestore",
+      "target": "C:\\desk_shortcuts\\ShortcutRestore.exe",
+      "icon": "shortcutrestore-304fb0c3.png",
+      "iconShape": "free"
+    },
+    {
+      "id": "ad051858cd",
+      "kind": "app",
+      "name": "SystemOptimizerPro",
+      "target": "C:\\desk_shortcuts\\SystemOptimizerPro.exe",
+      "icon": "systemoptimizerpro-1e765f3f.png",
+      "iconShape": "tile"
+    },
+    {
+      "id": "7375d717f5",
+      "kind": "app",
+      "name": "Video2MP3-Portable",
+      "target": "C:\\desk_shortcuts\\Video2MP3-Portable.exe",
+      "icon": "video2mp3-portable-5ecd5833.png",
+      "iconShape": "round"
+    },
+    {
+      "id": "3d53f91670",
+      "kind": "app",
+      "name": "MobaXterm Personal 26.0",
+      "target": "shortcuts\\MobaXterm_Personal_26.0.exe - Shortcut.lnk",
+      "icon": "mobaxterm-personal-26-0-exe-shortcut-91986a50.png",
+      "iconShape": "round"
+    },
+    {
+      "id": "9cf52ef22b",
+      "kind": "app",
+      "name": "Tailscale",
+      "target": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Tailscale.lnk",
+      "icon": "tailscale-5a46cf5c.png",
+      "iconShape": "tile"
+    },
+    {
+      "id": "640546a5fe",
+      "kind": "app",
+      "name": "GunzLauncher",
+      "target": "D:\\Atgunz\\Atgunz Server\\GunzLauncher.exe",
+      "icon": "gunzlauncher-507d4bd8.png",
+      "iconShape": "free"
+    }
+  ]
+}

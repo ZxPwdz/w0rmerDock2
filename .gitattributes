@@ -1,4 +1,9 @@
 * text=auto eol=lf
 *.png binary
+*.webp binary
 *.ico binary
+*.lnk binary
 *.baml binary
+
+# Recovered from the old program, so not part of what this project is written in.
+v1-source/** linguist-vendored

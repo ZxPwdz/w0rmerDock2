@@ -1,0 +1,11 @@
+{
+  "id": "my-classic-pink",
+  "name": "My Classic Pink",
+  "accent": "#ff2bf0",
+  "cycle": 0.02,
+  "focus": 0.92,
+  "glow": 39,
+  "glowStrength": 0.3,
+  "breathe": 0.81,
+  "iconSize": 0.98
+}

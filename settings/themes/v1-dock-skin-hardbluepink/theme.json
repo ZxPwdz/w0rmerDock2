@@ -1,0 +1,8 @@
+{
+  "id": "v1-dock-skin-hardbluepink",
+  "name": "Hard Blue Pink (v1)",
+  "skin": "dock-skin-hardbluepink.png",
+  "accent": "#0095ff",
+  "accent2": "#ff00c1",
+  "accentFlow": "down"
+}

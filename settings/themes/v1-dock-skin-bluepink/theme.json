@@ -1,0 +1,8 @@
+{
+  "id": "v1-dock-skin-bluepink",
+  "name": "Blue Pink (v1)",
+  "skin": "dock-skin-bluepink.png",
+  "accent": "#0971ff",
+  "accent2": "#ff04b9",
+  "accentFlow": "down"
+}

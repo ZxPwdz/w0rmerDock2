@@ -3,7 +3,7 @@ import { join, resolve, sep } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
-/** What the dock shows in a browser while there is no real one to borrow the icons from. */
+/** What the dock shows in a browser when there is no real one to borrow the icons from. */
 const plain = {
   theme: 'classic-red', edge: 'bottom', edgeMargin: 40, layer: 'desktop', plateSize: 52, gap: 10, hover: 'pop', hoverScale: 1.2,
   showNames: true, showSystemInfo: false, effects: true, iconFolders: [] as string[],
@@ -12,11 +12,13 @@ const plain = {
 
 /**
  * Lets "npm run dev" show the dock in a normal browser. Stands in for the program, with the icons and settings of the
- * dock in dist/w0rmerDock2 if there is one. Those are only read: changes made in the browser last until a reload.
+ * dock in dist/w0rmerDock2, or the ones in "settings" while nothing is built yet. Those are only read: changes made in
+ * the browser last until a reload.
  */
 function devData(): Plugin {
   const root = resolve(import.meta.dirname, '../..');
-  const data = join(root, 'dist/w0rmerDock2/data');
+  const built = join(root, 'dist/w0rmerDock2/data');
+  const data = existsSync(join(built, 'dock.json')) ? built : join(root, 'settings');
   const read = (file: string) => (existsSync(file) ? readFileSync(file) : null);
   const json = (value: unknown) => Buffer.from(JSON.stringify(value));
 

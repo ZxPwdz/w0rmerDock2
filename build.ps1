@@ -1,4 +1,5 @@
-# Builds w0rmerDock 2 into dist\w0rmerDock2. Your settings (the "data" folder in there) are never touched.
+# Builds w0rmerDock 2 into dist\w0rmerDock2. Your settings (the "data" folder in there) are never touched; a dock that
+# is built for the first time starts with the ones in "settings".
 # If the dock is running from there, it is closed for the update and started again.
 #
 #   .\build.ps1          build
@@ -61,6 +62,7 @@ foreach ($item in Get-ChildItem $fresh) {
     Move-Item $item.FullName $dist
 }
 Remove-Item $fresh -Recurse -Force
+if (-not (Test-Path "$dist\data") -and (Test-Path settings)) { Copy-Item settings "$dist\data" -Recurse }
 
 if ($running) { Start-Process $exe }
 Write-Host "Done: $exe" -ForegroundColor Green
