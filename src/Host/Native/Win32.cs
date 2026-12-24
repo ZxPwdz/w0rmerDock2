@@ -25,6 +25,8 @@ internal static class Win32
     public const int WM_MOUSEACTIVATE = 0x0021;
     public const int WM_WINDOWPOSCHANGING = 0x0046;
     public const int WM_DISPLAYCHANGE = 0x007E;
+    public const int WM_NCCALCSIZE = 0x0083;
+    public const int WM_NCLBUTTONDOWN = 0x00A1;
     public const int WM_MOUSEFIRST = 0x0200;
     public const int WM_LBUTTONDOWN = 0x0201;
     public const int WM_LBUTTONUP = 0x0202;
@@ -44,6 +46,9 @@ internal static class Win32
     public const int WM_HOTKEY = 0x0312;
 
     public const int HTCLIENT = 1;
+    public const int HTTOP = 12;
+    public const int SM_CYSIZEFRAME = 33;
+    public const int SM_CXPADDEDBORDER = 92;
     public const int MA_NOACTIVATE = 3;
     public const int SIZE_MINIMIZED = 1;
     public const int PBT_POWERSETTINGCHANGE = 0x8013;
@@ -227,6 +232,17 @@ internal static class Win32
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool ReleaseCapture();
+
+    [DllImport("user32.dll", EntryPoint = "PostMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool PostMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool IsZoomed(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    public static extern int GetSystemMetricsForDpi(int index, uint dpi);
 
     [DllImport("user32.dll")]
     public static extern IntPtr SetCursor(IntPtr cursor);

@@ -39,6 +39,9 @@ public sealed class DockConfig
     /// <summary>Opens the search from anywhere. Empty for none.</summary>
     public string SearchHotkey { get; set; } = "Ctrl+Alt+D";
 
+    /// <summary>Opens the notes from anywhere, and puts them away again. Empty for none.</summary>
+    public string NotesHotkey { get; set; } = "Ctrl+Alt+N";
+
     /// <summary>How strong and fast everything moves that moves by itself: 1 is as the look was made, 0 a still picture.</summary>
     public double Animations { get; set; } = 1;
 
@@ -54,6 +57,12 @@ public sealed class DockConfig
     public List<DockPage>? Docks { get; set; }
 
     public string? Dock { get; set; }
+
+    /// <summary>The panels on the desktop itself, the last one in front.</summary>
+    public List<DeskPanel> Desk { get; set; } = [];
+
+    /// <summary>They can't be dragged by accident.</summary>
+    public bool DeskLocked { get; set; }
 
     /// <summary>Settings written by a newer version survive a round trip through this one.</summary>
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
@@ -76,6 +85,31 @@ public sealed class DockPage
     public string Name { get; set; } = "";
     public string? Theme { get; set; }
     public List<DockItem>? Items { get; set; }
+
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
+}
+
+/// <summary>A panel on the desktop, wherever it was put.</summary>
+public sealed class DeskPanel
+{
+    public string Id { get; set; } = DockItem.NewId();
+
+    /// <summary>"clock", "system", "network", "drives", "calendar" or "note".</summary>
+    public string Kind { get; set; } = "";
+
+    /// <summary>Its upper left corner, counted from that of the screen's work area, at 100 % scaling.</summary>
+    public double X { get; set; }
+
+    public double Y { get; set; }
+
+    /// <summary>1 is as large as it was made.</summary>
+    public double Size { get; set; } = 1;
+
+    /// <summary>Only what it shows, without the look's frame behind it.</summary>
+    public bool? Bare { get; set; }
+
+    /// <summary>The id of the note it shows.</summary>
+    public string? Note { get; set; }
 
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 }
@@ -107,7 +141,7 @@ public sealed class DockItem
     /// <summary>The target is a Windows folder, and a click shows what is in it instead of opening Explorer.</summary>
     public bool? Live { get; set; }
 
-    /// <summary>"clock", "cpu", "gpu" or "memory".</summary>
+    /// <summary>"clock", "cpu", "gpu", "memory" or "notes".</summary>
     public string? Widget { get; set; }
 
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }

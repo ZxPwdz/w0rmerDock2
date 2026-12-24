@@ -6,7 +6,7 @@ import { defineConfig, type Plugin } from 'vite';
 /** What the dock shows in a browser when there is no real one to borrow the icons from, and in the tests ("?plain"). */
 const plain = {
   theme: 'classic-red', edge: 'bottom', edgeMargin: 40, layer: 'desktop', plateSize: 52, gap: 10, hover: 'pop', hoverScale: 1.2,
-  showNames: true, showSystemInfo: false, iconFolders: [] as string[],
+  showNames: true, showSystemInfo: false, notesHotkey: 'Ctrl+Alt+N', desk: [], deskLocked: false, iconFolders: [] as string[],
   items: ['Browser', 'Mail', 'Music', 'Photos', 'Notes', 'Games'].map((name) => ({ id: name.toLowerCase(), kind: 'app', name, target: `C:\\${name}.exe` })),
 };
 
@@ -75,14 +75,18 @@ function devData(): Plugin {
   };
 }
 
+/** "DOCK_PORT=5201 npm run dev" is a second server that leaves the first alone: its pages stay as they were loaded. */
+const own = process.env.DOCK_PORT;
+
 export default defineConfig({
   base: './',
+  cacheDir: own && `node_modules/.vite-${own}`,
   plugins: [react(), devData()],
   build: {
     outDir: '../Host/ui',
     emptyOutDir: true,
     target: 'chrome140',
-    rolldownOptions: { input: { index: 'index.html', studio: 'studio.html' } },
+    rolldownOptions: { input: { index: 'index.html', studio: 'studio.html', notes: 'notes.html', desk: 'desk.html' } },
   },
-  server: { port: 5199, strictPort: true },
+  server: { port: Number(own ?? 5199), strictPort: true, ...(own && { hmr: false }) },
 });

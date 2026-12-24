@@ -9,7 +9,7 @@ namespace W0rmerDock;
 /// </summary>
 public sealed class ContentServer(
     CoreWebView2Environment environment, AppPaths paths, ThemeStore themes, IconService icons, WallpaperService wallpaper,
-    StartMenu startMenu, LiveFolder live, Func<IReadOnlyList<string>> libraryFolders)
+    StartMenu startMenu, LiveFolder live, NotesStore notes, Func<IReadOnlyList<string>> libraryFolders)
 {
     public const string Origin = "https://dock.local";
     private const int ThumbnailSize = 96;
@@ -68,6 +68,7 @@ public sealed class ContentServer(
             ["library"] => Thumbnail(Uri.UnescapeDataString(address.Query.TrimStart('?'))),
             ["apps"] when Uri.UnescapeDataString(address.Query.TrimStart('?')) is var app && startMenu.Knows(app) => await SmallAsync(app),
             ["live", _, var name] when live.Find(name) is { } file => await SmallAsync(file),
+            ["note", ['-', .. var folder], .. var name] => notes.PictureFile(folder, Path.Combine(name)) is { } file ? FromFile(file, keep: false) : null,
             ["wallpaper"] => wallpaper.Picture is { } picture ? new Found(picture, "image/jpeg", KeepForever: true) : null,
             ["themes", var id, var name] => themes.PictureFile(id, name) is { } file ? FromFile(file, keep: false) : null,
             _ => FromUi(parts),
@@ -86,7 +87,7 @@ public sealed class ContentServer(
     private Found? FromUi(string[] parts)
     {
         var file = Path.Combine([paths.Ui, .. parts]);
-        // Built files carry a fingerprint in their name; the two pages themselves do not.
+        // Built files carry a fingerprint in their name; the pages themselves do not.
         return Targets.IsInside(file, paths.Ui) ? FromFile(file, keep: parts.Length > 1) : null;
     }
 
@@ -103,6 +104,7 @@ public sealed class ContentServer(
         ".png" => "image/png",
         ".jpg" or ".jpeg" => "image/jpeg",
         ".gif" => "image/gif",
+        ".webp" => "image/webp",
         ".woff2" => "font/woff2",
         _ => "application/octet-stream",
     };

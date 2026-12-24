@@ -149,57 +149,6 @@ html, body, #root { overflow: hidden; }
 
 .floating { z-index: 50; font-size: 13px; }
 
-.menu { width: 236px; padding: 5px; }
-.menu-list { max-height: min(480px, 100vh - 150px); overflow: hidden auto; scrollbar-width: thin; }
-.menu hr { height: 1px; margin: 5px 8px; border: 0; background: rgb(255 255 255 / .1); }
-/* A heading is a line across the menu with its title in it, so it also sets apart what comes before. */
-.menu h5 {
-  --ink: rgb(255 255 255 / .55);
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 0;
-  padding: 7px 10px 5px;
-  color: var(--ink);
-  font: 600 10.5px/14px "Segoe UI", sans-serif;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-.menu h5:not(:first-child) { margin-top: 7px; }
-.menu h5::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--ink), transparent); }
-.menu h5[data-special] { --ink: color-mix(in srgb, var(--accent) 72%, #fff); text-shadow: 0 0 9px color-mix(in srgb, var(--accent) 70%, transparent); }
-.menu h5[data-special]::before { content: '\2605'; margin-right: -3px; font-size: 11px; }
-.menu button {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  min-height: 30px;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  text-align: left;
-}
-.menu button > span:not(.swatch) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu button:hover { background: color-mix(in srgb, var(--accent) 26%, rgb(255 255 255 / .06)); }
-.menu .strong { font-weight: 600; }
-.menu .danger { color: #ff8d83; }
-.menu .danger:hover { background: #b3261e; color: #fff; }
-.menu .menu-back { margin-bottom: 4px; border-radius: 6px 6px 0 0; border-bottom: 1px solid rgb(255 255 255 / .1); font-weight: 600; }
-
-kbd {
-  padding: 0 6px;
-  border: 1px solid rgb(255 255 255 / .16);
-  border-radius: 4px;
-  background: rgb(255 255 255 / .06);
-  font: 11px/17px "Segoe UI", sans-serif;
-  white-space: nowrap;
-}
-
-.mark { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
-.swatch { flex: none; width: 34px; height: 17px; border-radius: 3px; box-shadow: 0 0 0 1px rgb(255 255 255 / .18); }
-
 .popover { padding: 14px; }
 .popover h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
 .popover-name { width: 250px; }

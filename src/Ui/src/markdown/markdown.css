@@ -1,0 +1,76 @@
+/* A note as it is read: in the editor, on the cards of the library and on the desktop. Everything is measured in the size of its text. */
+
+.md {
+  --line: rgb(255 255 255 / .13);
+  --soft: rgb(255 255 255 / .06);
+  --link: color-mix(in srgb, var(--accent) 45%, #fff);
+  font: 15px/1.6 "Segoe UI", sans-serif;
+  overflow-wrap: break-word;
+}
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md :is(p, ul, ol, pre, blockquote, table) { margin: 0 0 .7em; }
+.md li > :is(p, ul, ol) { margin-bottom: .15em; }
+
+.md :is(h1, h2, h3, h4, h5, h6) { margin: 1.15em 0 .45em; font-weight: 650; line-height: 1.25; }
+.md h1 { font-size: 1.75em; }
+.md h2 { padding-bottom: .2em; border-bottom: 1px solid var(--line); font-size: 1.36em; }
+.md h3 { font-size: 1.15em; }
+.md :is(h4, h5, h6) { font-size: 1em; color: rgb(255 255 255 / .78); }
+
+.md a { color: var(--link); text-decoration-color: color-mix(in srgb, var(--link) 45%, transparent); text-underline-offset: .18em; }
+.md a:hover { text-decoration-color: currentColor; }
+.md :is(ul, ol) { padding-left: 1.55em; }
+.md li::marker { color: color-mix(in srgb, var(--accent) 60%, #fff); }
+.md hr { height: 2px; margin: 1.3em 0; border: 0; background: linear-gradient(90deg, var(--accent), var(--line) 40%); }
+.md img { max-width: 100%; height: auto; border-radius: 6px; vertical-align: bottom; }
+
+.md blockquote { padding: .1em 0 .1em 1em; border-left: 3px solid color-mix(in srgb, var(--accent) 75%, #fff 5%); color: rgb(255 255 255 / .74); }
+.md blockquote > :last-child { margin-bottom: 0; }
+
+.md table { border-collapse: collapse; max-width: 100%; }
+.md :is(th, td) { min-width: 3em; padding: .35em .75em; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.md th { background: var(--soft); font-weight: 650; }
+.md :is(th, td) > :last-child { margin-bottom: 0; }
+
+/* ---- lists to tick off ---- */
+
+.md .tasks { padding-left: .1em; list-style: none; }
+.md .tasks > li { display: flex; gap: .6em; }
+.md .tasks > li > div { flex: 1; min-width: 0; }
+.md .box {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  margin-top: .25em;
+  border: 1.5px solid rgb(255 255 255 / .42);
+  border-radius: .28em;
+  background: center / 78% no-repeat;
+}
+.md [data-checked="true"] > .box, .md .box:checked {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><path d="M2 6.4 4.8 9.2 10 3.2" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+}
+.md [data-checked="true"] > div { color: rgb(255 255 255 / .5); text-decoration: line-through; text-decoration-color: rgb(255 255 255 / .35); }
+
+/* ---- code ---- */
+
+.md :is(code, pre) { font-family: "Cascadia Code", "Cascadia Mono", Consolas, monospace; font-variant-ligatures: none; }
+.md :not(pre) > code { padding: .12em .36em; border-radius: .3em; background: rgb(255 255 255 / .1); font-size: .89em; }
+.md pre { padding: .8em 1em; border: 1px solid var(--line); border-radius: 8px; background: rgb(0 0 0 / .42); font-size: .88em; line-height: 1.5; overflow-x: auto; scrollbar-width: thin; tab-size: 4; }
+.md pre code { color: #d9dee8; }
+.md .raw, .md [data-raw] { color: rgb(255 255 255 / .5); font-family: "Cascadia Code", Consolas, monospace; font-size: .86em; white-space: pre-wrap; }
+
+.md :is(.hljs-comment, .hljs-quote) { color: #7f8a99; font-style: italic; }
+.md :is(.hljs-keyword, .hljs-selector-tag, .hljs-doctag, .hljs-template-tag) { color: #ff7b9c; }
+.md :is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-char) { color: #a5d977; }
+.md :is(.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet) { color: #f8b26a; }
+.md :is(.hljs-title, .hljs-section, .hljs-name, .hljs-selector-id, .hljs-selector-class) { color: #7cc7ff; }
+.md :is(.hljs-type, .hljs-built_in, .hljs-title.class_) { color: #6fe0d2; }
+.md :is(.hljs-attr, .hljs-attribute, .hljs-property, .hljs-selector-attr, .hljs-selector-pseudo) { color: #e3c57f; }
+.md :is(.hljs-variable, .hljs-template-variable, .hljs-params) { color: #d9b8ff; }
+.md :is(.hljs-meta, .hljs-link) { color: #9aa7ff; }
+.md .hljs-deletion { color: #ff8d83; }
+.md .hljs-emphasis { font-style: italic; }
+.md .hljs-strong { font-weight: 700; }

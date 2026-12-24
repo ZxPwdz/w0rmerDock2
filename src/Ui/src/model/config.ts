@@ -9,9 +9,30 @@ export const hoverModes: [HoverMode, string][] = [
 ];
 export type IconShape = 'tile' | 'round' | 'free';
 
-export type WidgetKind = 'clock' | 'cpu' | 'gpu' | 'memory';
+export type WidgetKind = 'clock' | 'cpu' | 'gpu' | 'memory' | 'notes';
 /** Little instruments for the bar, by the name they get there. */
-export const widgets: [WidgetKind, string][] = [['clock', 'Clock'], ['cpu', 'Processor'], ['gpu', 'Graphics'], ['memory', 'Memory']];
+export const widgets: [WidgetKind, string][] = [['clock', 'Clock'], ['cpu', 'Processor'], ['gpu', 'Graphics'], ['memory', 'Memory'], ['notes', 'Notes']];
+
+export type PanelKind = 'clock' | 'system' | 'network' | 'drives' | 'calendar' | 'note';
+/** What can be put on the desktop itself. */
+export const panelKinds: [PanelKind, string][] = [
+  ['clock', 'Clock'], ['system', 'System'], ['network', 'Network'], ['drives', 'Drives'], ['calendar', 'Calendar'], ['note', 'Note'],
+];
+
+/** A panel on the desktop, wherever it was put. */
+export interface DeskPanel {
+  id: string;
+  kind: PanelKind;
+  /** Its upper left corner, counted from that of the part of the screen that is free for windows. */
+  x: number;
+  y: number;
+  /** 1 is as large as it was made. */
+  size: number;
+  /** Only what it shows, without the look's frame behind it. */
+  bare?: boolean;
+  /** The id of the note it shows. */
+  note?: string;
+}
 
 export interface Item {
   id: string;
@@ -54,6 +75,8 @@ export interface Config {
   showRunning: boolean;
   /** Opens the search from anywhere. Empty for none. */
   searchHotkey: string;
+  /** Opens the notes from anywhere. Empty for none. */
+  notesHotkey: string;
   /** How strong and fast everything moves that moves by itself: 1 is as the look was made, 0 a still picture. */
   animations: number;
   iconFolders: string[];
@@ -61,6 +84,10 @@ export interface Config {
   /** Once there is more than one dock. See docks.ts. */
   docks?: DockPage[];
   dock?: string;
+  /** The panels on the desktop itself, the last one in front. */
+  desk: DeskPanel[];
+  /** They can't be dragged by accident. */
+  deskLocked: boolean;
 }
 
 /** A spot for an item: on the bar, or inside a folder. The index counts without the item being moved. */

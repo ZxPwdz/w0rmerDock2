@@ -6,7 +6,7 @@ namespace W0rmerDock.Services;
 /// <summary>What the tray menu shows and does. The app fills this in fresh each time the menu opens.</summary>
 public sealed record TrayState(
     DockConfig Config, IReadOnlyList<(string Id, string Name)> Looks, bool Autostart,
-    Action OpenStudio, Action Search, Action AddApp, Action NewFolder, Action<string> UseDock, Action<string> UseLook, Action<DockEdge> UseEdge,
+    Action OpenStudio, Action Notes, Action Search, Action AddApp, Action NewFolder, Action<string> UseDock, Action<string> UseLook, Action<DockEdge> UseEdge,
     Action<DockLayer> UseLayer, Action<bool> AutoHide, Action<bool> ShowSystemInfo, Action<bool> SetAutostart,
     Action OpenData, Action Reload, Action Quit);
 
@@ -39,7 +39,7 @@ public sealed class TrayService : IDisposable
 
         var onTop = s.Config.Layer == DockLayer.Top;
         _menu.Items.AddRange([
-            studio, Item("Search…", s.Search), looks]);
+            studio, Item("Notes…", s.Notes), Item("Search…", s.Search), looks]);
         if (s.Config.Docks is { Count: > 1 } all)
         {
             var docks = new ToolStripMenuItem("Docks");

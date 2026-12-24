@@ -10,7 +10,7 @@ using W0rmerDock.Windows;
 namespace W0rmerDock;
 
 /// <summary>Connects the windows, the services and the pages. All of it runs on the one UI thread.</summary>
-public sealed class DockApp : ApplicationContext
+public sealed partial class DockApp : ApplicationContext
 {
     /// <summary>Room for the bar, a folder panel above it and the icon picker. Only what is drawn counts as window.</summary>
     private const int WindowHeight = 680;
@@ -58,6 +58,7 @@ public sealed class DockApp : ApplicationContext
         _icons = new IconService(paths);
         _targets = new Targets(paths, _icons);
         _importer = new V1Importer(_targets, _icons, _themes);
+        _notes = new NotesStore(paths);
 
         _dock = new DockWindow { Icon = _icon, Layer = LayerFor(_store.Current) };
         _dock.FormClosed += (_, _) => ExitThread();
@@ -66,10 +67,11 @@ public sealed class DockApp : ApplicationContext
         _dock.Dismissed += byKey => Tell("dismiss", byKey ? "key" : "click");
         _coverage = new CoverageWatcher(_dock);
         _coverage.Changed += OnCoverageChanged;
-        _hotkeys.Pressed += id => { if (id == SearchId) Tell("command", "search"); else Open(id); };
+        _hotkeys.Pressed += OnHotkey;
         _targets.Started += _running.Started;
         _running.Changed += () => Tell("state", new { running = _running.Ids });
         _live.Changed += () => Tell("live");
+        _notes.Changed += () => Tell("notes");
         _saveSoon.Tick += (_, _) => SaveNow();
         _checkSoon.Tick += (_, _) => _ = CheckTargetsAsync(evenIfRecent: true);
         _systemTimer.Tick += (_, _) => Tell("system", _system?.Read());
@@ -91,7 +93,7 @@ public sealed class DockApp : ApplicationContext
             Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "00FFFFFF");
             _environment = await CoreWebView2Environment.CreateAsync(null, _paths.WebView,
                 new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = false });
-            _content = new ContentServer(_environment, _paths, _themes, _icons, _wallpaper, _startMenu, _live, () => _store.Current.IconFolders);
+            _content = new ContentServer(_environment, _paths, _themes, _icons, _wallpaper, _startMenu, _live, _notes, () => _store.Current.IconFolders);
 
             await _dock.InitializeAsync(_environment);
             _dock.PageMessage += Connect(_dock.PostJson, ConnectDock).Receive;
@@ -184,8 +186,9 @@ public sealed class DockApp : ApplicationContext
         page.On("app.importV1", async _ => await PickV1Async());
         page.On("app.openData", _ => OpenData());
         page.On("app.taskManager", _ => _targets.Open(new DockItem { Name = "The Task Manager", Target = @"%WINDIR%\System32\taskmgr.exe" }));
-        page.On("app.quit", _ => ExitThread());
+        page.On("app.quit", _ => Leave());
 
+        ConnectNotes(page);
         extras?.Invoke(page);
         _pages.Add(page);
         return page;
@@ -293,10 +296,18 @@ public sealed class DockApp : ApplicationContext
 
     private const string SearchId = "search";
 
+    private void OnHotkey(string id)
+    {
+        if (id == SearchId) Tell("command", "search");
+        else if (id == NotesId) ToggleNotes();
+        else Open(id);
+    }
+
     private void ApplyHotkeys()
     {
         var config = _store.Current;
-        var taken = _hotkeys.Apply(_hotkeysPaused ? [] : config.Apps.Append(new DockItem { Id = SearchId, Hotkey = config.SearchHotkey }));
+        IEnumerable<DockItem> all = [.. config.Apps, new() { Id = SearchId, Hotkey = config.SearchHotkey }, new() { Id = NotesId, Hotkey = config.NotesHotkey }];
+        var taken = _hotkeys.Apply(_hotkeysPaused ? [] : all);
         if (_hotkeysPaused || taken.SequenceEqual(_hotkeysTaken)) return;
         Tell("state", new { hotkeysTaken = _hotkeysTaken = taken });
     }
@@ -505,32 +516,38 @@ public sealed class DockApp : ApplicationContext
     {
         if (_studio is not null)
         {
-            if (_studio.WindowState == FormWindowState.Minimized) _studio.WindowState = FormWindowState.Normal;
-            _studio.Activate();
+            _studio.ComeForward();
             return;
         }
 
         var studio = _studio = new StudioWindow(_icon);
         studio.PlaceBeside(_coverage.Bar.IsEmpty ? _dock.Bounds : _coverage.Bar);
-        studio.Show();
-        studio.Activate();
-        await studio.InitializeAsync(_environment);
-        var page = Connect(studio.PostJson);
-        studio.PageMessage += page.Receive;
         studio.FormClosed += (_, _) =>
         {
             _studio = null;
-            _pages.Remove(page);
             Tell("preview"); // drop anything that was only being tried out
         };
-        _content.Attach(studio.Page);
-        studio.Page.Navigate(ContentServer.Origin + "/studio.html");
+        await ShowPageAsync(studio, "studio.html");
+    }
+
+    /// <summary>Shows one of our pages in a window of its own, for as long as that is open.</summary>
+    private async Task ShowPageAsync(PageWindow window, string address, Action<WebBridge>? extras = null)
+    {
+        window.Show();
+        window.Activate();
+        await window.InitializeAsync(_environment);
+        if (window.IsDisposed) return; // closed again already
+        var page = Connect(window.PostJson, extras);
+        window.PageMessage += page.Receive;
+        window.FormClosed += (_, _) => _pages.Remove(page);
+        _content.Attach(window.Page);
+        window.Page.Navigate($"{ContentServer.Origin}/{address}");
     }
 
     /// <summary>For a second start of the program: show that it is already running.</summary>
     public void ShowYourself() => _dock.BeginInvoke(OpenStudio);
 
-    public void Quit() => _dock.BeginInvoke(ExitThread);
+    public void Quit() => _dock.BeginInvoke(Leave);
 
     private static string? PickFile(string title, string filter)
     {
@@ -541,7 +558,7 @@ public sealed class DockApp : ApplicationContext
     /// <summary>The dock lies behind everything, and a dialog that belongs to it would too.</summary>
     private static bool ShowInFront(CommonDialog dialog)
     {
-        if (ActiveForm is StudioWindow studio) return dialog.ShowDialog(studio) == DialogResult.OK;
+        if (ActiveForm is PageWindow window) return dialog.ShowDialog(window) == DialogResult.OK;
         var screen = (Screen.PrimaryScreen ?? Screen.AllScreens[0]).WorkingArea;
         using var front = new Form
         {
@@ -563,6 +580,7 @@ public sealed class DockApp : ApplicationContext
         [.. _themes.List().Select(t => ((string)t["id"]!, (string?)t["name"] ?? (string)t["id"]!))],
         _autostart.IsOn,
         OpenStudio,
+        Notes: () => OpenNotes(),
         Search: () => Tell("command", "search"),
         AddApp: () => Tell("command", "addApp"),
         NewFolder: () => Tell("command", "newFolder"),
@@ -575,7 +593,7 @@ public sealed class DockApp : ApplicationContext
         SetAutostart: on => { _autostart.IsOn = on; Tell("state", new { autostart = _autostart.IsOn }); },
         OpenData,
         Reload: () => _dock.Page?.Reload(),
-        ExitThread);
+        Leave);
 
     // ---- when something breaks -----------------------------------------------------------------------------------
 
@@ -607,6 +625,19 @@ public sealed class DockApp : ApplicationContext
         }
     }
 
+    /// <summary>Ends the program. Open notes are saved first, and if that can't be done, it goes on so that nothing is lost.</summary>
+    private void Leave()
+    {
+        if (_notesWindow is null)
+        {
+            ExitThread();
+            return;
+        }
+
+        _leaving = true;
+        _notesWindow.Close();
+    }
+
     protected override void ExitThreadCore()
     {
         SaveNow();
@@ -627,6 +658,8 @@ public sealed class DockApp : ApplicationContext
             _saveSoon.Dispose();
             _checkSoon.Dispose();
             _studio?.Dispose();
+            _notesWindow?.Dispose();
+            _notes.Dispose();
             _dock.Dispose();
         }
 

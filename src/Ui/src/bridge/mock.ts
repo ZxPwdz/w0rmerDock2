@@ -2,6 +2,7 @@
 // the dock and Style Studio see each other's when both are open.
 import type { Config } from '../model/config';
 import type { Calls, Events, Host, LibraryIcon } from './host';
+import { createNotes, examples } from './mockNotes';
 
 const get = async <T,>(url: string): Promise<T> => (await fetch(url)).json();
 
@@ -14,30 +15,33 @@ config.animations ??= 1;
 config.autoHide ??= false;
 config.showRunning ??= true;
 config.searchHotkey ??= 'Ctrl+Alt+D';
+config.notesHotkey ??= 'Ctrl+Alt+N';
+config.desk ??= [];
+config.deskLocked ??= false;
 if (query.has('theme')) config.theme = query.get('theme')!;
 if (query.has('hover')) config.hover = query.get('hover') as Config['hover'];
 if (query.has('edge')) config.edge = query.get('edge') as Config['edge'];
 if (query.has('animations')) config.animations = Number(query.get('animations'));
 if (query.has('info')) config.showSystemInfo = true;
 
-const inStudio = location.pathname.includes('studio');
+const page = /(\w+)\.html$/.exec(location.pathname)?.[1] ?? 'index';
 
-/** The part of the wallpaper that lies behind the dock's window. The program cuts it out in the same way. */
+/** The part of the wallpaper that lies behind the window, which is the dock's unless the page is that of the desktop panels. The program cuts it out in the same way. */
 async function wallpaperBehind(): Promise<string | undefined> {
   const image = new Image();
   image.src = 'wallpaper';
   if (!(await image.decode().then(() => true, () => false))) return undefined;
-  const { width, height } = inStudio ? { width: 1920, height: 680 } : { width: innerWidth, height: innerHeight };
+  const { width, height } = page === 'studio' ? { width: 1920, height: 680 } : { width: innerWidth, height: innerHeight };
   const scale = Math.max(1, width / image.naturalWidth, height / image.naturalHeight);
   const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
   const cut = new OffscreenCanvas(width, height);
-  cut.getContext('2d')!.drawImage(image, (width - w) / 2, config.edge === 'top' ? 0 : height - h, w, h);
+  cut.getContext('2d')!.drawImage(image, (width - w) / 2, page === 'desk' ? (height - h) / 2 : config.edge === 'top' ? 0 : height - h, w, h);
   return URL.createObjectURL(await cut.convertToBlob());
 }
 
 // The dock's window is see-through; here the page has to paint what is behind it.
-const wallpaper = await wallpaperBehind();
-if (!inStudio) document.documentElement.style.background = wallpaper ? `url(${wallpaper})` : '#23262d';
+const wallpaper = page === 'notes' ? undefined : await wallpaperBehind();
+if (page === 'index' || page === 'desk') document.documentElement.style.background = wallpaper ? `url(${wallpaper})` : '#23262d';
 
 const listeners = new Map<string, ((data: never) => void)[]>();
 const other = new BroadcastChannel('w0rmerdock');
@@ -55,6 +59,8 @@ const freeId = (name: string) => {
   for (let n = 2; themes.some((t) => t.id === id); n++) id = `${slug}-${n}`;
   return id;
 };
+
+const notes = createNotes(query.has('plain') ? {} : examples, () => queueMicrotask(() => emit('notes', undefined)));
 
 const answers: { [M in keyof Calls]?: (args: Exclude<Calls[M][0], void>) => Calls[M][1] | Promise<Calls[M][1]> } = {
   'init': () => ({
@@ -86,6 +92,7 @@ const answers: { [M in keyof Calls]?: (args: Exclude<Calls[M][0], void>) => Call
   'wallpaper.get': () => wallpaper,
   'app.autostart': ({ on }) => tell('state', { autostart: on }, true),
   'studio.open': () => void window.open('studio.html'),
+  ...notes.answers,
 };
 
 const calls: [method: string, args: unknown][] = [];
@@ -93,7 +100,7 @@ const calls: [method: string, args: unknown][] = [];
 export const mock: Host = {
   call: async (method, ...[args]) => {
     calls.push([method, args]);
-    if (method === 'dock.areas') Object.assign(window, { areas: args });
+    if (method === 'dock.areas' || method === 'desk.areas') Object.assign(window, { areas: args });
     return (answers[method] as ((args: unknown) => never) | undefined)?.(args) as never;
   },
   on: (event, listener) => void listeners.set(event, [...(listeners.get(event) ?? []), listener as never]),
@@ -105,5 +112,6 @@ Object.assign(window, {
   hostAnswers: answers,
   hostConfig: config,
   hostThemes: themes,
+  hostNotes: notes,
   emitHost: (event: keyof Events, data: unknown) => emit(event, event === 'config' ? Object.assign(config, data) && { ...config } : data),
 });

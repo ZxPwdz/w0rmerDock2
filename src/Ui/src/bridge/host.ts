@@ -20,9 +20,30 @@ export interface Snapshot {
 
 export interface Icon { file: string; shape: IconShape; pixels: number }
 export interface LibraryIcon { path: string; name: string; group: string }
-export interface SystemReading { cpu: number; gpu?: number; memory: number; memoryUsed: number; memoryTotal: number; driveFree: number }
+export interface SystemReading {
+  cpu: number;
+  gpu?: number;
+  memory: number;
+  memoryUsed: number;
+  memoryTotal: number;
+  driveFree: number;
+  /** Bytes a second, and only while a panel shows them. */
+  down?: number;
+  up?: number;
+  /** Only while a panel shows them. "name" is "C:", and the label may be empty. */
+  drives?: { name: string; label: string; free: number; total: number }[];
+}
 export interface StartApp { name: string; target: string }
 export interface LiveFile { name: string; folder: boolean; changed: string }
+
+/** The id of a note is where it lies in the notes folder, such as "Work/Ideas.md". "start" is how it begins. */
+export interface Note { id: string; name: string; folder: string; changed: string; start: string }
+export interface NoteLibrary { notes: Note[]; folders: string[]; deleted: Note[] }
+/** Where notes went: their old ids, each with its new one. */
+export type Moved = Record<string, string>;
+/** What the notes window looked like when it was closed. The program only keeps this. */
+export interface NotesMemory { tabs: string[]; active: string | null; pinned: string[]; sort: 'changed' | 'name' }
+export interface WindowState { maximized: boolean; onTop: boolean }
 
 /** Everything the program can be asked: arguments, then the answer. */
 export interface Calls {
@@ -59,6 +80,39 @@ export interface Calls {
   'theme.picture': [{ id: string }, { file: string; accent: string; accent2: string } | undefined];
   'wallpaper.get': [void, string | undefined];
   'studio.open': [void, void];
+  /** Opens the notes as they were left, or a certain note, or an empty one with the id "new". */
+  'notes.open': [{ id?: string }, void];
+  'notes.list': [void, NoteLibrary];
+  'notes.read': [{ id: string }, { text: string; changed: string } | undefined];
+  'notes.search': [{ text: string }, { id: string; found: string }[]];
+  /** "known" is when the note was last changed as far as the page knows. If somebody else changed it since, that version is kept as well. */
+  'notes.write': [{ id: string; text: string; known?: string }, string];
+  'notes.create': [{ folder: string; name: string; text: string }, Note];
+  'notes.rename': [{ id: string; name: string }, Moved];
+  'notes.move': [{ id: string; folder: string }, Moved];
+  'notes.delete': [{ id: string }, Moved];
+  'notes.restore': [{ id: string }, Moved];
+  'notes.emptyTrash': [void, void];
+  'notes.addFolder': [{ name: string }, string];
+  'notes.renameFolder': [{ folder: string; name: string }, Moved];
+  /** The notes in it stay, without a folder. */
+  'notes.removeFolder': [{ folder: string }, Moved];
+  'notes.picture': [{ data: string; type: string }, string];
+  'notes.reveal': [{ id?: string }, void];
+  'notes.memory': [void, { page?: NotesMemory; window: WindowState }];
+  'notes.remember': [{ page: NotesMemory }, void];
+  'link.open': [{ url: string }, boolean];
+  /** The window the page is in, for the notes: they draw their own title bar. */
+  'window.minimize': [void, void];
+  'window.maximize': [void, void];
+  'window.pin': [{ on: boolean }, void];
+  /** The upper edge is being dragged. */
+  'window.size': [void, void];
+  'window.close': [void, void];
+  /** The answer to "leaving": everything is saved, and the window may go. */
+  'window.saved': [void, void];
+  /** The other answer to it: something could not be saved, so the window stays. */
+  'window.stay': [void, void];
   'app.autostart': [{ on: boolean }, void];
   'app.importV1': [void, boolean];
   'app.openData': [void, void];
@@ -69,6 +123,10 @@ export interface Calls {
   'dock.keyboard': [{ on: boolean }, void];
   /** The dock has slid away, and nothing on it needs to be kept up to date. */
   'dock.away': [{ on: boolean }, void];
+  /** For the panels on the desktop: all that is drawn, shadows and menus included, and the panels alone, which decide whether anybody can see them. */
+  'desk.areas': [{ rects: number[][]; panels: number[][] }, void];
+  /** A menu is open there, and has to be in front even if another window lies over this spot. Null once it is closed. */
+  'desk.menu': [{ at: number[] | null }, void];
 }
 
 /** Everything the program reports on its own. */
@@ -88,6 +146,13 @@ export interface Events {
   /** Something came or went in the Windows folder that is open. */
   live: undefined;
   toast: string | undefined;
+  /** Something in the notes folder is not as it was. */
+  notes: undefined;
+  /** For the notes window: a note to open, or "new". */
+  showNote: string;
+  window: WindowState;
+  /** The window is about to close. */
+  leaving: undefined;
 }
 
 export interface Host {

@@ -44,17 +44,8 @@ public sealed class ConfigStore
 
     public void Save()
     {
-        var fresh = _paths.Config + ".new";
-        File.WriteAllText(fresh, JsonSerializer.Serialize(Current, DockJson.Options));
-        if (File.Exists(_paths.Config))
-        {
-            KeepDailyBackup();
-            File.Replace(fresh, _paths.Config, Previous);
-        }
-        else
-        {
-            File.Move(fresh, _paths.Config);
-        }
+        if (File.Exists(_paths.Config)) KeepDailyBackup();
+        SafeFile.Write(_paths.Config, JsonSerializer.Serialize(Current, DockJson.Options), Previous);
     }
 
     private void KeepDailyBackup()

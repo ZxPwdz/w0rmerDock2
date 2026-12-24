@@ -1,7 +1,7 @@
 // What the right-click menus offer. The components only draw this.
 import { host } from '../bridge/host';
 import {
-  addApps, addFile, addFolder, addWindowsFolder, animate, askDockName, change, deleteDock, dissolve, fix, hideAway, item, MORE, newDock, open, openDock, openFile,
+  addApps, addFile, addFolder, addWindowsFolder, animate, askDockName, change, deleteDock, dissolve, fix, hideAway, item, MORE, newDock, open, openDock, openFile, openNotes,
   pressWidget, remove, resize, takeOut, toggleFolder, toggleSearch, toggleWidget,
 } from '../dock/actions';
 import { scaleOf, type Rect } from '../dock/layout';
@@ -10,22 +10,7 @@ import { folderOf, hoverModes, widgets } from '../model/config';
 import { dockInUse, docksOf } from '../model/docks';
 import { getState, saveConfig, setState } from '../model/store';
 import { hoverLights, lookGroups, type Theme } from '../theme/theme';
-
-export type Entry = 'line' | { title: string; special?: boolean } | {
-  label: string;
-  /** Shown at the right end, for example the hotkey. */
-  hint?: string;
-  act?: () => void;
-  /** Opens another page of the menu instead of doing something. */
-  more?: () => Entry[];
-  /** The menu stays open, to try the next one as well. */
-  stay?: boolean;
-  checked?: boolean;
-  danger?: boolean;
-  strong?: boolean;
-  look?: Theme;
-  onEnter?: () => void;
-};
+import type { Entry } from './MenuList';
 
 const canElevate = (target = '') => /\.(exe|lnk|bat|cmd|msc)$/i.test(target);
 const isOnDisk = (target = '') => /^([a-z]:|\\\\|shortcuts\\|%)/i.test(target);
@@ -62,6 +47,7 @@ function forWidget(id: string, anchor: Rect): Entry[] {
   return [
     ...(widget.widget === 'clock'
       ? [{ label: 'Digits', checked: !hands, act: () => change(id, { face: undefined }) }, { label: 'Hands', checked: hands, act: () => change(id, { face: 'hands' }) }]
+      : widget.widget === 'notes' ? [{ label: 'Open the notes', act: openNotes, strong: true }]
       : [{ label: 'Open the Task Manager', act: () => pressWidget(widget), strong: true }]),
     'line',
     { label: 'Remove', danger: true, act: () => remove(id, anchor) },
@@ -176,6 +162,7 @@ const forBar = (): Entry[] => [
   { label: 'New folder', act: addFolder },
   'line',
   { label: 'Search…', hint: getState().config.searchHotkey, act: toggleSearch },
+  { label: 'Notes…', hint: getState().config.notesHotkey, act: openNotes },
   { label: 'Docks', more: docks },
   'line',
   { label: 'Looks', more: looks },

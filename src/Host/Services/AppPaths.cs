@@ -13,6 +13,7 @@ public sealed class AppPaths
         Icons = Folder("icons");
         Shortcuts = Folder("shortcuts");
         UserThemes = Folder("themes");
+        Notes = Folder("notes");
         Backups = Folder("backups");
         Cache = Folder("cache");
     }
@@ -27,6 +28,10 @@ public sealed class AppPaths
     public string Shortcuts { get; }
 
     public string UserThemes { get; }
+
+    /// <summary>One Markdown file for every note.</summary>
+    public string Notes { get; }
+
     public string Backups { get; }
     public string Cache { get; }
 

@@ -15,7 +15,7 @@ import { ui, type Toast, type Ui } from './ui';
 
 /** What to call an icon under the mouse. A widget has more to say than it can show. */
 function useNameOf(item: Item | null | undefined): string {
-  const kind = item?.widget, isClock = kind === 'clock';
+  const kind = item?.widget === 'notes' ? undefined : item?.widget, isClock = kind === 'clock';
   const reading = useStore((s) => (kind && !isClock ? s.system : null)), hours24 = useStore((s) => s.hours24), now = useNow(isClock);
   if (!kind) return item?.name ?? '';
   if (isClock) {

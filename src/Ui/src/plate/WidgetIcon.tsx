@@ -9,7 +9,7 @@ import './widget.css';
 export const WidgetIcon = ({ theme, item }: { theme: Theme; item: Item }) => (
   <Plate theme={theme}>
     <svg className="widget" viewBox="0 0 52 52">
-      {item.widget !== 'clock' ? <Gauge kind={item.widget!} /> : item.face === 'hands' ? <Hands /> : <Digits />}
+      {item.widget === 'notes' ? <Sheet /> : item.widget !== 'clock' ? <Gauge kind={item.widget!} /> : item.face === 'hands' ? <Hands /> : <Digits />}
     </svg>
   </Plate>
 );
@@ -32,7 +32,16 @@ function Hands() {
   );
 }
 
-const short: Record<Exclude<WidgetKind, 'clock'>, string> = { cpu: 'CPU', gpu: 'GPU', memory: 'RAM' };
+/** A written sheet with a folded corner. */
+const Sheet = () => (
+  <>
+    <path className="track sheet" d="M14 11.5a3 3 0 0 1 3-3h13.5l7.5 7.5v24.5a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3z" />
+    <path className="hand" d="M30.5 8.5V13a3 3 0 0 0 3 3H38" />
+    <path className="hand" d="M20 23.5h12M20 29.5h12M20 35.5h7" />
+  </>
+);
+
+const short: Record<Exclude<WidgetKind, 'clock' | 'notes'>, string> = { cpu: 'CPU', gpu: 'GPU', memory: 'RAM' };
 /** Three quarters of a circle, open at the bottom. */
 const ARC = 'M11.15 40.85a21 21 0 1 1 29.7 0';
 const BUSY = 85;

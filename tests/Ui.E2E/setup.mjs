@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { after, afterEach, before, beforeEach } from 'node:test';
 import { startBrowser, wait } from './page.mjs';
 
-export const address = 'http://localhost:5199/';
+export const address = `http://localhost:${process.env.DOCK_PORT ?? 5199}/`;
 export const WIDTH = 1300, HEIGHT = 680;
 export const app = (name) => ({ id: name.toLowerCase(), kind: 'app', name, target: `C:\\Apps\\${name}.exe` });
 export const folder = (name, ...apps) => ({ id: name.toLowerCase(), kind: 'folder', name, items: apps.map(app) });
@@ -23,7 +23,7 @@ export async function startServer() {
 /** Every test starts with: Alpha Beta Gamma [Tools: Hammer, Saw, Drill] Delta Epsilon */
 const standard = {
   theme: 'classic-red', edge: 'bottom', hover: 'pop', hoverScale: 1.2, hoverLight: 'look', animations: 1, showNames: true, plateSize: 52, gap: 10, edgeMargin: 40,
-  autoHide: false, showRunning: true, showSystemInfo: false, docks: null, dock: null,
+  autoHide: false, showRunning: true, showSystemInfo: false, docks: null, dock: null, desk: [], deskLocked: false,
   items: [app('Alpha'), app('Beta'), app('Gamma'), folder('Tools', 'Hammer', 'Saw', 'Drill'), app('Delta'), app('Epsilon')],
 };
 

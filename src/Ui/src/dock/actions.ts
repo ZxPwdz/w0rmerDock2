@@ -47,9 +47,12 @@ export function toggleWidget(kind: WidgetKind) {
   else saveItems([...items(), newWidget(kind)]);
 }
 
-/** A click on a widget: the clock changes its face, everything else has more to say in the Task Manager. */
+export const openNotes = () => void host.call('notes.open', {});
+
+/** A click on a widget: the clock changes its face, the notes open, and everything else has more to say in the Task Manager. */
 export function pressWidget({ id, widget, face }: Item) {
   if (widget === 'clock') change(id, { face: face === 'hands' ? undefined : 'hands' });
+  else if (widget === 'notes') openNotes();
   else void host.call('app.taskManager').then((problem) => { if (problem) showToast(problem); });
 }
 
