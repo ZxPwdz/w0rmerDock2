@@ -8,6 +8,8 @@ export interface Toast {
   id?: string;
   actions?: { label: string; act: () => void }[];
   seconds?: number;
+  /** Too important to be missed: the dock stays in front of other windows until it is read. */
+  raise?: boolean;
 }
 
 /** Where whatever is being dragged would land. "gap" is the slot held open for it. */
@@ -52,7 +54,7 @@ export const ui = createStore<Ui>({
   hovered: null, folder: null, live: null, naming: false, menu: null, popover: null, toast: null, drag: null, leaving: null, landed: null, near: true,
 });
 
-export const closeEverything = () => ui.set({ folder: null, naming: false, menu: null, popover: null });
+export const closeEverything = () => ui.set({ folder: null, naming: false, menu: null, popover: null, ...(ui.get().toast?.raise && { toast: null }) });
 
 /** Esc closes one thing at a time, starting with what lies on top. */
 export function closeTopmost() {

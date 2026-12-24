@@ -20,6 +20,8 @@
     <TieredPGO>false</TieredPGO>
     <!-- Line numbers in the log without extra files next to the program. -->
     <DebugType>embedded</DebugType>
+    <!-- And without telling where on whose PC it was built. -->
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\'))=w0rmerDock2\</PathMap>
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
   </PropertyGroup>
 

@@ -59,7 +59,7 @@ const freeId = (name: string) => {
 const answers: { [M in keyof Calls]?: (args: Exclude<Calls[M][0], void>) => Calls[M][1] | Promise<Calls[M][1]> } = {
   'init': () => ({
     config, themes: themes as never, missing: [], hotkeysTaken: [], autostart: false, paused: false,
-    running: [], folders: [], hours24: true,
+    running: [], folders: [], hours24: true, notice: query.get('notice') ?? undefined,
   }),
   'config.save': ({ patch }) => { Object.assign(config, patch); tell('config', { ...config }); },
   'icon.use': ({ path }) => ({ file: `library ${path}`, shape: 'free', pixels: 256 }), // the dev server knows this name

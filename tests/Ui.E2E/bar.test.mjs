@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { wait } from './page.mjs';
-import { HEIGHT, WIDTH, app, folder, useDock } from './setup.mjs';
+import { HEIGHT, WIDTH, address, app, folder, useDock } from './setup.mjs';
 
 const dock = useDock();
-const { areas, calls, centre, clickText, drag, emit, items, label, order, pickUp, setUp, still, text } = dock;
+const { areas, calls, centre, clickText, drag, emit, items, label, order, pickUp, setUp, shows, still, staysInside, text } = dock;
 
 test('hovering shows the name, and the window grows only while it does', async () => {
   const beta = await centre('beta');
@@ -119,6 +119,19 @@ test('the wave keeps the icon under the mouse there and lets none overlap', asyn
   assert.ok((await centre('gamma')).width > 90);
   for (let i = 1; i < boxes.length; i++) assert.ok(boxes[i][0] >= boxes[i - 1][1], `icon ${i} overlaps`);
   assert.ok(boxes.every((b) => Math.abs(b[2] - boxes[0][2]) < 1), 'all stand on the same line');
+});
+
+test('what the dock says at its first start is not hidden behind other windows', async () => {
+  await dock.page.go(`${address}?plain&notice=Welcome`);
+  await dock.page.eval('while (!document.querySelector(".toast")) await new Promise((r) => setTimeout(r, 20)); return 1');
+  await still();
+  assert.match(await text('.toast'), /^Welcome/);
+  assert.deepEqual((await calls('dock.raise')).at(-1), { on: true });
+  await staysInside('welcome');
+  await emit('dismiss', 'click');
+  await still();
+  assert.equal(await shows('.toast'), false);
+  assert.deepEqual((await calls('dock.raise')).at(-1), { on: false });
 });
 
 test('nothing went wrong behind the scenes', () => assert.deepEqual(dock.page.problems, []));

@@ -19,7 +19,7 @@ internal static class Program
 
         // "--data <folder>" runs a separate dock with its own settings, for trying things out.
         var at = Array.IndexOf(arguments, "--data");
-        var paths = new AppPaths(AppContext.BaseDirectory, at >= 0 && at + 1 < arguments.Length ? Path.GetFullPath(arguments[at + 1]) : null);
+        if (Settle(at >= 0 && at + 1 < arguments.Length ? Path.GetFullPath(arguments[at + 1]) : null) is not { } paths) return;
         Log.Open(paths.Log);
         Application.ThreadException += (_, e) => Log.Write($"Unexpected: {e.Exception}");
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write($"Fatal: {e.ExceptionObject}");
@@ -62,6 +62,29 @@ internal static class Program
         // window has had the keyboard, the web engine's part of that calls into a piece of Windows that is already gone.
         Win32.EndNow(Environment.ExitCode);
     }
+
+    /// <summary>Makes sure the dock can run from where it is. If it can't, this says why and what to do about it.</summary>
+    private static AppPaths? Settle(string? data)
+    {
+        var here = AppContext.BaseDirectory;
+        if (!File.Exists(Path.Combine(here, "ui", "index.html")))
+        {
+            Complain("Some of the files that belong to w0rmerDock are missing.\n\nIf you started it from inside the zip file, unpack the whole folder first and start it from there.");
+            return null;
+        }
+
+        try
+        {
+            return new AppPaths(here, data);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            Complain($"w0rmerDock keeps your settings next to the program, but Windows doesn't let it write there:\n\n{here}\n\nMove the folder to another place, such as Documents, and start it again.");
+            return null;
+        }
+    }
+
+    private static void Complain(string about) => MessageBox.Show(about, "w0rmerDock", MessageBoxButtons.OK, MessageBoxIcon.Error);
 
     private static bool Claim(Mutex only, int wait)
     {

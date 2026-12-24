@@ -73,7 +73,7 @@ export function Dock() {
 
   // ---- out of the way until it is needed --------------------------------------------------------------------------------
 
-  const holding = !!drag?.item, raised = holding || !!(folderId || menu || popover);
+  const holding = !!drag?.item, raised = holding || !!(folderId || menu || popover || toast?.raise);
   const { away, gone } = useAutoHide(config.autoHide, raised || !!drag || !!toast);
   useEffect(() => void host.call('dock.away', { on: gone }), [gone]);
 

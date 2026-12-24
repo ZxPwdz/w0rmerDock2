@@ -85,7 +85,7 @@ public sealed class DockApp : ApplicationContext
         try
         {
             _autostart.FollowMove();
-            if (_store.IsFirstRun && V1Importer.FindRunningInstall() is { } v1) await ImportAsync(v1);
+            if (_store.IsFirstRun) await SettleInAsync();
 
             // Without this the page flashes white before its transparent background applies.
             Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "00FFFFFF");
@@ -105,9 +105,11 @@ public sealed class DockApp : ApplicationContext
         catch (Exception ex)
         {
             Log.Write($"Could not start: {ex}");
-            MessageBox.Show(ex is WebView2RuntimeNotFoundException
-                ? "w0rmerDock needs the Microsoft Edge WebView2 Runtime, which this PC doesn't have. It is a free download from Microsoft."
-                : $"w0rmerDock could not start.\n\n{ex.Message}", "w0rmerDock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (ex is not WebView2RuntimeNotFoundException)
+                MessageBox.Show($"w0rmerDock could not start.\n\n{ex.Message}", "w0rmerDock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            else if (MessageBox.Show("w0rmerDock needs the Microsoft Edge WebView2 Runtime, which this PC doesn't have. It is free.\n\nOpen Microsoft's page to get it? Choose the \"x64\" one there, then start w0rmerDock again.",
+                         "w0rmerDock", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                Process.Start(new ProcessStartInfo("https://developer.microsoft.com/microsoft-edge/webview2/consumer/") { UseShellExecute = true })?.Dispose();
             ExitThread();
         }
     }
@@ -413,6 +415,21 @@ public sealed class DockApp : ApplicationContext
     }
 
     private string? WallpaperUrl => _wallpaper.Picture is null ? null : $"{ContentServer.Origin}/wallpaper?{_wallpaper.Version}";
+
+    // ---- the first start -----------------------------------------------------------------------------------------
+
+    /// <summary>Takes over the icons of a version 1 that is running, or says hello to somebody new.</summary>
+    private async Task SettleInAsync()
+    {
+        if (V1Importer.FindRunningInstall() is { } v1)
+        {
+            await ImportAsync(v1);
+            return;
+        }
+
+        _notice = "Welcome! Your dock lives on the desktop, behind your windows. Drop apps on it, and right-click it for looks, widgets and settings.";
+        _saveSoon.Start(); // so that this is said only once
+    }
 
     // ---- coming from version 1 -----------------------------------------------------------------------------------
 

@@ -4,6 +4,7 @@
 
 <h3>A dock for the Windows desktop. Every icon matches, every look is live.</h3>
 
+[![Download](https://img.shields.io/badge/Download-the_latest_version-ff2a2a?style=for-the-badge&labelColor=161b22)](https://github.com/ZxPwdz/w0rmerDock2/releases/latest)<br>
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10_%7C_11-ff2a2a?style=for-the-badge&labelColor=161b22)
 ![.NET 10](https://img.shields.io/badge/.NET-10-30363d?style=for-the-badge&labelColor=161b22&logo=dotnet&logoColor=a78bfa)
 ![React 19](https://img.shields.io/badge/React-19-30363d?style=for-the-badge&labelColor=161b22&logo=react&logoColor=61dafb)
@@ -152,6 +153,18 @@ nothing; one that moves rests while a window covers the dock.
 
 ## Get started
 
+1. Get the zip from the [latest release](https://github.com/ZxPwdz/w0rmerDock2/releases/latest).
+2. Right-click it, choose *Extract All…* and pick a place to keep it, such as Documents.
+3. Start `w0rmerDock2.exe` in the folder that comes out.
+
+There is nothing to install, and it begins with an empty dock. The first time, Windows may say that it protected your PC,
+because the program is not signed: click *More info*, then *Run anyway*.
+
+**A new version:** choose *Exit* in the dock's menu and unpack the new zip over the old folder. Everything you set up is in
+the folder `data`, which isn't in the zip and stays as it is. **Another PC:** copy the whole folder.
+
+### Build it yourself
+
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and
 [Node.js](https://nodejs.org) 22 or newer.
 
@@ -175,7 +188,7 @@ To keep the current state of your own dock in the repository, run this and commi
 .\save-settings.ps1
 ```
 
-Without a `settings` folder, a new build starts with an empty dock.
+Without a `settings` folder, a new build starts with an empty dock. The download never contains it.
 
 ## Everyday use
 
@@ -229,6 +242,9 @@ the dock. Restart the dock, or choose *Reload* in its tray menu, to see a file y
 
 `.\build.ps1` builds everything into `dist\w0rmerDock2`. A dock that is running from there is closed, updated and started
 again; its `data` folder is not touched. `.\build.ps1 -Test` runs the tests first, which takes about five minutes.
+
+`.\release.ps1` packs the download: with .NET in it, and with nothing of your own dock. For a new release, raise the version
+in `src/Host/W0rmerDock.csproj`, rewrite `docs/release-notes.md`, commit, push, and run `.\release.ps1 -Publish`.
 
 For work on the looks and the interface, use a normal browser, where every change shows up at once:
 
@@ -297,4 +313,4 @@ It borrows the icons and settings of the dock in `dist`, or the ones in `setting
 
 **For everyone**
 
-- [ ] An installer with updates, so it works out of the box
+- [ ] An installer, and updates that arrive by themselves

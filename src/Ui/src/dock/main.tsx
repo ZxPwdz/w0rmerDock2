@@ -7,4 +7,4 @@ await startStore();
 createRoot(document.getElementById('root')!).render(<Dock />);
 
 const { notice } = getState();
-if (notice) showToast(notice, { seconds: 15 });
+if (notice) showToast(notice, { seconds: 30, raise: true });
