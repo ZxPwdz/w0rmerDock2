@@ -123,7 +123,21 @@ public sealed class PictureTests : IDisposable
         var reading = info.Read();
         Assert.InRange(reading.Cpu, 0, 100);
         Assert.InRange(reading.Gpu ?? 0, 0, 100);
+        Assert.InRange(reading.Memory, 1, 100);
+        Assert.InRange(reading.MemoryUsed, 1, reading.MemoryTotal);
         Assert.True(reading.DriveFree > 0);
+
+        // Without the graphics load, which is by far the most work, a reading takes next to nothing.
+        using var light = new SystemInfo(graphics: false);
+        TestContext.Current.TestOutputHelper!.WriteLine($"{Cost(info):0.000} ms with the graphics load, {Cost(light):0.000} ms without");
+        Assert.Null(light.Read().Gpu);
+
+        static double Cost(SystemInfo info)
+        {
+            var before = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
+            for (var i = 0; i < 20; i++) info.Read();
+            return (System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - before).TotalMilliseconds / 20;
+        }
     }
 
     [Fact]

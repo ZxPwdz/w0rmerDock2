@@ -1,5 +1,6 @@
 // The controls every setting is made of. All of them are ordinary form elements, so they work from the keyboard too.
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useRecorder } from '../menu/recorder';
 
 export function Card({ title, children, note }: { title: string; children: ReactNode; note?: string }) {
   return (
@@ -84,6 +85,27 @@ export function Toggle({ label, hint, value, onChange }: { label: string; hint?:
   return (
     <Row label={label} hint={hint} htmlFor={id}>
       <input id={id} type="checkbox" role="switch" className="switch" checked={value} onChange={(e) => onChange(e.target.checked)} />
+    </Row>
+  );
+}
+
+function Listening({ onHotkey }: { onHotkey: (hotkey: string) => void }) {
+  const [shown] = useRecorder(onHotkey);
+  return shown?.problem ?? (shown?.text || 'Press the keys…');
+}
+
+/** A key combination. Click it, then press the new one. */
+export function Keys({ label, hint, value, onChange }: { label: string; hint?: string; value: string; onChange: (value: string) => void }) {
+  const [listening, setListening] = useState(false);
+  return (
+    <Row label={label} hint={hint}>
+      <span className="picture">
+        {value && !listening && <button className="link" aria-label={`${label}: none`} onClick={() => onChange('')}>None</button>}
+        <button className="button" aria-label={`${label}: ${listening ? 'listening' : value || 'none'}`} onClick={() => setListening(!listening)} onBlur={() => setListening(false)}
+          onKeyDown={(e) => { if (e.key === 'Escape') setListening(false); }}>
+          {listening ? <Listening onHotkey={(hotkey) => { onChange(hotkey); setListening(false); }} /> : value || 'Choose…'}
+        </button>
+      </span>
     </Row>
   );
 }

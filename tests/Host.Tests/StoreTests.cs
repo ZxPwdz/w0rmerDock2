@@ -18,7 +18,7 @@ public sealed class StoreTests : IDisposable
     public void Settings_come_back_exactly_including_ones_from_a_newer_version()
     {
         File.WriteAllText(_box.Paths.Config, """
-            { "version": 3, "theme": "neon-hud", "edge": "top", "autoHide": { "after": 2 },
+            { "version": 3, "theme": "neon-hud", "edge": "top", "sounds": { "volume": 2 },
               "items": [ { "id": "f", "kind": "folder", "name": "Games", "items": [ { "id": "a", "name": "Notepad++", "badge": 4 } ] } ] }
             """);
 
@@ -26,7 +26,7 @@ public sealed class StoreTests : IDisposable
         var saved = JsonNode.Parse(File.ReadAllText(_box.Paths.Config))!;
 
         Assert.Equal("top", (string)saved["edge"]!);
-        Assert.Equal(2, (int)saved["autoHide"]!["after"]!);
+        Assert.Equal(2, (int)saved["sounds"]!["volume"]!);
         Assert.Equal(4, (int)saved["items"]![0]!["items"]![0]!["badge"]!);
         Assert.Contains("Notepad++", File.ReadAllText(_box.Paths.Config));
     }

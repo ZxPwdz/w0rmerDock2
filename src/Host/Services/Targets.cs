@@ -6,11 +6,19 @@ using W0rmerDock.Windows;
 
 namespace W0rmerDock.Services;
 
+/// <summary>What a look at an app's target brought to light.</summary>
+/// <param name="IsFolder">It is a Windows folder, or a shortcut to one.</param>
+/// <param name="Program">What its windows can be recognised by. Null for documents, folders and addresses.</param>
+public sealed record Inspection(string Id, bool Missing, bool IsFolder = false, AppProgram? Program = null);
+
 /// <summary>Turning things into dock items, opening them, and noticing when they are gone.</summary>
-public sealed class Targets(AppPaths paths, IconService icons)
+public sealed partial class Targets(AppPaths paths, IconService icons)
 {
     private const string ShortcutFolder = "shortcuts";
     private readonly Lock _saving = new();
+
+    /// <summary>A process was started from the dock.</summary>
+    public event Action<uint>? Started;
 
     // ---- adding --------------------------------------------------------------------------------------------------
 
@@ -124,7 +132,8 @@ public sealed class Targets(AppPaths paths, IconService icons)
         try
         {
             ShellInterop.AllowSetForegroundWindow(-1); // or the new window may open behind the current one
-            Process.Start(start)?.Dispose();
+            using var process = Process.Start(start);
+            if (process is not null) Started?.Invoke((uint)process.Id);
             return null;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
@@ -150,32 +159,53 @@ public sealed class Targets(AppPaths paths, IconService icons)
 
     // ---- gone missing --------------------------------------------------------------------------------------------
 
-    public bool IsMissing(string? target)
+    public bool IsMissing(string? target) => Inspect(new DockItem { Target = target }).Missing;
+
+    /// <summary>Follows an app's target, through a shortcut if it is one, to what is really there.</summary>
+    public Inspection Inspect(DockItem app)
     {
-        if (string.IsNullOrWhiteSpace(target)) return true;
-        if (IsShellPlace(target) || IsAddress(target)) return false;
-        target = Locate(target);
-        if (!Exists(target)) return true;
-        if (!HasExtension(target, ".lnk")) return false;
-        try
+        if (string.IsNullOrWhiteSpace(app.Target)) return new(app.Id, Missing: true);
+        if (StoreId(app.Target) is { } store) return new(app.Id, Missing: false, Program: new AppProgram(null, StoreId: store));
+        if (IsShellPlace(app.Target) || IsAddress(app.Target)) return new(app.Id, Missing: false);
+
+        var (path, arguments) = (Locate(app.Target), "");
+        if (!Exists(path)) return new(app.Id, Missing: true);
+        if (HasExtension(path, ".lnk"))
         {
-            return ShellInterop.ReadShortcutTarget(target) is { Length: > 0 } real && !Exists(real);
+            try
+            {
+                (path, arguments) = ShellInterop.ReadShortcut(path);
+            }
+            catch (Exception ex) when (ex is IOException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+            {
+                return new(app.Id, Missing: false); // unreadable is not the same as gone; let Windows try to open it
+            }
+
+            if (path.Length == 0) return new(app.Id, Missing: false);
+            if (!Exists(path)) return new(app.Id, Missing: true);
         }
-        catch (Exception ex) when (ex is IOException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
-        {
-            return false; // unreadable is not the same as gone; let Windows try to open it
-        }
+
+        if (Directory.Exists(path)) return new(app.Id, Missing: false, IsFolder: true);
+        return new(app.Id, Missing: false, Program: HasExtension(path, ".exe") ? new AppProgram(Path.GetFullPath(path), HandsOverTo(arguments)) : null);
     }
 
     /// <summary>
-    /// Ids of apps whose target is gone. A sleeping network drive can take half a minute to answer, so anything that
-    /// is still unknown after the time limit counts as present.
+    /// Looks at all of them. A sleeping network drive can take half a minute to answer, so anything that is still unknown
+    /// after the time limit counts as present.
     /// </summary>
-    public async Task<List<string>> FindMissingAsync(IEnumerable<DockItem> apps, TimeSpan limit)
+    public async Task<List<Inspection>> InspectAsync(IEnumerable<DockItem> apps, TimeSpan limit)
     {
-        var checks = apps.Select(app => (app.Id, Check: ShellInterop.OnShellThread(() => IsMissing(app.Target)))).ToList();
-        await Task.WhenAny(Task.WhenAll(checks.Select(c => c.Check)), Task.Delay(limit));
-        return [.. checks.Where(c => c.Check is { IsCompletedSuccessfully: true, Result: true }).Select(c => c.Id)];
+        var looks = apps.Select(app => ShellInterop.OnShellThread(() => Inspect(app))).ToList();
+        await Task.WhenAny(Task.WhenAll(looks), Task.Delay(limit));
+        return [.. looks.Where(l => l.IsCompletedSuccessfully).Select(l => l.Result)];
+    }
+
+    /// <summary>The Windows folder behind an icon, or null if it is something else.</summary>
+    public string? FolderBehind(DockItem app)
+    {
+        var path = app.Target is null ? "" : Locate(app.Target);
+        if (HasExtension(path, ".lnk") && File.Exists(path)) path = ShellInterop.ReadShortcutTarget(path);
+        return Directory.Exists(path) ? path : null;
     }
 
     private static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
@@ -188,6 +218,17 @@ public sealed class Targets(AppPaths paths, IconService icons)
     /// <summary>Anything with a scheme that is not a drive letter: https:, steam:, mailto: and so on.</summary>
     internal static bool IsAddress(string target) =>
         target.IndexOf(':') > 1 && Uri.TryCreate(target, UriKind.Absolute, out var uri) && !uri.IsFile;
+
+    /// <summary>The id in "shell:AppsFolder\id", which is what an app from the Store has instead of a file.</summary>
+    internal static string? StoreId(string target) =>
+        target.StartsWith(ShellInterop.AppsFolder + @"\", StringComparison.OrdinalIgnoreCase) ? target[(ShellInterop.AppsFolder.Length + 1)..] : null;
+
+    /// <summary>Some programs are started by their updater: "Update.exe --processStart Discord.exe" means Discord.exe.</summary>
+    internal static string? HandsOverTo(string arguments) =>
+        ProcessStart().Match(arguments) is { Success: true } found ? Path.GetFileName(found.Groups[1].Value) : null;
+
+    [System.Text.RegularExpressions.GeneratedRegex("""--processStart(?:=|\s+)"?([^"]+?\.exe)""", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex ProcessStart();
 
     internal static Uri? WebAddress(string target) =>
         Uri.TryCreate(target, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" ? uri : null;

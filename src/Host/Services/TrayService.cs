@@ -6,8 +6,8 @@ namespace W0rmerDock.Services;
 /// <summary>What the tray menu shows and does. The app fills this in fresh each time the menu opens.</summary>
 public sealed record TrayState(
     DockConfig Config, IReadOnlyList<(string Id, string Name)> Looks, bool Autostart,
-    Action OpenStudio, Action AddApp, Action NewFolder, Action<string> UseLook, Action<DockEdge> UseEdge,
-    Action<DockLayer> UseLayer, Action<bool> ShowSystemInfo, Action<bool> SetAutostart,
+    Action OpenStudio, Action Search, Action AddApp, Action NewFolder, Action<string> UseDock, Action<string> UseLook, Action<DockEdge> UseEdge,
+    Action<DockLayer> UseLayer, Action<bool> AutoHide, Action<bool> ShowSystemInfo, Action<bool> SetAutostart,
     Action OpenData, Action Reload, Action Quit);
 
 public sealed class TrayService : IDisposable
@@ -39,11 +39,21 @@ public sealed class TrayService : IDisposable
 
         var onTop = s.Config.Layer == DockLayer.Top;
         _menu.Items.AddRange([
-            studio, looks, new ToolStripSeparator(),
+            studio, Item("Search…", s.Search), looks]);
+        if (s.Config.Docks is { Count: > 1 } all)
+        {
+            var docks = new ToolStripMenuItem("Docks");
+            foreach (var dock in all) docks.DropDownItems.Add(Item(dock.Name, () => s.UseDock(dock.Id), dock.Id == s.Config.Dock));
+            _menu.Items.Add(docks);
+        }
+
+        _menu.Items.AddRange([
+            new ToolStripSeparator(),
             Item("Add app…", s.AddApp),
             Item("New folder", s.NewFolder), new ToolStripSeparator(),
             position,
             Item("Always on top", () => s.UseLayer(onTop ? DockLayer.Desktop : DockLayer.Top), onTop),
+            Item("Hide until needed", () => s.AutoHide(!s.Config.AutoHide), s.Config.AutoHide),
             Item("Show system info", () => s.ShowSystemInfo(!s.Config.ShowSystemInfo), s.Config.ShowSystemInfo),
             Item("Start with Windows", () => s.SetAutostart(!s.Autostart), s.Autostart), new ToolStripSeparator(),
             Item("Open data folder", s.OpenData),

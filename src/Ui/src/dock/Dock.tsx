@@ -1,17 +1,18 @@
 import { AnimatePresence } from 'motion/react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { host } from '../bridge/host';
 import { FolderPanel } from '../folders/FolderPanel';
 import { MenuCard } from '../menu/MenuCard';
 import { PopoverCard } from '../menu/PopoverCard';
-import type { Item } from '../model/config';
+import { opensPanel, type Item } from '../model/config';
 import { themeOf, useStore, useWorn } from '../model/store';
 import { edgeAt, themeStyle } from '../plate/Plate';
 import { Front } from '../surface/Front';
 import { Surface, type SurfaceHandle } from '../surface/Surface';
 import { reach } from '../theme/theme';
-import { addApps, addFolder, open, resize } from './actions';
+import { addApps, addFolder, lookAgain, nextDock, open, openDock, openFile, pressWidget, resize, toggleFolder, toggleSearch } from './actions';
 import { setArea, setBar } from './areas';
+import { comeBack, mouseIsGone, mouseIsHere, useAutoHide } from './autohide';
 import { DragControl } from './drag';
 import { BarEngine, LIFT } from './engine';
 import { Label, Leaving, SystemInfo, ToastCard } from './Extras';
@@ -25,21 +26,23 @@ import './dock.css';
 const LABEL_ROOM = { side: 130, above: 40 };
 /** How far the light around an icon reaches out of it, as a share of its size. See plate/light.css. */
 const LIGHT = 0.46;
-/** How far the mouse wheel turns for one step in size, in the pixels a page would scroll. */
-const WHEEL_STEP = 30;
+/** How far the mouse wheel turns for one step in size, and to get to the next dock, in the pixels a page would scroll. */
+const WHEEL_STEP = 30, DOCK_STEP = 90;
+/** Height of the line that a hidden dock leaves at the edge of the screen, its glow included. */
+const EDGE_LINE = 10;
 
 export function Dock() {
   const config = useStore((s) => s.config);
   const theme = useWorn(useStore(themeOf));
-  const missing = useStore((s) => s.missing);
-  const folderId = ui.use((s) => s.folder), drag = ui.use((s) => s.drag);
+  const missing = useStore((s) => s.missing), running = useStore((s) => s.running);
+  const folderId = ui.use((s) => s.folder), live = ui.use((s) => s.live), drag = ui.use((s) => s.drag);
   const menu = ui.use((s) => s.menu), popover = ui.use((s) => s.popover);
   const toast = ui.use((s) => s.toast), leaving = ui.use((s) => s.leaving);
   const hovering = ui.use((s) => s.hovered !== null);
   const room = useRoom();
   const { edge, hover, hoverScale } = config;
 
-  const geometry = useMemo(() => measure(config, theme, { folder: folderId, drag }, room), [config, theme, folderId, drag, room]);
+  const geometry = useMemo(() => measure(config, theme, { folder: folderId, live, drag }, room), [config, theme, folderId, live, drag, room]);
   const { bar, slots, folder, panel, cells } = geometry;
 
   // ---- things that move -----------------------------------------------------------------------------------------------
@@ -50,14 +53,16 @@ export function Dock() {
     surface.current?.guide(hovered);
     front.current!.style.transform = `translate(${body.x.toFixed(1)}px, ${body.y}px)`;
   }));
-  const [dragging] = useState(() => new DragControl(engine, (item) => click(item)));
+  const [dragging] = useState(() => new DragControl(engine, (item, e) => click(item, e.shiftKey)));
 
-  const click = (item: Item) => {
+  const click = (item: Item, another: boolean) => {
+    if (item.picture) return void openFile(item);
     engine.hop(item.id);
     const at = engine.rectOf(item.id); // null for an icon inside a folder
     if (at) surface.current?.send(at.x + at.width / 2);
-    if (item.kind === 'folder') return ui.set({ folder: ui.get().folder === item.id ? null : item.id, naming: false, landed: null });
-    void open(item.id);
+    if (item.kind === 'widget') return pressWidget(item);
+    if (opensPanel(item) && at) return void toggleFolder(item);
+    void open(item.id, false, another);
     ui.set({ folder: null, naming: false });
   };
 
@@ -66,14 +71,23 @@ export function Dock() {
   // Always in the same order in the page, whatever their order on the bar, so that no element is ever taken out and put back.
   const tiles = [...slots.filter((s) => s !== null), ...(drag?.item ? [drag.item] : [])].sort((a, b) => (a.id < b.id ? -1 : 1));
 
+  // ---- out of the way until it is needed --------------------------------------------------------------------------------
+
+  const holding = !!drag?.item, raised = holding || !!(folderId || menu || popover);
+  const { away, gone } = useAutoHide(config.autoHide, raised || !!drag || !!toast);
+  useEffect(() => void host.call('dock.away', { on: gone }), [gone]);
+
   // ---- where the window has to exist ------------------------------------------------------------------------------------
 
   const extra = hoverScale - 1, scale = scaleOf(bar.size);
-  const atRest = expand(bar.bar, reach(theme, scale));
+  const shape = expand(bar.bar, reach(theme, scale));
+  const line = { x: bar.bar.x, y: edge === 'bottom' ? room.height - EDGE_LINE : 0, width: bar.bar.width, height: EDGE_LINE };
+  // A dock that hides reaches down to its line, so that the mouse finds no gap on the way from one to the other.
+  const atRest = gone ? line : config.autoHide ? union(shape, line) : shape;
   const lastBar = useRef(atRest);
   useLayoutEffect(() => {
-    setBar(bar.bar);
-    setArea('bar', union(lastBar.current, atRest)); // both, until the bar has finished growing or shrinking
+    setBar(gone ? line : bar.bar);
+    setArea('bar', gone ? atRest : union(lastBar.current, atRest)); // both, until the bar has finished growing or shrinking
     lastBar.current = atRest;
     return engine.whenStill(() => setArea('bar', atRest));
   }, [atRest.x, atRest.y, atRest.width, atRest.height]);
@@ -88,7 +102,6 @@ export function Dock() {
     }));
   }, [hovering, bar, hover, extra, edge, theme]);
 
-  const holding = !!drag?.item;
   useLayoutEffect(() => {
     if (holding) setArea('drag', { x: 0, y: 0, ...room });
     else return engine.whenStill(() => setArea('drag', null));
@@ -96,15 +109,24 @@ export function Dock() {
 
   // ---- in front, and with the keyboard, only while needed ---------------------------------------------------------------
 
-  const raised = holding || !!(folder || menu || popover);
   useEffect(() => void host.call('dock.raise', { on: raised }), [raised]);
   const typing = ui.use((s) => s.naming || s.popover !== null);
   useEffect(() => void host.call('dock.keyboard', { on: typing }), [typing]);
 
+  // A real Windows folder is watched for as long as it is open. One that opens right after another takes its place by itself.
+  const watching = useRef(false), showsLive = live !== null;
+  useEffect(() => {
+    if (watching.current && !showsLive) void host.call('live.close');
+    watching.current = showsLive;
+  }, [showsLive]);
+  useEffect(() => { if (live && live.id !== folderId) ui.set({ live: null }); }, [live, folderId]);
+
   useEffect(() => {
     host.on('drag', (d) => dragging.outside(d));
     host.on('drop', (d) => dragging.dropped(d.items));
-    host.on('command', (c) => (c === 'addApp' ? void addApps() : addFolder()));
+    host.on('command', (c) => (c === 'addApp' ? void addApps() : c === 'search' ? toggleSearch() : addFolder()));
+    host.on('useDock', openDock);
+    host.on('live', () => void lookAgain());
     host.on('toast', (text) => { if (text) showToast(text, { seconds: 10 }); });
     // Windows catches Esc while the dock has no keyboard focus; hand it on as if it had been typed here.
     host.on('dismiss', (how) => {
@@ -118,11 +140,13 @@ export function Dock() {
     });
     let turned = 0; // a mouse wheel turns 100 at a time, a touchpad reports many small steps
     addEventListener('wheel', (e) => {
-      if (!e.ctrlKey || !e.deltaY) return;
+      const by = e.deltaY || e.deltaX; // with Shift it counts as sideways
+      if (!by || !(e.ctrlKey || (e.shiftKey && !(e.target as Element).closest('.panel, .floating')))) return;
       e.preventDefault();
-      turned = turned * e.deltaY > 0 ? turned + e.deltaY : e.deltaY;
-      if (Math.abs(turned) < WHEEL_STEP) return;
-      resize(turned < 0 ? 'larger' : 'smaller');
+      turned = turned * by > 0 ? turned + by : by;
+      if (Math.abs(turned) < (e.ctrlKey ? WHEEL_STEP : DOCK_STEP)) return;
+      if (e.ctrlKey) resize(turned < 0 ? 'larger' : 'smaller');
+      else nextDock(turned < 0 ? -1 : 1);
       turned = 0;
     }, { passive: false });
   }, []);
@@ -149,7 +173,10 @@ export function Dock() {
   };
 
   const point = (e: React.PointerEvent | null) => {
-    if (drag) return;
+    if (!config.autoHide) { /* it has nowhere to go */ }
+    else if (e) mouseIsHere(away);
+    else mouseIsGone();
+    if (drag || away) return;
     const at = e && { x: e.clientX, y: e.clientY };
     const covered = !!e && !!(e.target as Element).closest('.floating, .panel');
     surface.current?.point(at && !covered && contains(bar.bar, at) ? at : null);
@@ -159,48 +186,56 @@ export function Dock() {
   };
 
   const press = (e: React.PointerEvent) => {
+    if (away) return comeBack();
     const target = e.target as Element;
     if (target.closest('.floating')) return;
     const found = itemAt(e);
     if (menu || popover) ui.set({ menu: null, popover: null });
     if (folder && !found && !target.closest('.panel')) ui.set({ folder: null, naming: false });
-    if (e.button !== 0 || !found) return;
+    if (!found) return;
     const { item, rect } = found;
-    dragging.down(item, { x: e.clientX, y: e.clientY }, { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 });
+    if (e.button === 1 && item.kind === 'app' && !item.live) return click(item, true); // like the wheel on a taskbar button
+    if (e.button !== 0) return;
+    dragging.down(item, { x: e.clientX, y: e.clientY }, { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }, !!item.picture);
   };
 
   const showMenu = (e: React.MouseEvent) => {
     e.preventDefault();
     const target = e.target as Element;
-    if (target.closest('.floating') || drag) return;
+    if (target.closest('.floating') || drag || away) return;
     const found = itemAt(e), here = { x: e.clientX, y: e.clientY, width: 0, height: 0 };
     ui.set({ hovered: null, popover: null });
     engine.point(null, null);
-    if (found) ui.set({ menu: { kind: found.item.kind, id: found.item.id, anchor: found.rect } });
-    else if (folder && target.closest('.panel')) ui.set({ menu: { kind: 'folder', id: folder.id, anchor: here } });
+    if (found) ui.set({ menu: { kind: found.item.picture ? 'file' : found.item.kind, id: found.item.id, anchor: found.rect } });
+    else if (folder && target.closest('.panel')) ui.set({ menu: { kind: folder.kind, id: folder.id, anchor: here } });
     else if (contains(bar.bar, here)) ui.set({ menu: { kind: 'bar', anchor: here } });
   };
 
   const onto = drag?.over.kind === 'onto' && drag.over.ready ? drag.over.id : null;
   const placeOf = (item: Item) => (slotX(bar, slots.indexOf(item)) - bar.bar.x) / bar.bar.width;
+  const isRunning = (item: Item) => (item.kind === 'folder' ? !!item.items?.some((i) => running.includes(i.id)) : running.includes(item.id));
+  const slide = edge === 'bottom' ? room.height - shape.y : -shape.y - shape.height;
   return (
-    <div className="dock" style={themeStyle(theme)} data-edge={edge} data-dragging={holding || undefined} data-calm={config.animations === 0 || undefined}
+    <div className="dock" style={{ ...themeStyle(theme), '--k': scale, '--away': `${slide}px` } as CSSProperties} data-edge={edge} data-dragging={holding || undefined} data-calm={config.animations === 0 || undefined}
       onPointerMove={point} onPointerLeave={() => point(null)} onPointerDown={press} onContextMenu={showMenu}>
-      <Surface theme={theme} body={bar.bar} size={bar.size} handle={surface} moves />
-      <div ref={front} className="front"><Front theme={theme} size={bar.size} height={bar.bar.height} /></div>
-      {config.showSystemInfo && <SystemInfo bar={bar.bar} edge={edge} />}
-      {!slots.length && (
-        <p className="empty" style={{ left: bar.bar.x, top: bar.bar.y, width: bar.bar.width, height: bar.bar.height }}>Drop apps, files or folders here</p>
-      )}
-      {tiles.map((item) => (
-        <Tile key={item.id} item={item} theme={theme} size={bar.size} edge={edgeAt(theme, placeOf(item))} engine={engine} missing={missing.includes(item.id)}
-          held={drag?.item?.id === item.id} entering={onto !== null && drag?.item?.id === item.id} ready={onto === item.id} open={folderId === item.id} />
-      ))}
-      <Label engine={engine} />
+      {config.autoHide && <i className="edge-line" data-shown={away || undefined} style={{ left: line.x, width: line.width }} />}
+      <div className="bar-layer" data-away={away || undefined} data-gone={gone || undefined}>
+        <Surface theme={theme} body={bar.bar} size={bar.size} handle={surface} moves hidden={gone} />
+        <div ref={front} className="front"><Front theme={theme} size={bar.size} height={bar.bar.height} /></div>
+        {config.showSystemInfo && !gone && <SystemInfo bar={bar.bar} edge={edge} />}
+        {!slots.length && (
+          <p className="empty" style={{ left: bar.bar.x, top: bar.bar.y, width: bar.bar.width, height: bar.bar.height }}>Drop apps, files or folders here</p>
+        )}
+        {tiles.map((item) => (
+          <Tile key={item.id} item={item} theme={theme} size={bar.size} edge={edgeAt(theme, placeOf(item))} engine={engine} missing={missing.includes(item.id)}
+            held={drag?.item?.id === item.id} entering={onto !== null && drag?.item?.id === item.id} ready={onto === item.id} open={folderId === item.id} running={isRunning(item)} />
+        ))}
+        <Label engine={engine} />
+      </div>
       {leaving && <Leaving key={leaving.item.id} leaving={leaving} theme={theme} />}
       <AnimatePresence>
         {folder && panel && (
-          <FolderPanel key={folder.id} folder={folder} panel={panel} cells={cells} theme={theme} edge={edge} size={config.plateSize} missing={missing}
+          <FolderPanel key={folder.id} folder={folder} panel={panel} cells={cells} theme={theme} edge={edge} size={config.plateSize} missing={missing} running={running}
             from={{ x: slotX(bar, slots.indexOf(folder)), y: edge === 'bottom' ? bar.bar.y : bar.bar.y + bar.bar.height }} />
         )}
       </AnimatePresence>

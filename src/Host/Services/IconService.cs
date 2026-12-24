@@ -104,7 +104,7 @@ public sealed class IconService(AppPaths paths)
     /// Cuts away the empty border and centres what is left on a square, never enlarging it. The shape tells the page
     /// how big to draw it: a full square looks larger than a circle of the same width. Null if nothing is visible.
     /// </summary>
-    internal static (Bitmap Image, string Shape)? Trim(Bitmap source)
+    internal static (Bitmap Image, string Shape)? Trim(Bitmap source, int most = Size)
     {
         using var readable = new Bitmap(source.Width, source.Height, PixelFormat.Format32bppPArgb);
         using (var g = Graphics.FromImage(readable))
@@ -116,7 +116,7 @@ public sealed class IconService(AppPaths paths)
         if (Measure(readable) is not { } found) return null;
         var (box, filled) = found;
         var side = Math.Max(box.Width, box.Height);
-        var size = Math.Min(Size, side);
+        var size = Math.Min(most, side);
         var scale = (double)size / side;
         var target = new Bitmap(size, size, PixelFormat.Format32bppPArgb);
 
@@ -202,6 +202,51 @@ public sealed class IconService(AppPaths paths)
         if (right < 0) return null;
         var box = Rectangle.FromLTRB(left, top, right + 1, bottom + 1);
         return (box, (double)solid / (box.Width * box.Height));
+    }
+
+    // ---- small ones for lists ------------------------------------------------------------------------------------
+
+    private const int SmallSize = 128, MostKept = 400;
+    private readonly SemaphoreSlim _few = new(3); // Windows takes its time for these, and a folder wants sixty at once
+    private readonly Dictionary<string, byte[]> _small = [];
+
+    /// <summary>
+    /// The icon of an app, file or folder as a PNG, for the search and for folders that show a real one. Photos and films
+    /// show what is in them. Kept in memory only.
+    /// </summary>
+    public async Task<byte[]?> SmallAsync(string target)
+    {
+        var key = Targets.IsShellPlace(target) ? target : $"{target}|{System.IO.File.GetLastWriteTimeUtc(target).Ticks}";
+        lock (_small) if (_small.TryGetValue(key, out var kept)) return kept;
+        await _few.WaitAsync();
+        try
+        {
+            var picture = await ShellInterop.OnShellThread(() =>
+            {
+                using var icon = ShellInterop.LoadIcon(target, SmallSize, preview: true);
+                if (icon is null) return null;
+                using var inner = SmallIconInFrame(icon);
+                if (Trim(inner ?? icon, SmallSize) is not { } trimmed) return null;
+                using (trimmed.Image)
+                {
+                    using var buffer = new MemoryStream();
+                    trimmed.Image.Save(buffer, ImageFormat.Png);
+                    return buffer.ToArray();
+                }
+            });
+            if (picture is null) return null;
+            lock (_small)
+            {
+                if (_small.Count >= MostKept) _small.Clear();
+                _small[key] = picture;
+            }
+
+            return picture;
+        }
+        finally
+        {
+            _few.Release();
+        }
     }
 
     // ---- the icon library ----------------------------------------------------------------------------------------

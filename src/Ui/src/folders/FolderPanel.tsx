@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
 import { useMemo, useRef } from 'react';
+import { host } from '../bridge/host';
 import { change } from '../dock/actions';
 import { useArea } from '../dock/areas';
 import { expand, union, type Geometry } from '../dock/geometry';
@@ -25,9 +26,10 @@ interface Props {
   edge: Edge;
   size: number;
   missing: string[];
+  running: string[];
 }
 
-export function FolderPanel({ folder, panel, cells, from, theme, edge, size, missing }: Props) {
+export function FolderPanel({ folder, panel, cells, from, theme, edge, size, missing, running }: Props) {
   const look = useMemo(() => panelLook(theme), [theme]);
   const naming = ui.use((s) => s.naming);
   const landed = ui.use((s) => s.landed);
@@ -53,6 +55,11 @@ export function FolderPanel({ folder, panel, cells, from, theme, edge, size, mis
           {naming
             ? <NameField value={folder.name} onDone={(name) => { if (name) change(folder.id, { name }); ui.set({ naming: false }); }} />
             : <button className="panel-name" title="Rename" onClick={() => ui.set({ naming: true })}>{folder.name}</button>}
+          {folder.live && !naming && (
+            <button className="panel-more" title="Open in Explorer" aria-label="Open in Explorer" onClick={() => { void host.call('item.open', { id: folder.id }); ui.set({ folder: null }); }}>
+              <svg viewBox="0 0 16 16"><path d="M6.5 3.5H3.5v9h9v-3M9 3h4v4M13 3 7.5 8.5" /></svg>
+            </button>
+          )}
         </div>
         <div ref={scroller} className="panel-grid" data-scrolls={panel.scrolls || undefined}
           style={{ left: panel.grid.x - rect.x, width: panel.columns * cell.width + (panel.scrolls ? 12 : 0), height: panel.visible }}>
@@ -65,7 +72,7 @@ export function FolderPanel({ folder, panel, cells, from, theme, edge, size, mis
                 place['--from-y'] = `${landed.y - panel.grid.y - size / 2 - 6 + (scroller.current?.scrollTop ?? 0)}px`;
               }
               return (
-                <div key={item.id} className="cell" data-id={item.id} data-missing={missing.includes(item.id) || undefined}
+                <div key={item.id} className="cell" data-id={item.id} data-missing={missing.includes(item.id) || undefined} data-running={running.includes(item.id) || undefined}
                   data-landed={landed?.id === item.id || undefined} data-still={dragging || undefined}
                   style={{ width: cell.width, height: cell.height, ...place }}>
                   <div className="cell-icon" style={{ width: size, height: size }}><Light kind={theme.hoverLight} /><ItemIcon theme={theme} item={item} /></div>
@@ -74,7 +81,7 @@ export function FolderPanel({ folder, panel, cells, from, theme, edge, size, mis
               );
             })}
           </div>
-          {!cells.length && <p className="panel-empty">Drag apps here</p>}
+          {!cells.length && <p className="panel-empty">{folder.live ? 'Nothing in here' : 'Drag apps here'}</p>}
         </div>
       </div>
       {/* keeps the layer's size, and with it the picture's sharpness, independent of what is inside */}

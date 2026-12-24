@@ -2,7 +2,7 @@ import type { LibraryIcon } from '../bridge/host';
 
 export interface IconGroup { title: string; icons: LibraryIcon[] }
 
-const simple = (text: string) => text.toLowerCase().replaceAll(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export const simple = (text: string) => text.toLowerCase().replaceAll(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /** Words worth looking for in an app's name: "Visual Studio Code" gives visual, studio and code. */
 const wordsOf = (name: string) => simple(name).split(' ').filter((w) => w.length > 2);

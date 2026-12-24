@@ -30,6 +30,15 @@ public sealed class DockConfig
     public bool ShowNames { get; set; } = true;
     public bool ShowSystemInfo { get; set; }
 
+    /// <summary>Slides away while it is not needed. It is in front of other windows then, or it could never be called back.</summary>
+    public bool AutoHide { get; set; }
+
+    /// <summary>A dot under every app with an open window, and a click brings that to the front.</summary>
+    public bool ShowRunning { get; set; } = true;
+
+    /// <summary>Opens the search from anywhere. Empty for none.</summary>
+    public string SearchHotkey { get; set; } = "Ctrl+Alt+D";
+
     /// <summary>How strong and fast everything moves that moves by itself: 1 is as the look was made, 0 a still picture.</summary>
     public double Animations { get; set; } = 1;
 
@@ -41,18 +50,41 @@ public sealed class DockConfig
 
     public List<DockItem> Items { get; set; } = [];
 
+    /// <summary>The docks to switch between, once there is more than one, and which of them "Items" and "Theme" belong to.</summary>
+    public List<DockPage>? Docks { get; set; }
+
+    public string? Dock { get; set; }
+
     /// <summary>Settings written by a newer version survive a round trip through this one.</summary>
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 
-    /// <summary>Every app on the dock, whether it sits on the bar or inside a folder.</summary>
-    [JsonIgnore] public IEnumerable<DockItem> Apps => Items.SelectMany(i => i.IsFolder ? i.Items ?? [] : [i]);
+    /// <summary>Every app on the dock, whether it sits on the bar or inside a folder, those on the other docks included.</summary>
+    [JsonIgnore] public IEnumerable<DockItem> Apps =>
+        AppsIn(Items).Concat((Docks ?? []).Where(d => d.Id != Dock).SelectMany(d => AppsIn(d.Items ?? [])));
+
+    private static IEnumerable<DockItem> AppsIn(IEnumerable<DockItem> items) =>
+        items.SelectMany(i => i.Kind switch { "folder" => i.Items ?? [], "app" => [i], _ => (IEnumerable<DockItem>)[] });
+
+    /// <summary>What the widgets on the bar measure.</summary>
+    [JsonIgnore] public IEnumerable<string> Widgets => Items.Where(i => i.Kind == "widget").Select(i => i.Widget ?? "");
+}
+
+/// <summary>One of several docks. The one in use has its icons and look in DockConfig; the others keep them here.</summary>
+public sealed class DockPage
+{
+    public string Id { get; set; } = DockItem.NewId();
+    public string Name { get; set; } = "";
+    public string? Theme { get; set; }
+    public List<DockItem>? Items { get; set; }
+
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 }
 
 public sealed class DockItem
 {
     public string Id { get; set; } = NewId();
 
-    /// <summary>"app" or "folder".</summary>
+    /// <summary>"app", "folder" or "widget".</summary>
     public string Kind { get; set; } = "app";
 
     public string Name { get; set; } = "";
@@ -72,9 +104,13 @@ public sealed class DockItem
     /// <summary>What a folder holds, in order.</summary>
     public List<DockItem>? Items { get; set; }
 
-    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
+    /// <summary>The target is a Windows folder, and a click shows what is in it instead of opening Explorer.</summary>
+    public bool? Live { get; set; }
 
-    [JsonIgnore] public bool IsFolder => Kind == "folder";
+    /// <summary>"clock", "cpu", "gpu" or "memory".</summary>
+    public string? Widget { get; set; }
+
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 
     public static string NewId() => Guid.NewGuid().ToString("N")[..10];
 }

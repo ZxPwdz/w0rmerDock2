@@ -52,9 +52,10 @@ async function connect(address) {
       for (let i = 1; i <= steps; i++) { at = { x: from.x + ((x - from.x) * i) / steps, y: from.y + ((y - from.y) * i) / steps }; await mouse('mouseMoved'); if (steps > 1) await wait(12); }
     },
     leave: () => send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: -10, y: -10, buttons: 0 }),
-    down: async (button = 'left') => { held = button === 'right' ? 2 : 1; await mouse('mousePressed', { button, clickCount: 1 }); },
-    up: async (button = 'left') => { held = 0; await mouse('mouseReleased', { button, clickCount: 1 }); },
-    click: async (x, y, button = 'left') => { await page.move(x, y); await page.down(button); await page.up(button); },
+    /** "modifiers": 1 is Alt, 2 is Ctrl, 8 is Shift. */
+    down: async (button = 'left', modifiers = 0) => { held = { left: 1, right: 2, middle: 4 }[button]; await mouse('mousePressed', { button, clickCount: 1, modifiers }); },
+    up: async (button = 'left', modifiers = 0) => { held = 0; await mouse('mouseReleased', { button, clickCount: 1, modifiers }); },
+    click: async (x, y, button = 'left', modifiers = 0) => { await page.move(x, y); await page.down(button, modifiers); await page.up(button, modifiers); },
     key: async (key, code = key, keyCode = 0, modifiers = 0) => {
       const e = { key, code, windowsVirtualKeyCode: keyCode, modifiers };
       await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...e });

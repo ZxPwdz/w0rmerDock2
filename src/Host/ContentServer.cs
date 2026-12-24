@@ -9,7 +9,7 @@ namespace W0rmerDock;
 /// </summary>
 public sealed class ContentServer(
     CoreWebView2Environment environment, AppPaths paths, ThemeStore themes, IconService icons, WallpaperService wallpaper,
-    Func<IReadOnlyList<string>> libraryFolders)
+    StartMenu startMenu, LiveFolder live, Func<IReadOnlyList<string>> libraryFolders)
 {
     public const string Origin = "https://dock.local";
     private const int ThumbnailSize = 96;
@@ -46,7 +46,7 @@ public sealed class ContentServer(
         Found? found = null;
         try
         {
-            if (address.GetLeftPart(UriPartial.Authority) == Origin) found = await Task.Run(() => Find(address));
+            if (address.GetLeftPart(UriPartial.Authority) == Origin) found = await Task.Run(() => FindAsync(address));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -59,13 +59,15 @@ public sealed class ContentServer(
                 $"Content-Type: {found.Type}\r\nCache-Control: {(found.KeepForever ? "max-age=31536000, immutable" : "no-cache")}");
     }
 
-    private Found? Find(Uri address)
+    private async Task<Found?> FindAsync(Uri address)
     {
         var parts = address.AbsolutePath.Trim('/').Split('/').Select(Uri.UnescapeDataString).ToArray();
         return parts switch
         {
             ["icons", var name] => FromFile(Path.Combine(paths.Icons, Path.GetFileName(name)), keep: true),
             ["library"] => Thumbnail(Uri.UnescapeDataString(address.Query.TrimStart('?'))),
+            ["apps"] when Uri.UnescapeDataString(address.Query.TrimStart('?')) is var app && startMenu.Knows(app) => await SmallAsync(app),
+            ["live", _, var name] when live.Find(name) is { } file => await SmallAsync(file),
             ["wallpaper"] => wallpaper.Picture is { } picture ? new Found(picture, "image/jpeg", KeepForever: true) : null,
             ["themes", var id, var name] => themes.PictureFile(id, name) is { } file ? FromFile(file, keep: false) : null,
             _ => FromUi(parts),
@@ -77,6 +79,9 @@ public sealed class ContentServer(
         libraryFolders().Any(folder => Targets.IsInside(path, folder)) && icons.Thumbnail(path, ThumbnailSize) is { } picture
             ? new Found(picture, "image/png", KeepForever: true)
             : null;
+
+    private async Task<Found?> SmallAsync(string target) =>
+        await icons.SmallAsync(target) is { } picture ? new Found(picture, "image/png", KeepForever: false) : null;
 
     private Found? FromUi(string[] parts)
     {

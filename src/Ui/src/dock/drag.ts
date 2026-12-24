@@ -4,7 +4,7 @@ import { folderOf, insertItems, mergeItems, moveItem, type Item, type Place } fr
 import { getState, saveItems, wornBy } from '../model/store';
 import { remove } from './actions';
 import type { BarEngine } from './engine';
-import { contains, expand, measure, type Geometry, type Point } from './geometry';
+import { contains, expand, goesIntoFolders, measure, type Geometry, type Point } from './geometry';
 import { targetOnBar } from './layout';
 import { currentRoom } from './room';
 import { showToast, ui, type Over, type Ui } from './ui';
@@ -17,24 +17,25 @@ const now = (): Geometry => measure(getState().config, wornBy(getState()), ui.ge
 
 /** Moves icons with the mouse, and makes room for files coming in from other programs. */
 export class DragControl {
-  private press: { item: Item; start: Point; grip: Point } | null = null;
+  private press: { item: Item; start: Point; grip: Point; stays: boolean } | null = null;
   private timers: number[] = [];
   private opened: string | null = null; // a folder that opened because something hovered over it
 
-  constructor(private readonly engine: BarEngine, private readonly onClick: (item: Item) => void) {}
+  constructor(private readonly engine: BarEngine, private readonly onClick: (item: Item, e: PointerEvent) => void) {}
 
-  /** The button went down on an icon. What follows is a click or a drag. */
-  down(item: Item, at: Point, centre: Point) {
-    this.press = { item, start: at, grip: { x: centre.x - at.x, y: centre.y - at.y } };
+  /** The button went down on an icon. What follows is a click or, unless it "stays" where it is, a drag. */
+  down(item: Item, at: Point, centre: Point, stays = false) {
+    this.press = { item, start: at, grip: { x: centre.x - at.x, y: centre.y - at.y }, stays };
     addEventListener('pointermove', this.onMove);
     addEventListener('pointerup', this.onUp);
     addEventListener('pointercancel', this.cancel);
   }
 
   private readonly onMove = (e: PointerEvent) => {
-    const { item, start, grip } = this.press!, at = { x: e.clientX, y: e.clientY };
+    const { item, start, grip, stays } = this.press!, at = { x: e.clientX, y: e.clientY };
     if (!ui.get().drag) {
       if (Math.hypot(at.x - start.x, at.y - start.y) < START) return;
+      if (stays) return this.forget();
       this.begin(item);
     }
     this.engine.hold(item.id, { x: at.x + grip.x, y: at.y + grip.y });
@@ -45,7 +46,7 @@ export class DragControl {
     const { item, grip } = this.press!, over = ui.get().drag?.over;
     this.forget();
     if (over) this.finish(item, over, { x: e.clientX + grip.x, y: e.clientY + grip.y });
-    else this.onClick(item);
+    else this.onClick(item, e);
   };
 
   /** Esc: everything goes back to where it was. */
@@ -79,10 +80,10 @@ export class DragControl {
   private begin(item: Item) {
     const { cells, slots } = now(), cell = cells.findIndex((c) => c?.id === item.id);
     const over: Over = cell >= 0 ? { kind: 'panel', gap: cell } : { kind: 'bar', gap: slots.findIndex((s) => s?.id === item.id) };
-    const { folder } = ui.get();
+    const { folder, live } = ui.get();
     this.engine.point(null, null); // the mouse now points at places, not at icons
     ui.set({
-      drag: { item, over }, folder: folder === item.id ? null : folder,
+      drag: { item, over }, folder: folder === item.id || live ? null : folder,
       hovered: null, naming: false, menu: null, popover: null, toast: null, landed: null,
     });
   }
@@ -100,8 +101,8 @@ export class DragControl {
   }
 
   private find(item: Item | null, at: Point, before: Over | undefined): Over {
-    const { bar, slots, panel, cells } = now();
-    if (panel && item?.kind !== 'folder' && contains(expand(panel.rect, 8), at)) {
+    const { bar, slots, folder, panel, cells } = now();
+    if (panel && !folder!.live && goesIntoFolders(item) && contains(expand(panel.rect, 8), at)) {
       const scrolled = document.querySelector('.panel-grid')?.scrollTop ?? 0;
       return { kind: 'panel', gap: cellAt(panel, at, scrolled, cells.filter(Boolean).length) };
     }
@@ -110,8 +111,9 @@ export class DragControl {
     let target = targetOnBar(bar, gap, at);
     if (target.kind === 'onto') {
       const icon = slots.filter((s) => s !== null)[target.index];
-      // Apps go into folders or make one together. A folder goes into nothing, and files only into folders.
-      if (icon.kind === 'folder' ? item?.kind !== 'folder' : item?.kind === 'app') {
+      // Apps go into folders or make one together. Folders and widgets go into nothing, files only into folders, and
+      // nothing goes into a Windows folder: that would have to move the program itself.
+      if (icon.kind === 'folder' ? goesIntoFolders(item) : icon.kind === 'app' && !icon.live && item?.kind === 'app') {
         const ready = icon.kind === 'folder' || (before?.kind === 'onto' && before.id === icon.id && before.ready);
         return { kind: 'onto', id: icon.id, gap, ready };
       }

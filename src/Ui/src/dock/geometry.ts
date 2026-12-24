@@ -1,10 +1,10 @@
 // Works out from the settings and what is being dragged where everything belongs. The page draws from it and the drag
 // code aims with it, so the two can never disagree.
 import { layoutPanel, type PanelLayout } from '../folders/panelLayout';
-import type { Config, Edge, Item } from '../model/config';
+import { opensPanel, type Config, type Edge, type Item } from '../model/config';
 import { reach, type Theme } from '../theme/theme';
 import { layoutBar, slotX, type BarLayout, type Rect } from './layout';
-import type { Drag } from './ui';
+import type { Ui } from './ui';
 
 export interface Room { width: number; height: number }
 export interface Point { x: number; y: number }
@@ -19,27 +19,30 @@ export interface Geometry {
   cells: (Item | null)[];
 }
 
-const withGap = (list: Item[], drag: Drag | null, gap: number | null): (Item | null)[] => {
+const withGap = (list: Item[], drag: Ui['drag'], gap: number | null): (Item | null)[] => {
   const rest = drag?.item ? list.filter((i) => i.id !== drag.item!.id) : list;
   return gap === null ? rest : [...rest.slice(0, gap), null, ...rest.slice(gap)];
 };
 
-export function measure(config: Config, theme: Theme, view: { folder: string | null; drag: Drag | null }, room: Room): Geometry {
+export function measure(config: Config, theme: Theme, view: Pick<Ui, 'folder' | 'drag'> & Partial<Pick<Ui, 'live'>>, room: Room): Geometry {
   const { drag } = view, over = drag?.over;
   const slots = withGap(config.items, drag, over?.kind === 'bar' || over?.kind === 'onto' ? over.gap : null);
   const bar = layoutBar(slots.length, config, theme, { ...room, side: reach(theme).side });
-  const folder = config.items.find((i) => i.kind === 'folder' && i.id === view.folder) ?? null;
+  const folder = config.items.find((i) => opensPanel(i) && i.id === view.folder) ?? null;
   if (!folder) return { bar, slots, folder, panel: null, cells: [] };
 
-  const inside = folder.items ?? [], cells = withGap(inside, drag, over?.kind === 'panel' ? over.gap : null);
+  const inside = (folder.live ? view.live?.id === folder.id && view.live.files : folder.items) || [], cells = withGap(inside, drag, over?.kind === 'panel' ? over.gap : null);
   // Room for what is being dragged from the start. If the panel grew only once it is reached, its rows would move away
   // under the mouse.
-  const coming = drag && drag.item?.kind !== 'folder' && !inside.some((i) => i.id === drag.item?.id) ? 1 : 0;
+  const coming = drag && !folder.live && goesIntoFolders(drag.item) && !inside.some((i) => i.id === drag.item?.id) ? 1 : 0;
   const panel = layoutPanel(inside.length, inside.length + coming, {
     bar: bar.bar, anchor: slotX(bar, slots.indexOf(folder)), size: config.plateSize, edge: config.edge, room,
   });
   return { bar, slots, folder, panel, cells };
 }
+
+/** Folders take apps, and files from other programs (null while they are dragged in). */
+export const goesIntoFolders = (item: Item | null) => !item || item.kind === 'app';
 
 export const contains = (r: Rect, p: Point) => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
 

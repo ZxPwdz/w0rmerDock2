@@ -31,6 +31,15 @@ describe('what stands where', () => {
     expect(drag({ kind: 'panel', gap: 0 })).toEqual(drag({ kind: 'away' }));
   });
 
+  it('shows what is in a Windows folder, and holds no gap there for anything', () => {
+    const downloads: Item = { ...app('d'), live: true }, withIt = { ...config, items: [app('a'), downloads] };
+    const live = { id: 'd', files: ['1', '2', '3', '4'].map(app) };
+    expect(ids(measure(withIt, defaults, { folder: 'd', live, drag: null }, room).cells)).toBe('1234');
+    expect(ids(measure(withIt, defaults, { folder: 'd', live: { ...live, id: 'other' }, drag: null }, room).cells)).toBe('');
+    const rows = (drag: { item: Item; over: Over } | null) => measure(withIt, defaults, { folder: 'd', live, drag }, room).panel!.rect;
+    expect(rows({ item: app('a'), over: { kind: 'bar', gap: 0 } })).toEqual(rows(null));
+  });
+
   it('closes the gap when the icon is far away', () => {
     const g = measure(config, defaults, { folder: null, drag: { item: config.items[1], over: { kind: 'away' } } }, room);
     expect(ids(g.slots)).toBe('afc');

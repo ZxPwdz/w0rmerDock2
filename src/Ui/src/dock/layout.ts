@@ -23,7 +23,8 @@ export const LARGEST = 96;
 
 /** How large a dock with icons of this size is, compared to how it was designed. */
 export const scaleOf = (size: number) => size / DESIGN_SIZE;
-const EMPTY_WIDTH = 330;
+/** An empty dock has room for a hint instead of icons, and is never shorter than this. */
+const HINT = 236, SHORTEST = 330;
 
 /** v1 drew its skins 113 pixels tall behind 52 pixel icons, and that much wider than the row of icons. */
 export const SKIN_HEIGHT = 113 / DESIGN_SIZE;
@@ -53,7 +54,7 @@ export function layoutBar(count: number, setup: Setup, look: Look, room: { width
   const size = shrink === 1 ? setup.plateSize : Math.floor(setup.plateSize * shrink);
 
   const pad = padding(size);
-  const width = Math.round(count ? rowOf(size) + 2 * pad.x : EMPTY_WIDTH);
+  const width = Math.round(count ? rowOf(size) + 2 * pad.x : Math.max(SHORTEST, HINT + 2 * pad.x));
   const height = Math.round(size + 2 * pad.y);
   const x = Math.round((room.width - width) / 2);
   const y = setup.edge === 'top' ? setup.edgeMargin : room.height - setup.edgeMargin - height;

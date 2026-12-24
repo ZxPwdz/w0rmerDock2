@@ -11,6 +11,9 @@ const from = query.has('plain') ? '?plain' : '';
 const [config, themes] = await Promise.all([get<Config>(`/dev/config${from}`), get<Record<string, unknown>[]>(`/dev/themes${from}`)]);
 config.hoverLight ??= 'look';
 config.animations ??= 1;
+config.autoHide ??= false;
+config.showRunning ??= true;
+config.searchHotkey ??= 'Ctrl+Alt+D';
 if (query.has('theme')) config.theme = query.get('theme')!;
 if (query.has('hover')) config.hover = query.get('hover') as Config['hover'];
 if (query.has('edge')) config.edge = query.get('edge') as Config['edge'];
@@ -56,10 +59,15 @@ const freeId = (name: string) => {
 const answers: { [M in keyof Calls]?: (args: Exclude<Calls[M][0], void>) => Calls[M][1] | Promise<Calls[M][1]> } = {
   'init': () => ({
     config, themes: themes as never, missing: [], hotkeysTaken: [], autostart: false, paused: false,
+    running: [], folders: [], hours24: true,
   }),
   'config.save': ({ patch }) => { Object.assign(config, patch); tell('config', { ...config }); },
   'icon.use': ({ path }) => ({ file: `library ${path}`, shape: 'free', pixels: 256 }), // the dev server knows this name
   'library.list': () => get<LibraryIcon[]>('/dev/library'),
+  'apps.list': ({ store }) => (store ? ['Calculator', 'Paint 3D'] : ['Character Map', 'Media Player', 'Paint', 'Snipping Tool', 'WordPad']).map((name) => ({ name, target: `C:\\Start\\${name}.lnk` })),
+  'apps.add': ({ name, target }) => ({ id: name.toLowerCase(), kind: 'app', name, target }),
+  'live.list': () => ({ files: ['Holiday.jpg', 'Invoice.pdf', 'Setup.exe', 'Pictures'].map((name, i) => ({ name, folder: name === 'Pictures', changed: `2026-01-0${9 - i}T12:00:00Z` })), more: 0 }),
+  'live.add': ({ name }) => ({ id: name.toLowerCase(), kind: 'app', name, target: `C:\\Downloads\\${name}` }),
   'theme.preview': ({ theme }) => tell('preview', theme),
   'theme.save': ({ theme }) => {
     const at = themes.findIndex((t) => t.id === theme.id && !t.builtIn);

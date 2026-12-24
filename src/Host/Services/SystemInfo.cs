@@ -5,14 +5,18 @@ using W0rmerDock.Native;
 namespace W0rmerDock.Services;
 
 /// <param name="Cpu">Percent.</param>
-/// <param name="Gpu">Percent, or null if this PC does not report it.</param>
+/// <param name="Gpu">Percent, or null if this PC does not report it or nobody wants to know.</param>
+/// <param name="Memory">Percent.</param>
+/// <param name="MemoryUsed">Bytes.</param>
+/// <param name="MemoryTotal">Bytes.</param>
 /// <param name="DriveFree">Free bytes on the Windows drive.</param>
-public sealed record SystemReading(int Cpu, int? Gpu, long DriveFree);
+public sealed record SystemReading(int Cpu, int? Gpu, int Memory, long MemoryUsed, long MemoryTotal, long DriveFree);
 
 /// <summary>
-/// The three read-outs v1 had. It loaded a hardware monitoring library with a kernel driver for them; Windows can
-/// answer the same questions on its own. Only created while the read-outs are switched on.
+/// The read-outs v1 had, and memory. v1 loaded a hardware monitoring library with a kernel driver for them; Windows can
+/// answer the same questions on its own. Only created while something on the dock shows them.
 /// </summary>
+/// <remarks>The graphics load takes more work than all the rest, so it is only read if asked for.</remarks>
 public sealed class SystemInfo : IDisposable
 {
     private readonly string _drive = Path.GetPathRoot(Environment.SystemDirectory)!;
@@ -20,12 +24,15 @@ public sealed class SystemInfo : IDisposable
     private readonly IntPtr _gpu;
     private (ulong Idle, ulong Total) _before = Times();
 
-    public SystemInfo()
+    public SystemInfo(bool graphics = true)
     {
-        if (PdhOpenQuery(null, IntPtr.Zero, out _query) != 0) return;
+        Graphics = graphics;
+        if (!graphics || PdhOpenQuery(null, IntPtr.Zero, out _query) != 0) return;
         if (PdhAddEnglishCounter(_query, @"\GPU Engine(*)\Utilization Percentage", IntPtr.Zero, out _gpu) != 0) _gpu = IntPtr.Zero;
         PdhCollectQueryData(_query);
     }
+
+    public bool Graphics { get; }
 
     public SystemReading Read()
     {
@@ -33,7 +40,10 @@ public sealed class SystemInfo : IDisposable
         double total = now.Total - _before.Total;
         var cpu = total <= 0 ? 0 : 100 * (1 - (now.Idle - _before.Idle) / total);
         _before = now;
-        return new SystemReading((int)Math.Round(Math.Clamp(cpu, 0, 100)), ReadGpu(), new DriveInfo(_drive).AvailableFreeSpace);
+        var memory = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
+        GlobalMemoryStatusEx(ref memory);
+        return new SystemReading((int)Math.Round(Math.Clamp(cpu, 0, 100)), ReadGpu(), (int)memory.dwMemoryLoad,
+            (long)(memory.ullTotalPhys - memory.ullAvailPhys), (long)memory.ullTotalPhys, new DriveInfo(_drive).AvailableFreeSpace);
     }
 
     private static (ulong Idle, ulong Total) Times()
@@ -89,6 +99,16 @@ public sealed class SystemInfo : IDisposable
         public uint Status;
         public double Value;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MEMORYSTATUSEX
+    {
+        public uint dwLength, dwMemoryLoad;
+        public ulong ullTotalPhys, ullAvailPhys, ullTotalPageFile, ullAvailPageFile, ullTotalVirtual, ullAvailVirtual, ullAvailExtendedVirtual;
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX status);
 
     [DllImport("kernel32.dll")]
     private static extern bool GetSystemTimes(out FILETIME idle, out FILETIME kernel, out FILETIME user);

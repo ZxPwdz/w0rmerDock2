@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { app, useDock } from './setup.mjs';
 
 const dock = useDock();
-const { areas, calls, centre, clickText, setUp, shows, still, text } = dock;
+const { areas, calls, centre, clickText, menu, setUp, shows, still, text } = dock;
 
 const tile = (id) => dock.page.eval(`
   const tile = document.querySelector('.dock [data-id="${id}"]'), light = tile.querySelector('.light'), r = tile.querySelector('.plate').getBoundingClientRect();
@@ -13,14 +13,6 @@ const tile = (id) => dock.page.eval(`
 const patches = async () => (await calls('config.save')).map(({ patch }) => patch);
 const size = () => dock.page.eval('hostConfig.plateSize');
 const barSize = async () => (await areas()).bar.slice(2);
-
-/** Opens the menu of the bar itself, at its left end, and a page of it. */
-async function menu(name) {
-  const [x, y, , height] = (await areas()).bar;
-  await dock.page.click(x + 6, y + height / 2, 'right');
-  await still();
-  if (name) await clickText('.menu button', name);
-}
 
 async function hover(id) {
   const { x, y } = await centre(id);

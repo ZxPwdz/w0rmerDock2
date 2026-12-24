@@ -1,9 +1,13 @@
 // What the right-click menus offer. The components only draw this.
 import { host } from '../bridge/host';
-import { addApps, addFolder, animate, change, dissolve, fix, item, open, remove, resize, takeOut } from '../dock/actions';
+import {
+  addApps, addFile, addFolder, addWindowsFolder, animate, askDockName, change, deleteDock, dissolve, fix, hideAway, item, MORE, newDock, open, openDock, openFile,
+  pressWidget, remove, resize, takeOut, toggleFolder, toggleSearch, toggleWidget,
+} from '../dock/actions';
 import { scaleOf, type Rect } from '../dock/layout';
 import { ui, type Menu, type Popover } from '../dock/ui';
-import { folderOf, hoverModes } from '../model/config';
+import { folderOf, hoverModes, widgets } from '../model/config';
+import { dockInUse, docksOf } from '../model/docks';
 import { getState, saveConfig, setState } from '../model/store';
 import { hoverLights, lookGroups, type Theme } from '../theme/theme';
 
@@ -31,9 +35,14 @@ const popover = (kind: Popover['kind'], id: string, anchor: Rect) => () => ui.se
 function forApp(id: string, anchor: Rect): Entry[] {
   const app = item(id);
   if (!app) return [];
-  const missing = getState().missing.includes(id), inFolder = folderOf(getState().config.items, id);
+  const { config, folders } = getState(), missing = getState().missing.includes(id), inFolder = folderOf(config.items, id);
+  const running = config.showRunning && getState().running.includes(id);
   return [
-    ...(missing ? [{ label: 'Find it again…', act: () => void fix(id), strong: true }] : [{ label: 'Open', act: () => void open(id), strong: true }]),
+    ...(missing ? [{ label: 'Find it again…', act: () => void fix(id), strong: true }]
+      : app.live ? [{ label: 'Open', act: () => void toggleFolder(app), strong: true }, { label: 'Open in Explorer', act: () => void open(id) }]
+      : running ? [{ label: 'Bring to the front', act: () => void open(id), strong: true }, { label: 'Open another', hint: 'Shift + click', act: () => void open(id, false, true) }]
+      : [{ label: 'Open', act: () => void open(id), strong: true }]),
+    ...(!inFolder && folders.includes(id) ? [{ label: 'Show contents on the dock', checked: app.live, act: () => change(id, { live: app.live ? undefined : true }) }] : []),
     ...(canElevate(app.target) && !missing ? [{ label: 'Run as administrator', act: () => void open(id, true) }] : []),
     ...(isOnDisk(app.target) && !missing ? [{ label: 'Show in Explorer', act: () => void host.call('item.reveal', { id }) }] : []),
     'line',
@@ -43,6 +52,31 @@ function forApp(id: string, anchor: Rect): Entry[] {
     'line',
     ...(inFolder ? [{ label: 'Take out of folder', act: () => takeOut(id) }] : []),
     { label: 'Remove', danger: true, act: () => remove(id, anchor) },
+  ];
+}
+
+function forWidget(id: string, anchor: Rect): Entry[] {
+  const widget = item(id);
+  if (!widget) return [];
+  const hands = widget.face === 'hands';
+  return [
+    ...(widget.widget === 'clock'
+      ? [{ label: 'Digits', checked: !hands, act: () => change(id, { face: undefined }) }, { label: 'Hands', checked: hands, act: () => change(id, { face: 'hands' }) }]
+      : [{ label: 'Open the Task Manager', act: () => pressWidget(widget), strong: true }]),
+    'line',
+    { label: 'Remove', danger: true, act: () => remove(id, anchor) },
+  ];
+}
+
+function forFile(id: string): Entry[] {
+  const file = ui.get().live?.files.find((f) => f.id === id);
+  if (!file) return [];
+  if (id === MORE) return [{ label: 'Open in Explorer', act: () => void openFile(file), strong: true }];
+  return [
+    { label: 'Open', act: () => void openFile(file), strong: true },
+    { label: 'Show in Explorer', act: () => void host.call('live.reveal', { name: file.name }) },
+    'line',
+    { label: 'Add to the dock', act: () => void addFile(file) },
   ];
 }
 
@@ -109,19 +143,40 @@ const hover = (): Entry[] => {
 };
 
 function position(): Entry[] {
-  const { edge, layer } = getState().config;
+  const { edge, layer, autoHide } = getState().config, put = (layer: 'desktop' | 'top') => () => { saveConfig({ layer }); hideAway(false); };
   return [
     { label: 'Bottom of the screen', checked: edge === 'bottom', act: () => saveConfig({ edge: 'bottom' }) },
     { label: 'Top of the screen', checked: edge === 'top', act: () => saveConfig({ edge: 'top' }) },
     'line',
-    { label: 'On the desktop, behind windows', checked: layer === 'desktop', act: () => saveConfig({ layer: 'desktop' }) },
-    { label: 'Always on top', checked: layer === 'top', act: () => saveConfig({ layer: 'top' }) },
+    { label: 'On the desktop, behind windows', checked: !autoHide && layer === 'desktop', act: put('desktop') },
+    { label: 'Always on top', checked: !autoHide && layer === 'top', act: put('top') },
+    { label: 'Hidden until needed', checked: autoHide, act: () => hideAway(true) },
+  ];
+}
+
+const addWidget = (): Entry[] => widgets.map(([kind, label]) =>
+  ({ label, stay: true, checked: getState().config.items.some((i) => i.widget === kind), act: () => toggleWidget(kind) }));
+
+function docks(): Entry[] {
+  const { config } = getState(), all = docksOf(config), { id } = dockInUse(config);
+  return [
+    ...all.map((dock) => ({ label: dock.name, checked: dock.id === id, act: () => openDock(dock.id) })),
+    'line',
+    { label: 'New dock…', act: () => newDock(false) },
+    { label: 'Copy this dock…', act: () => newDock(true) },
+    { label: 'Rename this dock…', act: () => askDockName() },
+    ...(all.length > 1 ? [{ label: 'Delete this dock', danger: true, act: deleteDock }] : []),
   ];
 }
 
 const forBar = (): Entry[] => [
   { label: 'Add app…', act: () => void addApps() },
+  { label: 'Add a Windows folder…', act: () => void addWindowsFolder() },
+  { label: 'Add a widget', more: addWidget },
   { label: 'New folder', act: addFolder },
+  'line',
+  { label: 'Search…', hint: getState().config.searchHotkey, act: toggleSearch },
+  { label: 'Docks', more: docks },
   'line',
   { label: 'Looks', more: looks },
   { label: 'Style Studio…', act: () => void host.call('studio.open') },
@@ -134,5 +189,9 @@ const forBar = (): Entry[] => [
   { label: 'Exit', act: () => void host.call('app.quit') },
 ];
 
-export const entriesFor = (menu: Menu): Entry[] =>
-  menu.kind === 'app' ? forApp(menu.id, menu.anchor) : menu.kind === 'folder' ? forFolder(menu.id, menu.anchor) : forBar();
+export function entriesFor(menu: Menu): Entry[] {
+  if (menu.kind === 'app') return forApp(menu.id, menu.anchor);
+  if (menu.kind === 'folder') return forFolder(menu.id, menu.anchor);
+  if (menu.kind === 'widget') return forWidget(menu.id, menu.anchor);
+  return menu.kind === 'file' ? forFile(menu.id) : forBar();
+}

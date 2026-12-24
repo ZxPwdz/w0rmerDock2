@@ -12,6 +12,29 @@ html, body, #root { overflow: hidden; }
 
 .tile, .empty, .leaving, .system, .label, .floating { position: absolute; }
 
+/* ---- the bar, and where it hides ---- */
+
+/* No layer of its own while it stands still, or an icon could not be dragged over an open folder. */
+.bar-layer { position: absolute; inset: 0; transition: transform .26s cubic-bezier(.35, 0, .2, 1); }
+.bar-layer[data-away] { transform: translateY(var(--away)); }
+.bar-layer[data-gone] { visibility: hidden; }
+
+/* All that is left of a hidden dock. It stands still, so it costs nothing. */
+.edge-line {
+  position: absolute;
+  bottom: 0;
+  height: 10px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  mask: linear-gradient(to top, #000 3px, rgb(0 0 0 / .42) 3px, transparent), linear-gradient(90deg, transparent, #000 14% 86%, transparent);
+  mask-composite: intersect;
+  opacity: 0;
+  transition: opacity .25s;
+}
+.edge-line[data-shown] { opacity: 1; }
+.dock[data-edge="top"] .edge-line { bottom: auto; top: 0; scale: 1 -1; }
+
+@media (prefers-reduced-motion: reduce) { .bar-layer { transition: none; } }
+
 /* ---- icons ---- */
 
 .tile { left: 0; top: 0; }
@@ -41,18 +64,21 @@ html, body, #root { overflow: hidden; }
 .tile[data-ready] .tile-face { transform: scale(.86); }
 @keyframes arm { from { inset: 2px; opacity: 0; } }
 
-.tile[data-open]::after {
+/* A dot for an app with a window open, a line under a folder that is open. Both keep to the size of the icons. */
+:is(.tile[data-running], .tile[data-open], .cell[data-running] .cell-icon)::after {
   content: '';
   position: absolute;
-  left: 32%;
-  right: 32%;
-  bottom: -9px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--accent);
-  box-shadow: 0 0 8px var(--accent);
+  left: 50%;
+  bottom: calc(-9px * var(--k));
+  width: max(4px, 5px * var(--k));
+  height: max(4px, 5px * var(--k));
+  translate: -50% 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--edge) 55%, #fff);
+  box-shadow: 0 0 5px 1px var(--edge);
 }
-.dock[data-edge="top"] .tile[data-open]::after { bottom: auto; top: -9px; }
+.tile[data-open]::after { width: 36%; height: 3px; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.dock[data-edge="top"] .tile::after { bottom: auto; top: calc(-9px * var(--k)); }
 
 /* Its program is gone. */
 :is(.tile, .cell)[data-missing] .plate-icon { filter: grayscale(1) brightness(.62); }
@@ -214,3 +240,26 @@ kbd {
 .toast span { max-width: 460px; margin-right: 8px; }
 .toast button { padding: 5px 11px; border: 0; border-radius: 6px; background: none; color: color-mix(in srgb, var(--accent) 60%, #fff); font-weight: 600; white-space: nowrap; }
 .toast button:hover { background: rgb(255 255 255 / .11); }
+
+/* ---- the search ---- */
+
+.search { display: flex; flex-direction: column; width: 440px; padding: 8px; }
+.search[data-up] { flex-direction: column-reverse; } /* the field stays where it is, and what it finds rises above it */
+.search .field { width: 100%; padding: 10px 14px; border-radius: 8px; font-size: 16px; }
+.search ul { display: flex; flex-direction: inherit; margin: 0; padding: 0; list-style: none; }
+.search ul:not(:empty) { padding: 6px 0; }
+.search li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 42px;
+  padding: 0 8px 0 10px;
+  border-radius: 7px;
+}
+.search li[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 26%, rgb(255 255 255 / .06)); }
+.search li img, .search li i { flex: none; width: 28px; height: 28px; object-fit: contain; }
+.search li b { overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.search li small { flex: 1; overflow: hidden; color: rgb(255 255 255 / .5); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.search li .button { padding: 3px 9px; font-size: 12px; opacity: 0; }
+.search li[aria-selected="true"] .button { opacity: 1; }
+.search p { margin: 0; padding: 12px 14px; color: rgb(255 255 255 / .55); }

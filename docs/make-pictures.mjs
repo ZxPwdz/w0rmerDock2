@@ -16,7 +16,7 @@ const WIDTH = 1000, SHARP = 2;
 /** Opens the dock (or Style Studio) with nothing behind it, so that a picture can have round corners. */
 async function open(browser, width, height, path = '', sharp = SHARP) {
   const page = await browser.open('about:blank');
-  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${stopwatch})()` });
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${stopwatch})(); ${tenOhEight}` });
   await page.go(address + path);
   await page.size(width, height, sharp);
   await page.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
@@ -63,6 +63,12 @@ const icons = (page, names, more = {}) => page.eval(`
   const items = ${JSON.stringify(names)}.map((n) => Array.isArray(n) ? { id: n[0], kind: 'folder', name: n[0], items: n.slice(1).map(app).filter(Boolean) } : app(n)).filter(Boolean);
   emitHost('config', { edge: 'bottom', hover: 'pop', hoverScale: 1.2, animations: 1, hoverLight: 'look', showNames: true, showSystemInfo: false, plateSize: 52, gap: 10, items, ...${JSON.stringify(more)} });
   return items.length`);
+
+/** Little instruments for the bar, and what they show in the pictures. */
+const widget = (widget, face) => ({ id: widget + (face ?? ''), kind: 'widget', name: widget, widget, ...(face && { face }) });
+const readings = { cpu: 23, gpu: 61, memory: 48, memoryUsed: 7.7 * 2 ** 30, memoryTotal: 16 * 2 ** 30, driveFree: 2 ** 37 };
+/** It is always eight minutes past ten there. */
+const tenOhEight = 'Date = class extends Date { constructor(...at) { super(...(at.length ? at : [2026, 0, 5, 10, 8])); } }';
 
 const picture = async (page, clip) =>
   Buffer.from((await page.send('Page.captureScreenshot', { format: 'webp', quality: 93, ...(clip && { clip: { scale: 1, ...clip } }) })).data, 'base64');
@@ -264,6 +270,42 @@ const pictures = {
     await page.leave();
     await ready(page);
     save('folder', await picture(page));
+  },
+
+  /** Dots under the apps that are open, widgets, and the search at work. */
+  async search(browser) {
+    const page = await open(browser, WIDTH, 440);
+    await desktop(page, 'cursex-crimson');
+    await icons(page, ['This PC', 'Brave', 'Discord', 'Steam', ['Workshop', 'Video2MP3', 'Notepad++', 'x32dbg', 'MobaXterm'], 'Premiere', 'Visual Studio Code'], { theme: 'cursex-crimson', edgeMargin: 34 });
+    await page.eval(`
+      emitHost('config', { items: [...hostConfig.items, ...${JSON.stringify([widget('clock'), widget('cpu'), widget('gpu')])}] });
+      emitHost('system', ${JSON.stringify(readings)});
+      emitHost('state', { running: hostConfig.items.filter((i) => ['Brave', 'Discord', 'Visual Studio Code'].includes(i.name)).map((i) => i.id) });
+      hostAnswers['apps.list'] = ({ store }) => (store ? [] : ['Topaz Video AI', 'Photoshop']).map((name) => ({ name, target: name + '.lnk' }));
+      emitHost('command', 'search');
+      return 1`);
+    await ready(page);
+    await page.type('vi');
+    await ready(page);
+    save('search', await picture(page));
+  },
+
+  /** The widgets in the colours of four looks. */
+  async widgets(browser) {
+    const width = 500, height = 150, looks = ['neon-hud', 'liquid-glass-ice', 'titanium', 'cursex-crimson'], cells = [];
+    const page = await open(browser, width, height);
+    await page.eval(`document.getElementById('desktop').style.borderRadius = 0; emitHost('system', ${JSON.stringify(readings)}); return 1`);
+    for (const id of looks) {
+      await desktop(page, id);
+      await icons(page, [], { theme: id, edgeMargin: Math.round((height - 52 - 2 * (look(id).padY ?? 23)) / 2),
+        items: [widget('clock'), widget('clock', 'hands'), widget('cpu'), widget('gpu'), widget('memory')] });
+      await ready(page, 900);
+      cells.push((await page.send('Page.captureScreenshot', { format: 'png' })).data);
+    }
+    const mixer = await browser.open('about:blank');
+    save('widgets', await mix(mixer, 2 * width * SHARP, 2 * height * SHARP, 0.93, cells, `
+      c.beginPath(); c.roundRect(0, 0, canvas.width, canvas.height, ${16 * SHARP}); c.clip();
+      images.forEach((picture, i) => c.drawImage(picture, (i % 2) * ${width * SHARP}, Math.floor(i / 2) * ${height * SHARP}));`));
   },
 
   /** Style Studio above a dock that wears the look being made: the one the README explains. */

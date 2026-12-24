@@ -31,14 +31,15 @@ public sealed class DockWindowTests
     {
         await dock.Page!.ExecuteScriptAsync("heard = []; addEventListener('wheel', (e) => heard.push(`${e.ctrlKey ? 'Ctrl ' : ''}${e.deltaY < 0 ? 'up' : 'down'}`))");
         var at = dock.PointToScreen(new Point(60, 40));
+        var heard = "[]";
         foreach (var (turn, keys) in new[] { (120, 8), (-120, 8), (-120, 0) }) // 8: Ctrl
         {
+            var before = heard;
             UiThread.SendMessage(dock.Handle, Win32.WM_MOUSEWHEEL, (turn << 16) | keys, (at.Y << 16) | (at.X & 0xFFFF));
-            await Task.Delay(150);
+            // One after the other: the web engine adds up what arrives before it has drawn again.
+            for (var i = 0; i < 100 && heard == before; i++, await Task.Delay(50)) heard = await dock.Page.ExecuteScriptAsync("heard");
         }
 
-        var heard = "";
-        for (var i = 0; i < 60 && heard.Count(c => c == ',') < 2; i++, await Task.Delay(50)) heard = await dock.Page.ExecuteScriptAsync("heard");
         Assert.Equal("""["Ctrl up","Ctrl down","down"]""", heard);
     });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  findItem, folderOf, insertItems, mergeItems, moveItem, removeItem, ungroup, updateItem, type Item,
+  findItem, folderOf, insertItems, mergeItems, moveItem, newWidget, opensPanel, removeItem, ungroup, updateItem, type Item,
 } from './config';
 
 const app = (id: string): Item => ({ id, kind: 'app', name: id.toUpperCase() });
@@ -52,7 +52,23 @@ describe('making folders', () => {
   it('can be undone', () => expect(show(ungroup(dock, 'f'))).toBe('a b c d e'));
 });
 
+describe('widgets', () => {
+  const clock = newWidget('clock'), items = [app('a'), clock, folder('f', 'c')], kinds = (list: Item[]) => list.map((i) => i.kind).join(' ');
+
+  it('stay on the bar, whatever they are dropped on', () => {
+    expect(clock).toMatchObject({ kind: 'widget', name: 'Clock', widget: 'clock' });
+    expect(mergeItems(items, clock.id, 'a')).toBe(items);
+    expect(mergeItems(items, 'a', clock.id)).toBe(items);
+    expect(kinds(moveItem(items, clock.id, { index: 0 }))).toBe('widget app folder');
+    for (const next of [mergeItems(items, clock.id, 'f'), moveItem(items, clock.id, { folder: 'f', index: 0 })])
+      expect(next.find((i) => i.kind === 'folder')!.items!.map((i) => i.id)).toEqual(['c']);
+  });
+});
+
 describe('the rest', () => {
+  it('knows what opens a panel', () => {
+    expect([app('a'), { ...app('b'), live: true }, folder('f', 'c'), newWidget('cpu')].map(opensPanel)).toEqual([false, true, true, false]);
+  });
   it('inserts new apps on the bar or in a folder', () => {
     expect(show(insertItems(dock, [app('x'), app('y')], { index: 1 }))).toBe('a x y b [f: c d] e');
     expect(show(insertItems(dock, [app('x')], { folder: 'f', index: 2 }))).toBe('a b [f: c d x] e');

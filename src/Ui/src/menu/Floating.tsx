@@ -14,11 +14,13 @@ interface Props {
   edge: Edge;
   gap?: number;
   className?: string;
+  /** How tall it can get, for a card that grows while it is open: the window has the room from the start. */
+  tallest?: number;
   children: ReactNode;
 }
 
 /** A card that opens next to something on the dock and stays on screen, whatever its size. */
-export function Floating({ anchor, edge, gap, className = '', children }: Props) {
+export function Floating({ anchor, edge, gap, className = '', tallest = 0, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const room = useRoom();
@@ -34,13 +36,13 @@ export function Floating({ anchor, edge, gap, className = '', children }: Props)
   }, []);
 
   const at = size && placeNear(anchor, size, edge, room, gap);
-  useArea(at && expand({ ...at, ...size }, SHADOW));
-
-  const above = !at || at.y < anchor.y;
+  const above = !at || at.y < anchor.y, spare = at ? Math.max(0, tallest - size.height) : 0;
+  useArea(at && expand({ x: at.x, y: above ? at.y - spare : at.y, width: size.width, height: size.height + spare }, SHADOW));
   return (
     <motion.div ref={box} className={`floating card ${className}`}
       style={{
-        left: at?.x ?? 0, top: at?.y ?? 0, // not "visibility: hidden" until measured: a hidden field cannot take the keyboard
+        left: at?.x ?? 0, // not "visibility: hidden" until measured: a hidden field cannot take the keyboard
+        ...(above && at ? { bottom: room.height - at.y - size.height } : { top: at?.y ?? 0 }), // and it grows away from its anchor
         transformOrigin: at ? `${anchor.x + anchor.width / 2 - at.x}px ${above ? '100%' : '0%'}` : undefined,
       }}
       initial={{ opacity: 0, scale: 0.9, y: above ? 8 : -8 }}

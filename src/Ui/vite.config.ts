@@ -34,11 +34,23 @@ function devData(): Plugin {
   const own = () => (existsSync(join(data, 'themes')) ? readdirSync(join(data, 'themes')) : [])
     .map((id) => ({ ...JSON.parse(readFileSync(join(data, 'themes', id, 'theme.json'), 'utf8')), id }));
 
+  /** Where the program would ask Windows for an icon: one from the library by that name, or else a tile with the first letter. */
+  let byName: Map<string, string> | undefined;
+  const iconOf = (file: string): Buffer => {
+    byName ??= new Map(library().map((i) => [i.name.toLowerCase(), i.path]));
+    const name = file.split(/[\\/]/).at(-1)!.replace(/\.\w+$/, ''), same = byName.get(name.toLowerCase());
+    const hue = [...name].reduce((sum, c) => sum + c.charCodeAt(0) * 37, 0) % 360;
+    return (same && read(same)) || Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="13" fill="hsl(${hue} 52% 42%)"/>`
+      + `<text x="32" y="44" fill="#fff" font-family="Segoe UI" font-size="34" font-weight="700" text-anchor="middle">${name[0].toUpperCase()}</text></svg>`);
+  };
+
   const find = (path: string, query: string): Buffer | null => {
     const parts = path.split('/').filter(Boolean).map(decodeURIComponent), last = parts.at(-1) ?? '';
     if (path === '/dev/config') return json(query === 'plain' ? plain : config());
     if (path === '/dev/themes') return json(query === 'plain' ? builtIn() : [...builtIn(), ...own()]);
     if (path === '/dev/library') return json(library());
+    if (path === '/apps') return iconOf(decodeURIComponent(query));
+    if (parts[0] === 'live' && parts.length === 3) return iconOf(last);
     if (path === '/library') return fromLibrary(decodeURIComponent(query));
     if (path === '/wallpaper') return read(join(process.env.APPDATA ?? '', 'Microsoft/Windows/Themes/TranscodedWallpaper'));
     if (parts[0] === 'icons' && last.startsWith('library ')) return fromLibrary(last.slice(8)); // picked in the browser, see mock.ts
@@ -55,8 +67,9 @@ function devData(): Plugin {
       server.middlewares.use((request, response, next) => {
         const [path, query = ''] = (request.url ?? '').split('?');
         const found = find(path, query);
-        if (found) response.end(found);
-        else next();
+        if (!found) return next();
+        if (found.toString('latin1', 0, 4) === '<svg') response.setHeader('Content-Type', 'image/svg+xml');
+        response.end(found);
       });
     },
   };

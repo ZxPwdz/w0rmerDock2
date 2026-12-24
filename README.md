@@ -10,7 +10,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-30363d?style=for-the-badge&labelColor=161b22&logo=typescript&logoColor=3b9eff)
 ![WebGL 2](https://img.shields.io/badge/WebGL-2-30363d?style=for-the-badge&labelColor=161b22&logo=webgl&logoColor=ff5a5a)
 
-[Special styles](#special-styles) · [Looks](#looks) · [Hover, size and motion](#hover-size-and-motion) · [Matching icons](#matching-icons) · [Folders](#folders) · [Style Studio](#style-studio) · [Get started](#get-started) · [Make a look](#make-a-look) · [Development](#development)
+[Special styles](#special-styles) · [Looks](#looks) · [Hover, size and motion](#hover-size-and-motion) · [Matching icons](#matching-icons) · [Folders](#folders) · [Within reach](#within-reach) · [Style Studio](#style-studio) · [Get started](#get-started) · [Make a look](#make-a-look) · [Development](#development)
 
 </div>
 
@@ -110,6 +110,30 @@ Want a different icon? Right-click it, choose *Change icon…* and search the fo
 Hold one icon over another for a moment, and they share a folder. It opens as a panel in the style of the dock. Drag
 apps in, out and around, and click the name to change it.
 
+A real Windows folder can be on the dock as well, such as Downloads. A click shows the newest files in it, and a new one
+turns up by itself.
+
+## Within reach
+
+<img src="docs/pictures/search.webp" width="100%" alt="The search above the dock. Two letters are typed and three apps found; dots mark the apps that are open">
+
+**Search.** Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>D</kbd> anywhere, type two letters and press
+<kbd>Enter</kbd>. It finds whatever is on your docks, then everything in the Start menu.
+
+**Dots.** Apps that are open have one. Click such an app to bring it to the front, and again to put it away. With
+<kbd>Shift</kbd> or the middle button it opens once more.
+
+**Several docks.** One for work, one for games, each with its own icons and look. Hold <kbd>Shift</kbd> and turn the
+mouse wheel to go from one to the next.
+
+**Out of the way.** Choose *Position*, *Hidden until needed*, and the dock slides away until you rest the mouse on the
+thin line of light it leaves behind.
+
+<img src="docs/pictures/widgets.webp" width="100%" alt="A clock with digits, a clock with hands and gauges for processor, graphics and memory, in four looks">
+
+**Widgets.** A clock, and gauges for the processor, graphics and memory, in the colours of the look. Click the clock to
+change between digits and hands.
+
 ## Style Studio
 
 <img src="docs/pictures/studio.webp" width="100%" alt="Style Studio with a green look called Toxic, and the dock below wearing it">
@@ -158,7 +182,12 @@ Without a `settings` folder, a new build starts with an empty dock.
 | To… | do this |
 |---|---|
 | add something | drop an app, shortcut, file or folder on the bar |
+| find any app | press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>D</kbd> and type (*Style Studio*, *Dock* has other keys) |
+| get to an app that is open | click its icon; <kbd>Shift</kbd> + click opens it once more |
 | make a folder | hold one icon over another for a moment, or right-click the bar, *New folder* |
+| show what is in a Windows folder | right-click the bar, *Add a Windows folder…* |
+| add a clock or a gauge | right-click the bar, *Add a widget* |
+| have several docks | right-click the bar, *Docks*; <kbd>Shift</kbd> and the mouse wheel switch between them |
 | take something off | drag it away from the bar (there is an Undo) |
 | rename, change the icon, set a hotkey | right-click the icon |
 | fix a shortcut marked with **!** | right-click it, *Find it again…* |
@@ -166,6 +195,7 @@ Without a `settings` folder, a new build starts with an empty dock.
 | make it smaller or larger | hold <kbd>Ctrl</kbd> and turn the mouse wheel over it, or right-click the bar, *Size* |
 | change how icons react to the mouse | right-click the bar, *Hover effects* |
 | calm it down | right-click the bar, *Animations* |
+| have it out of the way | right-click the bar, *Position*, *Hidden until needed* |
 | change everything else | right-click the bar, *Style Studio*, or double-click the tray icon |
 | start it with Windows | *Style Studio*, *Dock*, *Start with Windows* |
 | bring over w0rmerDock 1 | *Style Studio*, *Dock*, *Bring over w0rmerDock 1…* (version 1 is only read, never changed) |
@@ -198,7 +228,7 @@ the dock. Restart the dock, or choose *Reload* in its tray menu, to see a file y
 ## Development
 
 `.\build.ps1` builds everything into `dist\w0rmerDock2`. A dock that is running from there is closed, updated and started
-again; its `data` folder is not touched. `.\build.ps1 -Test` runs the tests first, which takes about four minutes.
+again; its `data` folder is not touched. `.\build.ps1 -Test` runs the tests first, which takes about five minutes.
 
 For work on the looks and the interface, use a normal browser, where every change shows up at once:
 
@@ -237,10 +267,12 @@ It borrows the icons and settings of the dock in `dist`, or the ones in `setting
 ## Good to know
 
 - The dock lies on the desktop, behind other windows, and stays there during <kbd>Win</kbd> + <kbd>D</kbd>. It comes to
-  the front while a folder or menu is open. *Position*, *Always on top* changes that.
+  the front while a folder or menu is open. *Position*, *Always on top* changes that. A dock that hides is always on top.
 - A still look uses no graphics power and next to no processor time. On an Intel HD 520, a lively one takes about 4 % of
   the processor and 5 % of the graphics chip, and Overdrive twice as much of the processor. Turned down to *Calm*, it
   needs about half.
+- Nothing here keeps checking for news. Windows tells the dock when a window opens or a file arrives. Four widgets
+  together take about a quarter of a percent of the processor, and while the dock is hidden or covered, everything rests.
 - Only *Exit*, in the menu of the bar or of the tray icon, ends the dock. Alt + F4 just closes an open folder or menu.
 - It runs on WebView2, which needs memory: about 170 MB of its own, around 410 MB including shared parts.
 - Glass bends the wallpaper picture. It can't see desktop icons or an animated wallpaper behind the bar.
@@ -250,18 +282,14 @@ It borrows the icons and settings of the dock in `dist`, or the ones in `setting
 
 **On the desktop**
 
-- [ ] Dots under apps that are running, and a click brings them to the front
-- [ ] Hide the dock until the mouse comes near, leaving only a thin line of light
-- [ ] Widgets in the colours of the look: clock, weather, processor and graphics load, the song that is playing
-- [ ] Several docks to switch between, such as work, games and editing
-- [ ] A search field above the dock: two letters, Enter, and the app opens
-- [ ] Folders that show a real Windows folder, such as Downloads, and a recycle bin to drop things on
+- [ ] A recycle bin to drop things on
+- [ ] A widget for the weather
+- [ ] Another dock that comes by itself, such as the one for games while a game is running
 - [ ] Small pictures of an app's windows while the mouse rests on it
 - [ ] Docking on the left and right, and on more than one monitor
 
 **Looks**
 
-- [ ] Lights that move to the music
 - [ ] Colours taken from the wallpaper
 - [ ] Another look in the evening, or while a certain game is running
 - [ ] Sounds that go with a look

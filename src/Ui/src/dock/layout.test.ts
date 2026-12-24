@@ -15,6 +15,11 @@ describe('layout', () => {
     expect(slotX(l, 0) - 26 - l.bar.x).toBe(37);
   });
 
+  it('leaves room for the hint on an empty dock, whatever the look has at its ends', () => {
+    expect(bar(0).bar.width).toBe(330);
+    expect(layoutBar(0, setup, { ...look, padX: 110 }, room).bar.width).toBe(456);
+  });
+
   it('puts a skin picture exactly where v1 did', () => {
     const l = layoutBar(22, setup, { ...look, skin: 'dock-jay-pink.png' }, room);
     expect([l.bar.width, l.bar.height]).toEqual([22 * 62 - 10 + 75, 113]);

@@ -8,10 +8,10 @@
   "gap": 10,
   "hover": "pop",
   "hoverScale": 1.2,
-  "hoverLight": "look",
+  "hoverLight": "sparks",
   "showNames": true,
   "showSystemInfo": false,
-  "effects": true,
+  "animations": 0.6,
   "iconFolders": [
     "C:\\w0rmerdock_2\\Resources"
   ],

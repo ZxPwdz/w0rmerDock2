@@ -23,6 +23,7 @@ export async function startServer() {
 /** Every test starts with: Alpha Beta Gamma [Tools: Hammer, Saw, Drill] Delta Epsilon */
 const standard = {
   theme: 'classic-red', edge: 'bottom', hover: 'pop', hoverScale: 1.2, hoverLight: 'look', animations: 1, showNames: true, plateSize: 52, gap: 10, edgeMargin: 40,
+  autoHide: false, showRunning: true, showSystemInfo: false, docks: null, dock: null,
   items: [app('Alpha'), app('Beta'), app('Gamma'), folder('Tools', 'Hammer', 'Saw', 'Drill'), app('Delta'), app('Epsilon')],
 };
 
@@ -35,7 +36,7 @@ export function useDock() {
     get page() { return page; },
 
     async setUp(more = {}) {
-      await run(`emitHost('config', ${JSON.stringify({ ...standard, ...more })})`);
+      await run(`emitHost('config', ${JSON.stringify({ ...standard, ...more })}); emitHost('state', { running: [], folders: [], paused: false })`);
       await dock.still();
       await run('hostCalls.length = 0');
     },
@@ -67,10 +68,18 @@ export function useDock() {
     label: () => page.eval(`document.querySelector('.label[data-shown]')?.textContent ?? null`),
     shows: (selector) => page.eval(`!!document.querySelector('${selector}')`),
 
-    async click(id, button) {
+    async click(id, button, modifiers) {
       const { x, y } = await dock.centre(id);
-      await page.click(x, y, button);
+      await page.click(x, y, button, modifiers);
       await dock.still();
+    },
+
+    /** Opens the menu of the bar itself, at its left end, and a page of it. */
+    async menu(name) {
+      const [x, y, , height] = (await dock.areas()).bar;
+      await page.click(x + 6, y + height / 2, 'right');
+      await dock.still();
+      if (name) await dock.clickText('.menu button', name);
     },
 
     async clickText(selector, wanted) {

@@ -39,6 +39,16 @@
   color: color-mix(in srgb, var(--text) 45%, transparent);
 }
 
+/* Stands for everything that found no place of its own. */
+.plate-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 600 1.25em var(--font), "Segoe UI", sans-serif;
+  color: color-mix(in srgb, var(--text) 78%, transparent);
+}
+
 /* ---- classic ---- */
 
 .plate-classic .plate-back {

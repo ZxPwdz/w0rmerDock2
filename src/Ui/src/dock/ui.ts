@@ -23,13 +23,17 @@ export interface Drag {
   over: Over;
 }
 
-export type Menu = { kind: 'app' | 'folder'; id: string; anchor: Rect } | { kind: 'bar'; anchor: Rect };
-export type Popover = { kind: 'name' | 'hotkey' | 'icon'; id: string; anchor: Rect };
+/** "file" is something in the Windows folder that is open; its id is the one its cell has. */
+export type Menu = { kind: 'app' | 'folder' | 'widget' | 'file'; id: string; anchor: Rect } | { kind: 'bar'; anchor: Rect };
+/** For "dock" the id is that of the dock to rename; the search needs none. */
+export type Popover = { kind: 'name' | 'hotkey' | 'icon' | 'dock' | 'search'; id: string; anchor: Rect };
 
 /** What is open on the dock right now. None of this is saved. */
 export interface Ui {
   hovered: string | null;
   folder: string | null;
+  /** What is in the open folder, if it is a real Windows folder. */
+  live: { id: string; files: Item[] } | null;
   /** The open folder's name is being typed. */
   naming: boolean;
   menu: Menu | null;
@@ -40,10 +44,12 @@ export interface Ui {
   leaving: { item: Item; from: Rect; to?: { x: number; y: number } } | null;
   /** Where the mouse let go of an icon that now sits in the open folder. */
   landed: { id: string; x: number; y: number } | null;
+  /** The mouse is at the dock, or was a moment ago. See autohide.ts. */
+  near: boolean;
 }
 
 export const ui = createStore<Ui>({
-  hovered: null, folder: null, naming: false, menu: null, popover: null, toast: null, drag: null, leaving: null, landed: null,
+  hovered: null, folder: null, live: null, naming: false, menu: null, popover: null, toast: null, drag: null, leaving: null, landed: null, near: true,
 });
 
 export const closeEverything = () => ui.set({ folder: null, naming: false, menu: null, popover: null });

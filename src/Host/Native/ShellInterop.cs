@@ -11,18 +11,25 @@ internal static class ShellInterop
     // ---- icons ---------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The icon Explorer would show for anything it can name: a program, shortcut, file, folder or shell place.
-    /// Null when the shell does not know it.
+    /// The icon Explorer would show for anything it can name: a program, shortcut, file, folder or shell place. With
+    /// "preview", photos and films show what is in them instead. Null when the shell does not know it.
     /// </summary>
-    public static Bitmap? LoadIcon(string name, int size)
+    public static Bitmap? LoadIcon(string name, int size, bool preview = false)
     {
         var iid = typeof(IShellItemImageFactory).GUID;
         if (SHCreateItemFromParsingName(name, IntPtr.Zero, in iid, out var item) != 0) return null;
         try
         {
-            const int iconOnly = 0x4, biggerIsFine = 0x1;
-            if (((IShellItemImageFactory)item).GetImage(new SIZE { cx = size, cy = size }, iconOnly | biggerIsFine, out var bitmap) != 0)
-                return null;
+            const int iconOnly = 0x4, biggerIsFine = 0x1, stillWorkingOnIt = unchecked((int)0x8000000A);
+            var (answer, bitmap) = (stillWorkingOnIt, IntPtr.Zero);
+            // Right after a start, Windows needs a moment for the first few.
+            for (var tries = 0; answer == stillWorkingOnIt && tries < 40; tries++)
+            {
+                if (tries > 0) Thread.Sleep(50);
+                answer = ((IShellItemImageFactory)item).GetImage(new SIZE { cx = size, cy = size }, (preview ? 0 : iconOnly) | biggerIsFine, out bitmap);
+            }
+
+            if (answer != 0) return null;
             try { return CopyWithAlpha(bitmap); }
             finally { Win32.DeleteObject(bitmap); }
         }
@@ -95,15 +102,21 @@ internal static class ShellInterop
     /// <summary>
     /// The file a .lnk points to. Empty for shortcuts to shell places such as This PC, which have no file.
     /// </summary>
-    public static string ReadShortcutTarget(string path)
+    public static string ReadShortcutTarget(string path) => ReadShortcut(path).Target;
+
+    /// <summary>The file a .lnk points to, and what it is started with.</summary>
+    public static (string Target, string Arguments) ReadShortcut(string path)
     {
         var link = (IShellLinkW)new ShellLink();
         try
         {
             ((IPersistFile)link).Load(path, 0);
-            var target = new StringBuilder(32 * 1024);
-            link.GetPath(target, target.Capacity, IntPtr.Zero, 0);
-            return Environment.ExpandEnvironmentVariables(target.ToString());
+            var text = new StringBuilder(32 * 1024);
+            link.GetPath(text, text.Capacity, IntPtr.Zero, 0);
+            var target = Environment.ExpandEnvironmentVariables(text.ToString());
+            text.Clear();
+            link.GetArguments(text, text.Capacity);
+            return (target, text.ToString());
         }
         finally
         {
@@ -112,12 +125,13 @@ internal static class ShellInterop
     }
 
     /// <summary>Writes a .lnk. Used by the tests to build known shortcuts.</summary>
-    public static void WriteShortcut(string path, string target)
+    public static void WriteShortcut(string path, string target, string arguments = "")
     {
         var link = (IShellLinkW)new ShellLink();
         try
         {
             link.SetPath(target);
+            link.SetArguments(arguments);
             ((IPersistFile)link).Save(path, true);
         }
         finally
@@ -139,7 +153,7 @@ internal static class ShellInterop
         void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string name);
         void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder dir, int max);
         void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string dir);
-        void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder args, int max);
+        [PreserveSig] int GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder args, int max);
         void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string args);
         void GetHotkey(out short hotkey);
         void SetHotkey(short hotkey);
@@ -151,6 +165,94 @@ internal static class ShellInterop
         void Resolve(IntPtr hwnd, uint flags);
         void SetPath([MarshalAs(UnmanagedType.LPWStr)] string file);
     }
+
+    // ---- apps from the Store -------------------------------------------------------------------------------------
+
+    /// <summary>What the Store's apps are called and how to start them. They have no program file to point at.</summary>
+    public static List<(string Name, string Target)> StoreApps()
+    {
+        var found = new List<(string, string)>();
+        var shellItem = typeof(IShellItem).GUID;
+        if (SHCreateItemFromParsingName(AppsFolder, IntPtr.Zero, in shellItem, out var folder) != 0) return found;
+        var handler = new Guid("94f60519-2850-4924-aa5a-d15e84868039"); // BHID_EnumItems
+        var wanted = typeof(IEnumShellItems).GUID;
+        ((IShellItem)folder).BindToHandler(IntPtr.Zero, in handler, in wanted, out var list);
+        while (((IEnumShellItems)list).Next(1, out var app, out var count) == 0 && count == 1)
+        {
+            // "Family!App" is a Store app; everything else in this folder also has an ordinary shortcut.
+            if (NameOf(app, 0x80018001) is { } id && id.Contains('!') && NameOf(app, 0) is { Length: > 0 } name) found.Add((name, $@"{AppsFolder}\{id}"));
+            Marshal.ReleaseComObject(app);
+        }
+
+        Marshal.ReleaseComObject(list);
+        Marshal.ReleaseComObject(folder);
+        return found;
+
+        static string? NameOf(IShellItem item, uint form)
+        {
+            if (item.GetDisplayName(form, out var text) != 0) return null;
+            try { return Marshal.PtrToStringUni(text); }
+            finally { Marshal.FreeCoTaskMem(text); }
+        }
+    }
+
+    public const string AppsFolder = "shell:AppsFolder";
+
+    /// <summary>All windows of Store apps belong to one and the same program, so they say which app they show.</summary>
+    public static string? StoreIdOf(IntPtr window)
+    {
+        var iid = typeof(IPropertyStore).GUID;
+        if (SHGetPropertyStoreForWindow(window, in iid, out var store) != 0) return null;
+        var key = new PROPERTYKEY { Group = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), Id = 5 };
+        var value = new PROPVARIANT();
+        try
+        {
+            const ushort text = 31; // VT_LPWSTR
+            return ((IPropertyStore)store).GetValue(in key, ref value) == 0 && value.Type == text ? Marshal.PtrToStringUni(value.Value) : null;
+        }
+        finally
+        {
+            PropVariantClear(ref value);
+            Marshal.ReleaseComObject(store);
+        }
+    }
+
+    [ComImport, Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellItem
+    {
+        void BindToHandler(IntPtr context, in Guid handler, in Guid iid, [MarshalAs(UnmanagedType.Interface)] out object result);
+        void GetParent(out IShellItem parent);
+        [PreserveSig] int GetDisplayName(uint form, out IntPtr name);
+    }
+
+    [ComImport, Guid("70629033-e363-4a28-a567-0db78006e6d7"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IEnumShellItems
+    {
+        [PreserveSig] int Next(uint count, out IShellItem item, out uint fetched);
+    }
+
+    [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPropertyStore
+    {
+        void GetCount(out uint count);
+        void GetAt(uint index, out PROPERTYKEY key);
+        [PreserveSig] int GetValue(in PROPERTYKEY key, ref PROPVARIANT value);
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct PROPERTYKEY { public Guid Group; public uint Id; }
+
+    [StructLayout(LayoutKind.Sequential)] private struct PROPVARIANT
+    {
+        public ushort Type, Reserved1, Reserved2, Reserved3;
+        public IntPtr Value, More;
+    }
+
+    [DllImport("shell32.dll")]
+    private static extern int SHGetPropertyStoreForWindow(IntPtr window, in Guid iid, [MarshalAs(UnmanagedType.Interface)] out object store);
+
+    [DllImport("ole32.dll")] private static extern int PropVariantClear(ref PROPVARIANT value);
+
+    // ---- threads -------------------------------------------------------------------------------------------------
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -24,6 +24,9 @@ public sealed class DockApp : ApplicationContext
     private readonly WallpaperService _wallpaper = new();
     private readonly HotkeyService _hotkeys = new();
     private readonly Autostart _autostart = new();
+    private readonly RunningApps _running = new();
+    private readonly StartMenu _startMenu = new();
+    private readonly LiveFolder _live = new();
     private readonly Icon? _icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
     private readonly TrayService _tray;
     private readonly DockWindow _dock;
@@ -39,11 +42,13 @@ public sealed class DockApp : ApplicationContext
     private StudioWindow? _studio;
     private SystemInfo? _system;
     private List<string> _missing = [];
+    private List<string> _folders = [];
     private List<string> _hotkeysTaken = [];
     private DateTime _missingChecked;
     private string? _notice;
     private bool _wallpaperWanted;
     private bool _hotkeysPaused;
+    private bool _away;
 
     public DockApp(AppPaths paths)
     {
@@ -54,17 +59,20 @@ public sealed class DockApp : ApplicationContext
         _targets = new Targets(paths, _icons);
         _importer = new V1Importer(_targets, _icons, _themes);
 
-        _dock = new DockWindow { Icon = _icon, Layer = _store.Current.Layer };
+        _dock = new DockWindow { Icon = _icon, Layer = LayerFor(_store.Current) };
         _dock.FormClosed += (_, _) => ExitThread();
         _dock.ScreenChanged += OnScreenChanged;
         _dock.DragFromOutside += OnDragFromOutside;
         _dock.Dismissed += byKey => Tell("dismiss", byKey ? "key" : "click");
         _coverage = new CoverageWatcher(_dock);
         _coverage.Changed += OnCoverageChanged;
-        _hotkeys.Pressed += id => Open(id);
+        _hotkeys.Pressed += id => { if (id == SearchId) Tell("command", "search"); else Open(id); };
+        _targets.Started += _running.Started;
+        _running.Changed += () => Tell("state", new { running = _running.Ids });
+        _live.Changed += () => Tell("live");
         _saveSoon.Tick += (_, _) => SaveNow();
         _checkSoon.Tick += (_, _) => _ = CheckTargetsAsync(evenIfRecent: true);
-        _systemTimer.Tick += (_, _) => { if (!_coverage.Hidden) Tell("system", _system?.Read()); };
+        _systemTimer.Tick += (_, _) => Tell("system", _system?.Read());
         _tray = new TrayService(_icon, DescribeTray);
 
         PlaceDock();
@@ -83,7 +91,7 @@ public sealed class DockApp : ApplicationContext
             Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "00FFFFFF");
             _environment = await CoreWebView2Environment.CreateAsync(null, _paths.WebView,
                 new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = false });
-            _content = new ContentServer(_environment, _paths, _themes, _icons, _wallpaper, () => _store.Current.IconFolders);
+            _content = new ContentServer(_environment, _paths, _themes, _icons, _wallpaper, _startMenu, _live, () => _store.Current.IconFolders);
 
             await _dock.InitializeAsync(_environment);
             _dock.PageMessage += Connect(_dock.PostJson, ConnectDock).Receive;
@@ -117,9 +125,20 @@ public sealed class DockApp : ApplicationContext
             ConfigChanged(changedBy: page);
         });
 
-        page.On("item.open", args => Open(args.Text("id")!, args.Flag("admin")));
+        page.On("item.open", args => Open(args.Text("id")!, args.Flag("admin"), args.Flag("another")));
         page.On("item.reveal", args => { if (Find(args.Text("id"))?.Target is { } target) _targets.Reveal(target); });
         page.On("pick.apps", async _ => await PickAppsAsync());
+        page.On("pick.folder", async _ => await PickFolderAsync());
+
+        page.On("apps.list", async args => await _startMenu.ListAsync(args.Flag("store")));
+        page.On("apps.open", args => Listed(args) is { } app ? _targets.Open(app, args.Flag("admin")) : null);
+        page.On("apps.add", async args => Listed(args) is { } app ? await _targets.CreateItemAsync(new DroppedItem(app.Target!, app.Name)) : null);
+
+        page.On("live.list", async args => Find(args.Text("id")) is { } item && _targets.FolderBehind(item) is { } folder ? await _live.OpenAsync(folder) : null);
+        page.On("live.close", _ => _live.Close());
+        page.On("live.open", args => _live.Find(args.Text("name")!) is { } file ? _targets.Open(new DockItem { Name = args.Text("name")!, Target = file }) : null);
+        page.On("live.reveal", args => { if (_live.Find(args.Text("name")!) is { } file) _targets.Reveal(file); });
+        page.On("live.add", async args => _live.Find(args.Text("name")!) is { } file ? await _targets.CreateItemAsync(new DroppedItem(file, null)) : null);
 
         page.On("icon.pick", _ => PickFile("Choose a picture", PictureFilter) is { } file ? _icons.FromImage(file) : null);
         page.On("icon.use", args => IsInLibrary(args.Text("path")!) ? _icons.FromImage(args.Text("path")!) : null);
@@ -162,6 +181,7 @@ public sealed class DockApp : ApplicationContext
         page.On("app.autostart", args => { _autostart.IsOn = args.Flag("on"); Tell("state", new { autostart = _autostart.IsOn }); });
         page.On("app.importV1", async _ => await PickV1Async());
         page.On("app.openData", _ => OpenData());
+        page.On("app.taskManager", _ => _targets.Open(new DockItem { Name = "The Task Manager", Target = @"%WINDIR%\System32\taskmgr.exe" }));
         page.On("app.quit", _ => ExitThread());
 
         extras?.Invoke(page);
@@ -177,7 +197,12 @@ public sealed class DockApp : ApplicationContext
             if (args.TryGetProperty("bar", out var bar) && bar.ValueKind == JsonValueKind.Array)
                 _coverage.Bar = _dock.RectangleToScreen(ToPixels(args.Read<double[]>("bar")));
         });
-        page.On("dock.raise", args => _dock.Raised = args.Flag("on"));
+        page.On("dock.raise", args =>
+        {
+            _dock.Raised = args.Flag("on");
+            _coverage.Look(); // it may have been covered until now, and everything on it at rest
+        });
+        page.On("dock.away", args => { _away = args.Flag("on"); RestOrWake(); });
         page.On("dock.keyboard", args => _dock.SetKeyboard(args.Flag("on")));
     }
 
@@ -189,6 +214,9 @@ public sealed class DockApp : ApplicationContext
         hotkeysTaken = _hotkeysTaken,
         autostart = _autostart.IsOn,
         paused = _coverage.Hidden,
+        running = _running.Ids,
+        folders = _folders,
+        hours24 = System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('H'),
         notice = Interlocked.Exchange(ref _notice, null),
     };
 
@@ -234,19 +262,39 @@ public sealed class DockApp : ApplicationContext
     {
         var config = _store.Current;
         PlaceDock();
-        if (_dock.Layer != config.Layer) _dock.Layer = config.Layer;
+        if (_dock.Layer != LayerFor(config)) _dock.Layer = LayerFor(config);
 
         ApplyHotkeys();
+        WatchRunningApps();
 
-        if (config.ShowSystemInfo == _system is not null) return;
+        var graphics = config.ShowSystemInfo || config.Widgets.Contains("gpu");
+        var measure = graphics || config.Widgets.Any(w => w is "cpu" or "memory");
+        if (measure == _system is not null && (_system is null || _system.Graphics == graphics)) return;
         _system?.Dispose();
-        _system = config.ShowSystemInfo ? new SystemInfo() : null;
-        _systemTimer.Enabled = config.ShowSystemInfo;
+        _system = measure ? new SystemInfo(graphics) : null;
+        RestOrWake();
     }
+
+    /// <summary>A dock that has slid away behind other windows could never be called back.</summary>
+    private static DockLayer LayerFor(DockConfig config) => config.AutoHide ? DockLayer.Top : config.Layer;
+
+    /// <summary>Whatever keeps the dock up to date stops while nobody can see it.</summary>
+    private void RestOrWake()
+    {
+        var resting = _away || _coverage.Hidden;
+        _running.Resting = resting;
+        var measure = _system is not null && !resting;
+        if (_systemTimer.Enabled == measure) return;
+        _systemTimer.Enabled = measure;
+        if (measure) Tell("system", _system!.Read());
+    }
+
+    private const string SearchId = "search";
 
     private void ApplyHotkeys()
     {
-        var taken = _hotkeys.Apply(_hotkeysPaused ? [] : _store.Current.Apps);
+        var config = _store.Current;
+        var taken = _hotkeys.Apply(_hotkeysPaused ? [] : config.Apps.Append(new DockItem { Id = SearchId, Hotkey = config.SearchHotkey }));
         if (_hotkeysPaused || taken.SequenceEqual(_hotkeysTaken)) return;
         Tell("state", new { hotkeysTaken = _hotkeysTaken = taken });
     }
@@ -261,13 +309,23 @@ public sealed class DockApp : ApplicationContext
 
     private DockItem? Find(string? id) => _store.Current.Apps.FirstOrDefault(a => a.Id == id);
 
-    private string? Open(string id, bool asAdministrator = false)
+    /// <summary>One of the apps the search has listed.</summary>
+    private DockItem? Listed(JsonElement args) =>
+        args.Text("target") is { } target && _startMenu.Knows(target) ? new DockItem { Name = args.Text("name") ?? "", Target = target } : null;
+
+    /// <summary>Opens an app, or brings it to the front if it is open already and nobody asked for another one.</summary>
+    private string? Open(string id, bool asAdministrator = false, bool another = false)
     {
         if (Find(id) is not { } item) return null;
+        if (!asAdministrator && !another && _running.BringForward(id)) return null;
         var problem = _targets.Open(item, asAdministrator);
         if (problem is not null) _ = CheckTargetsAsync(evenIfRecent: true);
         return problem;
     }
+
+    private Dictionary<string, AppProgram> _programs = [];
+
+    private void WatchRunningApps() => _running.Watch(_store.Current.ShowRunning ? _programs : []);
 
     private async Task CheckTargetsAsync(bool evenIfRecent = false)
     {
@@ -279,10 +337,13 @@ public sealed class DockApp : ApplicationContext
         }
 
         _missingChecked = DateTime.UtcNow;
-        var missing = await _targets.FindMissingAsync(_store.Current.Apps, TimeSpan.FromSeconds(4));
-        if (missing.SequenceEqual(_missing)) return;
-        _missing = missing;
-        Tell("state", new { missing });
+        var found = await _targets.InspectAsync(_store.Current.Apps.ToList(), TimeSpan.FromSeconds(4));
+        _programs = found.Where(f => f.Program is not null).DistinctBy(f => f.Id).ToDictionary(f => f.Id, f => f.Program!);
+        WatchRunningApps();
+
+        List<string> missing = [.. found.Where(f => f.Missing).Select(f => f.Id)], folders = [.. found.Where(f => f.IsFolder).Select(f => f.Id)];
+        if (!missing.SequenceEqual(_missing)) Tell("state", new { missing = _missing = missing });
+        if (!folders.SequenceEqual(_folders)) Tell("state", new { folders = _folders = folders });
     }
 
     private async void OnDragFromOutside(ExternalDrag drag)
@@ -308,6 +369,16 @@ public sealed class DockApp : ApplicationContext
         };
         if (!ShowInFront(dialog)) return [];
         return await Task.WhenAll(dialog.FileNames.Select(f => _targets.CreateItemAsync(new DroppedItem(f, null))));
+    }
+
+    /// <summary>A Windows folder that shows on the dock what is in it.</summary>
+    private async Task<DockItem?> PickFolderAsync()
+    {
+        using var dialog = new FolderBrowserDialog { Description = "Choose a folder to show on the dock", UseDescriptionForTitle = true };
+        if (!ShowInFront(dialog)) return null;
+        var item = await _targets.CreateItemAsync(new DroppedItem(dialog.SelectedPath, null));
+        item.Live = true;
+        return item;
     }
 
     private bool IsInLibrary(string path) => _store.Current.IconFolders.Any(folder => Targets.IsInside(path, folder));
@@ -363,7 +434,7 @@ public sealed class DockApp : ApplicationContext
             _store.Current.IconFolders = [.. _store.Current.IconFolders.Union(imported.IconFolders)];
         }
 
-        _missing = await _targets.FindMissingAsync(imported.Apps, TimeSpan.FromSeconds(4));
+        _missing = [.. (await _targets.InspectAsync(imported.Apps, TimeSpan.FromSeconds(4))).Where(f => f.Missing).Select(f => f.Id)];
         _notice = $"Brought over {imported.Items.Count} icons from w0rmerDock 1."
                   + (_missing.Count > 0 ? $" {_missing.Count} of them point to programs that are gone." : "")
                   + (besideV1 ? $" Version 1 is still running, so this dock starts at the {(imported.Edge == DockEdge.Top ? "top" : "bottom")}. Right-click it to move it." : "");
@@ -407,6 +478,7 @@ public sealed class DockApp : ApplicationContext
     {
         _dock.StepAside = _coverage.Fullscreen;
         Tell("state", new { paused = _coverage.Hidden });
+        RestOrWake();
         if (_coverage.Hidden) return;
         RefreshWallpaper(); // a slideshow may have moved on in the meantime
         _ = CheckTargetsAsync();
@@ -474,11 +546,14 @@ public sealed class DockApp : ApplicationContext
         [.. _themes.List().Select(t => ((string)t["id"]!, (string?)t["name"] ?? (string)t["id"]!))],
         _autostart.IsOn,
         OpenStudio,
+        Search: () => Tell("command", "search"),
         AddApp: () => Tell("command", "addApp"),
         NewFolder: () => Tell("command", "newFolder"),
+        UseDock: id => Tell("useDock", id),
         UseLook: id => Change(c => c.Theme = id),
         UseEdge: edge => Change(c => c.Edge = edge),
         UseLayer: layer => Change(c => c.Layer = layer),
+        AutoHide: on => Change(c => c.AutoHide = on),
         ShowSystemInfo: on => Change(c => c.ShowSystemInfo = on),
         SetAutostart: on => { _autostart.IsOn = on; Tell("state", new { autostart = _autostart.IsOn }); },
         OpenData,
@@ -528,6 +603,8 @@ public sealed class DockApp : ApplicationContext
             _tray.Dispose();
             _coverage.Dispose();
             _hotkeys.Dispose();
+            _running.Dispose();
+            _live.Dispose();
             _system?.Dispose();
             _systemTimer.Dispose();
             _saveSoon.Dispose();

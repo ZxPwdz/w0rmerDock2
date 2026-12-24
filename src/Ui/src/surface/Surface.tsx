@@ -26,6 +26,8 @@ interface Props {
   handle?: Ref<SurfaceHandle>;
   /** Whoever holds the handle decides where the body is, from left to right. "body" then only starts it off. */
   moves?: boolean;
+  /** Out of sight for now, so nothing needs to be drawn. */
+  hidden?: boolean;
   /** Which spot of the wallpaper lies at the top left, for glass. The dock's window starts where the picture does. */
   wallAt?: { x: number; y: number };
 }
@@ -39,11 +41,11 @@ export function Surface(props: Props) {
 
 const START = { x: 0, y: 0 };
 
-function LiveSurface({ theme, body, size, moves, handle, wallAt = START }: Props) {
+function LiveSurface({ theme, body, size, moves, hidden = false, handle, wallAt = START }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<SurfaceView>(null);
   const current = useRef(body);
-  const paused = useStore((s) => s.paused);
+  const paused = useStore((s) => s.paused) || hidden;
   const alive = useStore((s) => s.config.animations > 0);
   const wallpaper = useStore((s) => s.wallpaper);
   const [failed, setFailed] = useState(false);

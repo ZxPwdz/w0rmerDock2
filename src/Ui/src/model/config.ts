@@ -9,16 +9,30 @@ export const hoverModes: [HoverMode, string][] = [
 ];
 export type IconShape = 'tile' | 'round' | 'free';
 
+export type WidgetKind = 'clock' | 'cpu' | 'gpu' | 'memory';
+/** Little instruments for the bar, by the name they get there. */
+export const widgets: [WidgetKind, string][] = [['clock', 'Clock'], ['cpu', 'Processor'], ['gpu', 'Graphics'], ['memory', 'Memory']];
+
 export interface Item {
   id: string;
-  kind: 'app' | 'folder';
+  kind: 'app' | 'folder' | 'widget';
   name: string;
   target?: string;
   icon?: string;
   iconShape?: IconShape;
   hotkey?: string;
   items?: Item[];
+  /** The target is a Windows folder, and a click shows what is in it instead of opening Explorer. */
+  live?: boolean;
+  widget?: WidgetKind;
+  /** How a clock tells the time. */
+  face?: 'digits' | 'hands';
+  /** Where the picture of something comes from that is not kept on the dock, such as a file in a live folder. Never saved. */
+  picture?: string;
 }
+
+/** One of several docks. The one in use has its icons and look in the settings themselves, the others keep them here. */
+export interface DockPage { id: string; name: string; theme?: string; items?: Item[] }
 
 export interface Config {
   version: number;
@@ -34,10 +48,19 @@ export interface Config {
   hoverLight: 'look' | HoverLight;
   showNames: boolean;
   showSystemInfo: boolean;
+  /** Slides away while it is not needed, and stays in front of other windows. */
+  autoHide: boolean;
+  /** A dot under every app with an open window, and a click brings that to the front. */
+  showRunning: boolean;
+  /** Opens the search from anywhere. Empty for none. */
+  searchHotkey: string;
   /** How strong and fast everything moves that moves by itself: 1 is as the look was made, 0 a still picture. */
   animations: number;
   iconFolders: string[];
   items: Item[];
+  /** Once there is more than one dock. See docks.ts. */
+  docks?: DockPage[];
+  dock?: string;
 }
 
 /** A spot for an item: on the bar, or inside a folder. The index counts without the item being moved. */
@@ -46,7 +69,7 @@ export interface Place {
   index: number;
 }
 
-const newId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 10);
+export const newId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 10);
 
 export function findItem(items: Item[], id: string): Item | undefined {
   for (const item of items) {
@@ -82,8 +105,11 @@ const insertAt = <T,>(list: T[], index: number, added: T[]) => {
   return [...list.slice(0, at), ...added, ...list.slice(at)];
 };
 
+/** Whether a click opens a panel with something in it. */
+export const opensPanel = (item: Item) => item.kind === 'folder' || !!item.live;
+
 /** Folders hold apps only, so a folder dropped into a folder hands over its contents. */
-const appsIn = (added: Item[]) => added.flatMap((item) => (item.kind === 'folder' ? (item.items ?? []) : [item]));
+const appsIn = (added: Item[]) => added.flatMap((item) => (item.kind === 'folder' ? (item.items ?? []) : item.kind === 'app' ? [item] : []));
 
 export function insertItems(items: Item[], added: Item[], place: Place): Item[] {
   if (!place.folder) return insertAt(items, place.index, added);
@@ -93,7 +119,7 @@ export function insertItems(items: Item[], added: Item[], place: Place): Item[] 
 
 export function moveItem(items: Item[], id: string, place: Place): Item[] {
   const item = findItem(items, id);
-  if (!item || place.folder === id) return items;
+  if (!item || place.folder === id || (place.folder && item.kind === 'widget')) return items;
   // Within one folder, take it out by hand: removeItem would drop a folder holding only this one.
   if (place.folder && folderOf(items, id)?.id === place.folder) {
     return items.map((folder) =>
@@ -108,7 +134,7 @@ export function moveItem(items: Item[], id: string, place: Place): Item[] {
 export function mergeItems(items: Item[], id: string, ontoId: string, folderName = 'New folder'): Item[] {
   const item = findItem(items, id);
   const onto = items.find((i) => i.id === ontoId);
-  if (!item || !onto || id === ontoId) return items;
+  if (!item || !onto || id === ontoId || item.kind === 'widget' || onto.kind === 'widget') return items;
   if (onto.kind === 'folder') return moveItem(items, id, { folder: ontoId, index: onto.items?.length ?? 0 });
   const folder: Item = { id: newId(), kind: 'folder', name: folderName, items: [onto, ...appsIn([item])] };
   return removeItem(items, id).map((i) => (i.id === ontoId ? folder : i));
@@ -119,3 +145,5 @@ export const ungroup = (items: Item[], id: string): Item[] =>
   items.flatMap((item) => (item.id === id ? (item.items ?? []) : [item]));
 
 export const newFolder = (name = 'New folder'): Item => ({ id: newId(), kind: 'folder', name, items: [] });
+
+export const newWidget = (widget: WidgetKind): Item => ({ id: newId(), kind: 'widget', widget, name: widgets.find(([kind]) => kind === widget)![1] });

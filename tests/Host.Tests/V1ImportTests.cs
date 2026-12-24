@@ -69,7 +69,7 @@ public sealed class V1ImportTests : IDisposable
 
         Assert.Equal(("Ghidra", gone), (item.Name, item.Target));
         Assert.StartsWith("ghidra-", item.Icon);
-        Assert.Equal([item.Id], await _box.Targets.FindMissingAsync([item], TimeSpan.FromSeconds(5)));
+        Assert.Equal([item.Id], (await _box.Targets.InspectAsync([item], TimeSpan.FromSeconds(5))).Where(i => i.Missing).Select(i => i.Id));
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class V1ImportTests : IDisposable
         var before = Fingerprint(Path.GetDirectoryName(real)!);
 
         var config = await _importer.ImportAsync(real);
-        var missing = await _box.Targets.FindMissingAsync(config.Items, TimeSpan.FromSeconds(10));
+        var missing = (await _box.Targets.InspectAsync(config.Items, TimeSpan.FromSeconds(10))).Where(i => i.Missing).Select(i => i.Id).ToList();
 
         Assert.Equal(22, config.Items.Count);
         Assert.All(config.Items, i => Assert.NotNull(i.Icon));

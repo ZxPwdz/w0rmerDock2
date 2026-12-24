@@ -1,6 +1,7 @@
 import type { Item } from '../model/config';
 import type { Theme } from '../theme/theme';
 import { Plate } from './Plate';
+import { WidgetIcon } from './WidgetIcon';
 
 /** A folder on the bar: its own icon if it has one, otherwise a little grid of what is inside. */
 export function FolderIcon({ theme, folder }: { theme: Theme; folder: Item }) {
@@ -20,6 +21,7 @@ export function FolderIcon({ theme, folder }: { theme: Theme; folder: Item }) {
 }
 
 export const ItemIcon = ({ theme, item }: { theme: Theme; item: Item }) =>
-  item.kind === 'folder'
-    ? <FolderIcon theme={theme} folder={item} />
-    : <Plate theme={theme} icon={item.icon} shape={item.iconShape} />;
+  item.kind === 'folder' ? <FolderIcon theme={theme} folder={item} />
+  : item.kind === 'widget' ? <WidgetIcon theme={theme} item={item} />
+  : item.picture?.startsWith('+') ? <Plate theme={theme}><b className="plate-count">{item.picture}</b></Plate>
+  : <Plate theme={theme} icon={item.icon} src={item.picture} shape={item.iconShape} />;

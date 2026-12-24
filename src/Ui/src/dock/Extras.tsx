@@ -3,7 +3,8 @@ import { motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { ItemIcon } from '../plate/FolderIcon';
 import { Floating } from '../menu/Floating';
-import { findItem, type Edge } from '../model/config';
+import { timeOf, useNow } from '../model/clock';
+import { findItem, widgets, type Edge, type Item } from '../model/config';
 import { useStore } from '../model/store';
 import type { Theme } from '../theme/theme';
 import { useArea } from './areas';
@@ -11,6 +12,20 @@ import type { BarEngine } from './engine';
 import { expand } from './geometry';
 import type { Rect } from './layout';
 import { ui, type Toast, type Ui } from './ui';
+
+/** What to call an icon under the mouse. A widget has more to say than it can show. */
+function useNameOf(item: Item | null | undefined): string {
+  const kind = item?.widget, isClock = kind === 'clock';
+  const reading = useStore((s) => (kind && !isClock ? s.system : null)), hours24 = useStore((s) => s.hours24), now = useNow(isClock);
+  if (!kind) return item?.name ?? '';
+  if (isClock) {
+    const { hours, minutes, half } = timeOf(now, hours24);
+    return `${now.toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' })}, ${hours}:${minutes}${hours24 ? '' : ` ${half}`}`;
+  }
+  const name = widgets.find(([k]) => k === kind)![1];
+  if (reading?.[kind] == null) return name;
+  return `${name} ${reading[kind]} %${kind === 'memory' ? `, ${gigabytes(reading.memoryUsed)} of ${gigabytes(reading.memoryTotal)}` : ''}`;
+}
 
 /** The name of the icon under the mouse. While dragging: what letting go would do. */
 export function Label({ engine }: { engine: BarEngine }) {
@@ -20,13 +35,12 @@ export function Label({ engine }: { engine: BarEngine }) {
   const names = useStore((s) => s.config.showNames);
   const items = useStore((s) => s.config.items);
 
-  let text = '';
+  const name = useNameOf(!over && hovered && names ? findItem(items, hovered) : null);
+  let text = name;
   if (over) {
     const onto = over.kind === 'onto' && over.ready ? findItem(items, over.id) : null;
     if (over.kind === 'away') text = 'Remove';
     else if (onto) text = onto.kind === 'folder' ? `Add to ${onto.name}` : 'New folder';
-  } else if (hovered && names) {
-    text = findItem(items, hovered)?.name ?? '';
   }
 
   // Keeps showing the last text while it fades out.

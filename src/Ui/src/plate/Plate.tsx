@@ -64,20 +64,22 @@ export const iconScale = (theme: Theme, shape: IconShape = 'free') =>
 interface Props {
   theme: Theme;
   icon?: string;
+  /** An address, for a picture that is not one of the dock's own icons. */
+  src?: string;
   shape?: IconShape;
   /** Drawn instead of a single icon: a folder's little grid. */
   children?: React.ReactNode;
 }
 
 /** The three layers that make every app match: back plate, icon, gloss. */
-export function Plate({ theme, icon, shape, children }: Props) {
+export function Plate({ theme, icon, src = icon && `icons/${encodeURIComponent(icon)}`, shape, children }: Props) {
   const scale = iconScale(theme, shape);
   return (
     <div className={`plate plate-${theme.plate}`}>
       <div className="plate-back" />
-      {children ?? (icon
+      {children ?? (src
         ? <img className={scale === 1 ? 'plate-icon full' : 'plate-icon'} style={{ width: `${scale * 100}%`, height: `${scale * 100}%` }}
-            src={`icons/${encodeURIComponent(icon)}`} alt="" draggable={false} />
+            src={src} alt="" draggable={false} />
         : <div className="plate-blank">?</div>)}
       <div className="plate-gloss" />
     </div>

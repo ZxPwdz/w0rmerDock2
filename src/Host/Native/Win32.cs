@@ -63,7 +63,9 @@ internal static class Win32
 
     public const uint GW_HWNDNEXT = 2;
     public const uint GW_HWNDPREV = 3;
+    public const uint GW_OWNER = 4;
     public const uint GA_ROOT = 2;
+    public const uint GA_ROOTOWNER = 3;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct WINDOWPOS
@@ -138,10 +140,32 @@ internal static class Win32
     public static extern bool IsIconic(IntPtr hwnd);
 
     public const int SW_SHOWNOACTIVATE = 4;
+    public const int SW_MINIMIZE = 6;
+    public const int SW_RESTORE = 9;
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool ShowWindow(IntPtr hwnd, int how);
+
+    /// <summary>For windows of other programs: does not wait until they get around to it.</summary>
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool ShowWindowAsync(IntPtr hwnd, int how);
+
+    /// <summary>What Alt+Tab does. Also reaches windows of programs that run as administrator.</summary>
+    [DllImport("user32.dll")]
+    public static extern void SwitchToThisWindow(IntPtr hwnd, [MarshalAs(UnmanagedType.Bool)] bool likeAltTab);
+
+    /// <summary>The dialog a window has open, or the window itself.</summary>
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetLastActivePopup(IntPtr hwnd);
+
+    public delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr data);
+
+    /// <summary>All windows on the desktop, from front to back.</summary>
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool EnumWindows(EnumWindowsProc found, IntPtr data);
 
     [DllImport("user32.dll")]
     public static extern IntPtr WindowFromPoint(POINT point);
@@ -225,6 +249,61 @@ internal static class Win32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool UnhookWinEvent(IntPtr hook);
 
+    [DllImport("user32.dll", EntryPoint = "RegisterWindowMessageW", CharSet = CharSet.Unicode)]
+    public static extern int RegisterWindowMessage(string name);
+
+    /// <summary>Sends this window the news the taskbar lives on, as a "SHELLHOOK" message.</summary>
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool RegisterShellHookWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool DeregisterShellHookWindow(IntPtr hwnd);
+
+    // ---- other programs ------------------------------------------------------------------------------------------
+
+    private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint process);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool CloseHandle(IntPtr handle);
+
+    [DllImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", CharSet = CharSet.Unicode)]
+    private static extern bool QueryFullProcessImageName(IntPtr process, uint flags, StringBuilder path, ref int length);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROCESS_BASIC_INFORMATION
+    {
+        public IntPtr ExitStatus, PebBaseAddress, AffinityMask, BasePriority, UniqueProcessId, InheritedFromUniqueProcessId;
+    }
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtQueryInformationProcess(
+        IntPtr process, int what, ref PROCESS_BASIC_INFORMATION information, int size, IntPtr returned);
+
+    /// <summary>The file a process was started from, and the process that started it. Works for administrators' ones too.</summary>
+    public static (string? Path, uint Parent) DescribeProcess(uint process)
+    {
+        var handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process);
+        if (handle == IntPtr.Zero) return (null, 0);
+        try
+        {
+            var path = new StringBuilder(1024);
+            var length = path.Capacity;
+            var information = new PROCESS_BASIC_INFORMATION();
+            var known = NtQueryInformationProcess(handle, 0, ref information, Marshal.SizeOf<PROCESS_BASIC_INFORMATION>(), IntPtr.Zero) == 0;
+            return (QueryFullProcessImageName(handle, 0, path, ref length) ? path.ToString() : null,
+                known ? (uint)information.InheritedFromUniqueProcessId : 0);
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
     // ---- this program --------------------------------------------------------------------------------------------
 
     [DllImport("kernel32.dll")]
@@ -253,5 +332,18 @@ internal static class Win32
     public static bool IsOrdinaryWindow(IntPtr hwnd) =>
         IsWindow(hwnd) && IsWindowVisible(hwnd) && !IsIconic(hwnd)
         && (GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64() & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) == 0
-        && (DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out var cloaked, sizeof(int)) != 0 || cloaked == 0);
+        && !IsCloaked(hwnd);
+
+    /// <summary>True for a window that would get a button on the taskbar. It may be minimised.</summary>
+    public static bool IsAppWindow(IntPtr hwnd)
+    {
+        if (!IsWindowVisible(hwnd)) return false;
+        var style = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();
+        var helper = (style & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) != 0 || GetWindow(hwnd, GW_OWNER) != IntPtr.Zero;
+        return (!helper || (style & WS_EX_APPWINDOW) != 0) && !IsCloaked(hwnd);
+    }
+
+    /// <summary>There, but kept out of sight by Windows: on another virtual desktop, or a Store app that sleeps.</summary>
+    private static bool IsCloaked(IntPtr hwnd) =>
+        DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0 && cloaked != 0;
 }
