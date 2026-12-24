@@ -4,13 +4,16 @@
   "edge": "bottom",
   "edgeMargin": 40,
   "layer": "desktop",
-  "plateSize": 40,
+  "plateSize": 46,
   "gap": 10,
   "hover": "pop",
   "hoverScale": 1.2,
-  "hoverLight": "sparks",
+  "hoverLight": "ring",
   "showNames": true,
   "showSystemInfo": false,
+  "autoHide": false,
+  "showRunning": true,
+  "searchHotkey": "Ctrl+Alt+D",
   "animations": 0.6,
   "iconFolders": [
     "C:\\w0rmerdock_2\\Resources"
