@@ -11,21 +11,21 @@ h3, p { margin: 0; }
   /* A white or very pale accent would drown the text on it, a black one would vanish. */
   --shine: color-mix(in oklab, var(--accent) 88%, #888);
   display: grid;
-  grid-template-rows: 40px minmax(0, 1fr);
+  grid-template: 40px minmax(0, 1fr) / minmax(0, 1fr); /* many tabs must not push the page out of the window */
   height: 100%;
 }
 .notes ::selection { background: color-mix(in srgb, var(--shine) 45%, transparent); }
 .notes :is(button, select, article):focus-visible { outline: 2px solid var(--shine); outline-offset: -2px; }
 .notes select { padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: #1b1b21; color: #dcdce3; }
 .notes * { scrollbar-width: thin; scrollbar-color: #3a3a44 transparent; }
-main { display: grid; min-height: 0; }
+main { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
 
 /* ---- the title bar, with the open notes in it ---- */
 
 .size-top { position: fixed; inset: 0 0 auto; z-index: 5; height: 4px; cursor: ns-resize; }
 .title-bar { display: flex; align-items: stretch; padding-left: 6px; border-bottom: 1px solid var(--line); background: linear-gradient(90deg, var(--accent), var(--accent2)) top / 100% 2px no-repeat, #131317; app-region: drag; }
 .title-bar :is(button, .tab) { app-region: no-drag; }
-.home { align-self: center; padding: 5px 12px; border: 0; border-radius: 7px; background: none; color: var(--quiet); font-weight: 650; }
+.home { align-self: center; margin-top: 6px; padding: 5px 12px; border: 0; border-radius: 7px; background: none; color: var(--quiet); font-weight: 650; }
 .home:hover { color: #fff; }
 .home[aria-selected="true"] { background: #2a2a32; color: #fff; }
 .tab-strip { display: flex; gap: 2px; min-width: 0; margin-left: 4px; padding-top: 6px; overflow: auto hidden; scrollbar-width: none; }
@@ -79,8 +79,8 @@ main { display: grid; min-height: 0; }
 
 /* ---- a note ---- */
 
-.note { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; background: #1c1c22; }
-.tools { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.note { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); min-height: 0; background: #1c1c22; }
+.tools { position: relative; grid-area: 1 / 1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
 .tools > i { width: 1px; height: 18px; margin: 0 5px; background: var(--line); }
 .tools .fill { flex: 1; }
 .tool { min-width: 30px; height: 28px; padding: 0 7px; border: 0; border-radius: 6px; background: none; color: #cfcfd8; font-size: 13px; }
@@ -94,7 +94,8 @@ main { display: grid; min-height: 0; }
 .link-card { position: absolute; left: 12px; top: 100%; z-index: 4; display: flex; gap: 6px; width: min(420px, 100% - 24px); padding: 8px; }
 .link-card .field { flex: 1; }
 
-.page { padding: 26px max(28px, 50% - 380px) 60px; overflow: hidden auto; cursor: text; }
+/* What is written can't change the size of anything around it, so the browser does not have to work that out for every letter. */
+.page { grid-area: 2 / 1; contain: strict; padding: 26px max(28px, 50% - 380px) 60px; overflow: hidden auto; cursor: text; }
 .note-title { width: 100%; margin-bottom: 14px; padding: 0; border: 0; background: none; outline: none; color: #fff; font-size: 26px; font-weight: 700; user-select: text; }
 .note-title::placeholder { color: rgb(255 255 255 / .3); }
 .writing { outline: none; user-select: text; cursor: text; white-space: pre-wrap; word-break: break-word; }
@@ -108,7 +109,7 @@ main { display: grid; min-height: 0; }
 .writing li[data-checked] { display: flex; gap: .6em; }
 .writing li[data-checked] > label { flex: none; margin-top: .27em; line-height: 1; }
 .writing li[data-checked] > label input { appearance: none; display: block; width: 1.1em; height: 1.1em; margin: 0; border: 1.5px solid rgb(255 255 255 / .42); border-radius: .28em; background: center / 78% no-repeat; font-size: 15px; }
-.writing li[data-checked] > label input:checked { border-color: var(--shine); background-color: var(--shine); background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><path d="M2 6.4 4.8 9.2 10 3.2" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'); }
+.writing li[data-checked] > label input:checked { border-color: var(--shine); background-color: oklch(from var(--shine) min(l, .64) c h); background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><path d="M2 6.4 4.8 9.2 10 3.2" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'); }
 .writing li[data-checked] > div { flex: 1; min-width: 0; }
 
 .code-block { margin: 0 0 .7em; overflow: hidden; border: 1px solid rgb(255 255 255 / .13); border-radius: 8px; background: rgb(0 0 0 / .42); }
@@ -118,11 +119,21 @@ main { display: grid; min-height: 0; }
 .code-head option { background: #1b1b21; color: #dcdce3; }
 .code-head :is(select, button):hover { background: rgb(255 255 255 / .1); color: #fff; }
 
-.source { display: block; width: 100%; min-height: calc(100% - 60px); padding: 0; border: 0; background: none; outline: none; color: #d9dee8; font: 14px/1.6 "Cascadia Code", Consolas, monospace; resize: none; field-sizing: content; user-select: text; cursor: text; }
-.status { display: flex; align-items: center; gap: 16px; min-height: 30px; padding: 0 12px; border-top: 1px solid var(--line); color: var(--quiet); font-size: 12px; }
+.source-box { display: grid; min-height: calc(100% - 60px); }
+.source { grid-area: 1 / 1; width: 100%; margin: 0; padding: 0; border: 0; background: none; outline: none; color: #d9dee8; font: 14px/1.6 "Cascadia Code", Consolas, monospace; white-space: pre-wrap; overflow-wrap: break-word; resize: none; field-sizing: content; user-select: text; cursor: text; }
+/* The same text once more behind the field, because nothing can be marked in that. */
+.mirror { color: transparent; pointer-events: none; }
+.status { grid-area: 3 / 1; display: flex; align-items: center; gap: 16px; min-height: 30px; padding: 0 12px; border-top: 1px solid var(--line); color: var(--quiet); font-size: 12px; }
 .status [data-state="failed"] { color: #ff8d83; }
 .status select { margin-left: auto; padding: 2px 6px; border: 0; background: none; color: inherit; }
 .status option { background: #1b1b21; }
+
+.find { grid-area: 2 / 1; z-index: 3; place-self: start end; display: flex; align-items: center; gap: 2px; width: min(350px, 100% - 34px); margin: 8px 18px 0 0; padding: 5px; }
+.find .field { flex: 1; padding: 5px 9px; }
+.find span { min-width: 76px; padding: 0 6px; color: var(--quiet); font-size: 12px; text-align: right; white-space: nowrap; }
+::highlight(find) { background: rgb(255 196 0 / .34); }
+::highlight(find-now) { background: #ffc400; color: #000; }
+.trouble { grid-area: 1 / 1; place-self: center; display: grid; justify-items: center; gap: 14px; max-width: 420px; padding: 20px; color: var(--quiet); font-size: 14px; text-align: center; }
 
 .message { position: fixed; left: 50%; bottom: 44px; z-index: 6; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 40px); padding: 8px 8px 8px 16px; transform: translateX(-50%); }
 .popup { position: fixed; z-index: 9; }

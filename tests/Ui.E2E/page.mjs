@@ -1,7 +1,6 @@
 // Drives a page over the DevTools protocol: a private headless Edge, or a WebView2 that listens on a port.
 import { spawn } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 const pictures = resolve(import.meta.dirname, '../../artifacts/ui');
@@ -73,9 +72,22 @@ async function connect(address) {
   return page;
 }
 
+/** Where the browsers keep their things: beside the project, because the drive with the temp folder is often full. */
+const profiles = resolve(import.meta.dirname, '../../.scratch/browsers');
+
+/** Removes what earlier browsers left behind because Windows still had it open. */
+function tidyUp() {
+  mkdirSync(profiles, { recursive: true });
+  for (const name of readdirSync(profiles)) {
+    const old = join(profiles, name);
+    try { if (Date.now() - statSync(old).mtimeMs > 3_600_000) rmSync(old, { recursive: true, force: true }); } catch {}
+  }
+}
+
 /** Starts a private headless Edge. "open" gives a new tab each time. */
 export async function startBrowser(width, height) {
-  const port = 9300 + Math.floor(Math.random() * 500), profile = join(tmpdir(), `w0rmerdock-e2e-${port}`);
+  tidyUp();
+  const port = 9300 + Math.floor(Math.random() * 500), profile = join(profiles, String(port));
   const edge = spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', [
     '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
     '--disable-extensions', '--disable-sync', '--disable-background-networking', '--disable-component-update',

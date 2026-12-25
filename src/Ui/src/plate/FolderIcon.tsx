@@ -1,5 +1,6 @@
 import type { Item } from '../model/config';
 import type { Theme } from '../theme/theme';
+import { DividerMark } from './DividerMark';
 import { Plate } from './Plate';
 import { WidgetIcon } from './WidgetIcon';
 
@@ -23,5 +24,6 @@ export function FolderIcon({ theme, folder }: { theme: Theme; folder: Item }) {
 export const ItemIcon = ({ theme, item }: { theme: Theme; item: Item }) =>
   item.kind === 'folder' ? <FolderIcon theme={theme} folder={item} />
   : item.kind === 'widget' ? <WidgetIcon theme={theme} item={item} />
+  : item.kind === 'divider' ? <DividerMark kind={theme.divider} />
   : item.picture?.startsWith('+') ? <Plate theme={theme}><b className="plate-count">{item.picture}</b></Plate>
   : <Plate theme={theme} icon={item.icon} src={item.picture} shape={item.iconShape} />;

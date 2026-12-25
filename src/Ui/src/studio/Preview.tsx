@@ -1,11 +1,11 @@
 // A look as it will be on the desktop: a piece of your wallpaper, the bar, and your own icons on it.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { DESIGN_SIZE, layoutBar, scaleOf, slotAt, slotX, type BarLayout, type Rect } from '../dock/layout';
+import { DESIGN_SIZE, layoutBar, scaleOf, shareOf, slotAt, slotX, widthOf, type BarLayout, type Rect } from '../dock/layout';
 import type { Item } from '../model/config';
 import { getState, useStore, useWorn } from '../model/store';
 import { ItemIcon } from '../plate/FolderIcon';
 import { Light } from '../plate/Light';
-import { edgeAt, themeStyle } from '../plate/Plate';
+import { dividerStyle, edgeAt, themeStyle } from '../plate/Plate';
 import { Front } from '../surface/Front';
 import { SurfaceRenderer } from '../surface/renderer';
 import { Surface, type SurfaceHandle } from '../surface/Surface';
@@ -13,23 +13,33 @@ import { isAnimated, reach, type Theme } from '../theme/theme';
 
 const DOCK_ROOM = { width: 1920, height: 680 };
 
-/** Icons worth showing: the ones that work, with a folder among them if there is one. */
-function usePreviewItems(count: number): Item[] {
+/** Shown between icons if the dock has none of its own. */
+const divider: Item = { id: 'divider', kind: 'divider', name: '' };
+const isDivider = (item?: Item) => item?.kind === 'divider';
+
+/** Icons worth showing: the ones that work, with a folder among them if there is one, and what stands between them. */
+function usePreviewItems(count: number, dividers: boolean): Item[] {
   const items = useStore((s) => s.config.items), missing = useStore((s) => s.missing);
   return useMemo(() => {
-    const good = items.filter((i) => i.kind === 'folder' || (i.icon && !missing.includes(i.id)));
-    const shown = good.slice(0, count), folder = good.find((i) => i.kind === 'folder');
+    const good = items.filter((i) => i.kind === 'folder' || (dividers && isDivider(i)) || (i.icon && !missing.includes(i.id)));
+    const shown = good.filter((item, i) => !isDivider(item) || (i > 0 && !isDivider(good[i - 1]))).slice(0, count);
+    if (isDivider(shown.at(-1))) shown.pop();
+    const folder = good.find((i) => i.kind === 'folder');
     if (folder && !shown.includes(folder)) shown.splice(-1, 1, folder);
+    if (dividers && shown.length > 2 && !shown.some(isDivider)) {
+      if (shown.length === count) shown.pop();
+      shown.splice(shown.length >> 1, 0, divider);
+    }
     return shown;
-  }, [items, missing, count]);
+  }, [items, missing, count, dividers]);
 }
 
 /** Where the bar goes in the middle of a preview, and how many icons fit on it. */
 function usePreview(theme: Theme, width: number, height: number, { plateSize, gap }: { plateSize: number; gap: number }, most = 99) {
   const k = scaleOf(plateSize), margin = Math.max(18, reach(theme, k).side + 4);
   const fitting = Math.floor((width - 2 * margin - (2 * theme.padX - gap) * k) / (plateSize + gap * k));
-  const items = usePreviewItems(Math.max(1, Math.min(most, fitting)));
-  const layout = layoutBar(items.length, { plateSize, gap, edge: 'top', edgeMargin: 0 }, theme, { width, height, side: margin / k });
+  const items = usePreviewItems(Math.max(1, Math.min(most, fitting)), most > 9);
+  const layout = layoutBar(items.map(shareOf), { plateSize, gap, edge: 'top', edgeMargin: 0 }, theme, { width, height, side: margin / k });
   const bar: Rect = { ...layout.bar, y: Math.round((height - layout.bar.height) / 2) };
   return { items, layout, bar };
 }
@@ -41,7 +51,13 @@ function Icons({ theme, items, layout, bar, lit }: { theme: Theme; items: Item[]
     <>
       <div className="front" style={{ transform: `translate(${bar.x}px, ${bar.y}px)` }}><Front theme={theme} size={layout.size} height={bar.height} /></div>
       {items.map((item, i) => {
-        const x = slotX(layout, i), edge = edgeAt(theme, (x - bar.x) / bar.width);
+        const x = slotX(layout, i), place = (x - bar.x) / bar.width, edge = edgeAt(theme, place), width = widthOf(shareOf(item), layout.size);
+        if (isDivider(item)) return (
+          <div key={item.id} className="stage-icon" data-divider
+            style={{ left: x - width / 2, top: middle - half, width, height: layout.size, '--k': scaleOf(layout.size), ...dividerStyle(theme, place) } as CSSProperties}>
+            <ItemIcon theme={theme} item={item} />
+          </div>
+        );
         return (
           <div key={item.id} className="stage-icon" title={lit ? item.name : undefined}
             style={{ left: x - half, top: middle - half, width: layout.size, height: layout.size, ...(edge && { '--edge': edge }) } as CSSProperties}>

@@ -16,6 +16,12 @@ public sealed class ContentServer(
 
     private sealed record Found(byte[] Body, string Type, bool KeepForever);
 
+    /// <summary>The wallpaper behind the panels, or behind the bar at the top. Every picture only reaches as far as its window.</summary>
+    public Func<string, WallpaperService?>? WallpaperBehind { get; init; }
+
+    /// <summary>What is open. The pages may ask for the icons of these programs.</summary>
+    public OpenWindows? Open { get; init; }
+
     public void Attach(CoreWebView2 page)
     {
         page.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
@@ -68,12 +74,16 @@ public sealed class ContentServer(
             ["library"] => Thumbnail(Uri.UnescapeDataString(address.Query.TrimStart('?'))),
             ["apps"] when Uri.UnescapeDataString(address.Query.TrimStart('?')) is var app && startMenu.Knows(app) => await SmallAsync(app),
             ["live", _, var name] when live.Find(name) is { } file => await SmallAsync(file),
+            ["open", var id] when Open?.Program(id) is { } program => await icons.OpenAsync(program) is { } icon ? new Found(icon, "image/png", KeepForever: address.Query.Length > 1) : null,
             ["note", ['-', .. var folder], .. var name] => notes.PictureFile(folder, Path.Combine(name)) is { } file ? FromFile(file, keep: false) : null,
-            ["wallpaper"] => wallpaper.Picture is { } picture ? new Found(picture, "image/jpeg", KeepForever: true) : null,
+            ["wallpaper"] => PictureOf(wallpaper),
+            ["wallpaper", var window] => PictureOf(WallpaperBehind?.Invoke(window)),
             ["themes", var id, var name] => themes.PictureFile(id, name) is { } file ? FromFile(file, keep: false) : null,
             _ => FromUi(parts),
         };
     }
+
+    private static Found? PictureOf(WallpaperService? wallpaper) => wallpaper?.Picture is { } picture ? new Found(picture, "image/jpeg", KeepForever: true) : null;
 
     /// <summary>Only pictures inside the folders you chose for the icon picker.</summary>
     private Found? Thumbnail(string path) =>

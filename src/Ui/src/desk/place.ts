@@ -27,18 +27,20 @@ export const usual: Contents = { drives: 2, graphics: true, notes: {} };
 
 export const ROW = { graph: 52, drive: 32, gap: 12 };
 export const WEEK = 30, WEEKDAYS = 24;
-const NOTE = { least: 64, usual: 260, most: 380 };
+/** A note that needs more than this can be scrolled. */
+export const NOTE_MOST = 380;
+const NOTE = { least: 44, usual: 240 };
 
 const rows = (count: number, height: number) => HEAD + count * height + Math.max(0, count - 1) * ROW.gap;
 
 function contentHeight(kind: PanelKind, id: string, { drives, graphics, notes }: Contents): number {
   switch (kind) {
-    case 'clock': return 98;
+    case 'clock': return 114;
     case 'system': return rows(graphics ? 3 : 2, ROW.graph);
     case 'network': return rows(2, ROW.graph);
     case 'drives': return rows(Math.max(1, drives), ROW.drive);
     case 'calendar': return HEAD + WEEKDAYS + 6 * WEEK;
-    case 'note': return HEAD + Math.max(NOTE.least, Math.min(notes[id] ?? NOTE.usual, NOTE.most));
+    case 'note': return HEAD + Math.max(NOTE.least, Math.min(notes[id] ?? NOTE.usual, NOTE_MOST));
   }
 }
 

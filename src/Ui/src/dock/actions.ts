@@ -1,10 +1,15 @@
 // Everything you can do to the dock, wherever it is started from: a click, a menu, the tray or a drop.
 import { host, type StartApp } from '../bridge/host';
-import { findItem, folderOf, insertItems, moveItem, newFolder, newWidget, removeItem, ungroup, updateItem, type Item, type WidgetKind } from '../model/config';
+import {
+  findItem, folderOf, insertItems, moveItem, newDivider, newFolder, newWidget, removeItem, sortIntoGroups, ungroup, updateItem, withoutDividers, type Item, type WidgetKind,
+} from '../model/config';
 import { addDock, dockInUse, neighbour, removeDock, renameDock, switchTo } from '../model/docks';
 import { getState, saveConfig, saveItems, wornBy } from '../model/store';
-import { reach } from '../theme/theme';
-import { LARGEST, layoutBar, scaleOf, SMALLEST, type Rect } from './layout';
+import { openAnother, showWindow } from '../open/actions';
+import type { Say } from '../open/bars';
+import { measure } from './geometry';
+import { guestIn, guestsOf } from './guests';
+import { LARGEST, scaleOf, SMALLEST, type Rect } from './layout';
 import { currentRoom } from './room';
 import { showToast, ui } from './ui';
 
@@ -71,8 +76,11 @@ export function remove(id: string, from?: Rect | null) {
   if (!gone) return;
   saveItems(removeItem(before, id));
   if (from) ui.set({ leaving: { item: gone, from } });
-  showToast(`Removed ${gone.name}`, { actions: [{ label: 'Undo', act: () => saveItems(before) }] });
+  changed(before, `Removed ${gone.kind === 'divider' ? 'the divider' : gone.name}`);
 }
+
+/** Says what was done to the icons, and offers to take it back. */
+const changed = (before: Item[], text: string) => showToast(text, { actions: [{ label: 'Undo', act: () => saveItems(before) }] });
 
 /** Puts an app from a folder on the bar, right behind the folder. */
 export function takeOut(id: string) {
@@ -80,11 +88,12 @@ export function takeOut(id: string) {
   if (folder) saveItems(moveItem(items(), id, { index: items().indexOf(folder) + 1 }));
 }
 
+/** The bar as it is while nothing is dragged. */
+const barAtRest = (plateSize = getState().config.plateSize) =>
+  measure({ ...getState().config, plateSize }, wornBy(getState()), { folder: null, drag: null }, currentRoom(), guestsOf(getState())).bar;
+
 /** The size icons have when the dock is to be this large, which is less when they would not all fit on the screen. */
-export function fittingSize(plateSize: number) {
-  const { config } = getState(), look = wornBy(getState());
-  return layoutBar(config.items.length, { ...config, plateSize }, look, { ...currentRoom(), side: reach(look).side }).size;
-}
+export const fittingSize = (plateSize: number) => barAtRest(plateSize).size;
 
 /** Makes the whole dock larger or smaller, by one step or to a certain size of its icons. */
 export function resize(to: 'larger' | 'smaller' | number) {
@@ -151,6 +160,41 @@ export async function addFile(file: Item) {
   if (added) saveItems([...items(), added]);
 }
 
+// ---- dividers ---------------------------------------------------------------------------------------------------------
+
+/** Puts a divider between the two icons that x is between. */
+export function addDivider(x: number) {
+  const { places, own } = barAtRest(), index = places.slice(0, own).filter((place) => place.x < x).length;
+  saveItems(insertItems(items(), [newDivider()], { index }));
+}
+
+export function sortIcons() {
+  const before = items();
+  saveItems(sortIntoGroups(before, getState().folders));
+  changed(before, 'Sorted into folders, apps and widgets');
+}
+
+export function removeDividers() {
+  const before = items();
+  saveItems(withoutDividers(before));
+  changed(before, 'Removed all dividers');
+}
+
+// ---- programs that are open -------------------------------------------------------------------------------------------
+
+export const guest = (id: string) => guestIn(getState().open, id);
+
+export const say: Say = (text, undo) => showToast(text, undo && { actions: [{ label: 'Undo', act: undo }] });
+
+/** A click on one: its window comes to the front or goes away. If there are several, one has to be chosen. */
+export function pressGuest(id: string, another: boolean, anchor: Rect) {
+  const app = guest(id);
+  if (!app) return;
+  if (another) openAnother(app, say);
+  else if (app.windows.length === 1) showWindow(app.windows[0]);
+  else ui.set({ menu: { kind: 'windows', id, anchor } });
+}
+
 // ---- several docks ----------------------------------------------------------------------------------------------------
 
 /** Changes over to other icons. What was open belongs to the old ones, an Undo included. */
@@ -162,7 +206,7 @@ function changeOver(to: ReturnType<typeof switchTo>) {
 
 const config = () => getState().config;
 const barMiddle = (): Rect => {
-  const look = wornBy(getState()), { bar } = layoutBar(config().items.length, config(), look, { ...currentRoom(), side: reach(look).side });
+  const { bar } = barAtRest();
   return { ...bar, x: bar.x + bar.width / 2, width: 0 };
 };
 
@@ -212,5 +256,5 @@ export async function addStartApp(app: StartApp) {
 export function dissolve(id: string) {
   const before = items(), folder = item(id);
   saveItems(ungroup(before, id));
-  if (folder) showToast(`Ungrouped ${folder.name}`, { actions: [{ label: 'Undo', act: () => saveItems(before) }] });
+  if (folder) changed(before, `Ungrouped ${folder.name}`);
 }

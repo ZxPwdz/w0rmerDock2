@@ -10,6 +10,10 @@ export type Ends = 'none' | 'armour' | 'steel' | 'blade' | 'casing' | 'corners' 
 export type Mark = 'none' | 'slashes' | 'dots' | 'prompt' | 'meter';
 export type PlateStyle = 'classic' | 'glass' | 'outline' | 'metal' | 'socket' | 'crystal' | 'screen' | 'none' | 'picture';
 export type HoverLight = 'none' | 'glow' | 'ring' | 'beam' | 'shine' | 'sparks' | 'glitch';
+/** What stands between two groups of icons. */
+export type Divider = 'light' | 'groove' | 'dots' | 'slashes' | 'space';
+/** The same in words. */
+export const dividers: [Divider, string][] = [['light', 'Light'], ['groove', 'Groove'], ['dots', 'Dots'], ['slashes', 'Slashes'], ['space', 'Only a space']];
 /** What lights up on the icon under the mouse, in words. */
 export const hoverLights: [HoverLight, string][] = [
   ['none', 'None'], ['glow', 'Glow'], ['ring', 'Neon ring'], ['beam', 'Spotlight'], ['shine', 'Shine'], ['sparks', 'Sparks'], ['glitch', 'Glitch'],
@@ -105,6 +109,7 @@ export interface Theme {
   fillTiles: boolean;
   plateBack: string;
   plateFront: string;
+  divider: Divider;
 
   font: string;
   textColor: string;
@@ -197,6 +202,7 @@ export const defaults: Theme = {
   fillTiles: false,
   plateBack: '',
   plateFront: '',
+  divider: 'light',
 
   font: 'Segoe UI',
   textColor: '#ffffff',
@@ -423,6 +429,7 @@ export const sections: Section[] = [
       { key: 'iconSize', label: 'Icon size', kind: 'range', min: 0.5, max: 1.2, step: 0.01, unit: '%' },
       amount('iconTint', 'Icons in the accent colour'),
       { key: 'fillTiles', label: 'Square icons fill the plate', kind: 'toggle' },
+      { key: 'divider', label: 'Dividers between them', kind: 'choice', options: dividers },
     ],
   },
   {

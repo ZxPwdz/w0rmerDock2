@@ -21,8 +21,7 @@ public sealed class StartMenu
     /// <summary>The ordinary programs, which are there at once, or the apps from the Store, which take Windows a second.</summary>
     public async Task<List<StartApp>> ListAsync(bool store)
     {
-        var folders = new[] { Environment.SpecialFolder.StartMenu, Environment.SpecialFolder.CommonStartMenu }.Select(Environment.GetFolderPath);
-        var apps = store ? await StoreApps() : await Task.Run(() => Shortcuts(folders));
+        var apps = store ? await StoreApps() : await Task.Run(() => Shortcuts(Folders));
         lock (_known) _known.UnionWith(apps.Select(a => a.Target));
         return apps;
     }
@@ -40,15 +39,21 @@ public sealed class StartMenu
         }
     }
 
-    internal static List<StartApp> Shortcuts(IEnumerable<string> folders)
+    private static IEnumerable<string> Folders =>
+        new[] { Environment.SpecialFolder.StartMenu, Environment.SpecialFolder.CommonStartMenu }.Select(Environment.GetFolderPath);
+
+    internal static List<StartApp> Shortcuts(IEnumerable<string> folders) =>
+        [.. AllShortcuts(folders).GroupBy(a => a.Name.ToLowerInvariant()).Select(same => same.First())]; // for you, and for everybody on this PC
+
+    /// <summary>Those with the same name as well, which don't always open the same.</summary>
+    internal static IEnumerable<StartApp> AllShortcuts(IEnumerable<string>? folders = null)
     {
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
-        return [.. from folder in folders.Where(Directory.Exists)
-                   from file in Directory.EnumerateFiles(folder, "*.lnk", options)
-                   let name = Path.GetFileNameWithoutExtension(file)
-                   where !IsUninstaller(name)
-                   group new StartApp(name, file) by name.ToLowerInvariant() into same // for you, and for everybody on this PC
-                   select same.First()];
+        return from folder in (folders ?? Folders).Where(Directory.Exists)
+               from file in Directory.EnumerateFiles(folder, "*.lnk", options)
+               let name = Path.GetFileNameWithoutExtension(file)
+               where !IsUninstaller(name)
+               select new StartApp(name, file);
     }
 
     /// <summary>Nobody wants to hit one of these by typing the name of the program.</summary>

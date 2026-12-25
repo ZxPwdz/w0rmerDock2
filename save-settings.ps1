@@ -11,4 +11,9 @@ New-Item $settings -ItemType Directory | Out-Null
 foreach ($part in 'dock.json', 'icons', 'shortcuts', 'themes') {
     if (Test-Path "$data\$part") { Copy-Item "$data\$part" $settings -Recurse }
 }
+
+# Notes are private, and so are the names of those that a panel on the desktop shows.
+$config = [IO.File]::ReadAllText("$settings\dock.json")
+[IO.File]::WriteAllText("$settings\dock.json", ($config -replace ',\s*"note":\s*"(?:[^"\\]|\\.)*"', ''))
+
 Write-Host "Saved in $settings" -ForegroundColor Green

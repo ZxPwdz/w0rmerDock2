@@ -1,0 +1,150 @@
+@import '../ui.css';
+@import '../markdown/markdown.css';
+@import '../surface/surface.css';
+
+html, body, #root { overflow: hidden; }
+
+.desk {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--font), "Segoe UI", sans-serif;
+}
+
+/* ---- a panel ---- */
+
+.desk-panel {
+  --ink-soft: color-mix(in srgb, var(--ink) 66%, transparent);
+  --ink-faint: color-mix(in srgb, var(--ink) 15%, transparent);
+  position: absolute;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums lining-nums;
+  text-shadow: 0 1px 2px color-mix(in srgb, var(--shade) 62%, transparent);
+  transition: opacity .2s;
+}
+.desk-panel[data-waiting] { opacity: 0; }
+.desk-panel[data-bright] { text-shadow: 0 1px 0 rgb(255 255 255 / .35); }
+/* Nothing behind it but the wallpaper, which may be anything: a fine dark edge, and a wide soft shadow. */
+.desk-panel[data-bare] {
+  --ink-soft: color-mix(in srgb, var(--ink) 86%, transparent);
+  --ink-faint: rgb(255 255 255 / .3);
+  text-shadow: 0 0 1px rgb(0 0 0 / .6), 0 1px 3px rgb(0 0 0 / .62), 0 2px 12px rgb(0 0 0 / .5);
+}
+.desk-inside { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; padding: 16px 18px; }
+.desk-inside button { padding: 0; border: 0; background: none; font: inherit; text-shadow: inherit; }
+
+.desk-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 18px;
+  margin-bottom: 10px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+.desk-head::after { content: ''; order: 1; flex: 1; height: 1px; background: linear-gradient(90deg, var(--fill), transparent); opacity: .8; }
+/* It ends further out than its text, or the shadow of that would be cut off. */
+.desk-head .desk-title { margin: 0 -12px; padding: 0 12px; overflow-x: clip; color: inherit; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.desk-head button.desk-title:not(:disabled):hover { color: var(--tint); }
+
+/* Boxes that end where the digits and letters do, so that these stand in line whatever the font. */
+.desk-title, .time > *, .clock p, .meter p, .meter span, .month span { text-box: trim-both cap alphabetic; }
+
+/* ---- clock ---- */
+
+.clock { display: flex; flex-direction: column; justify-content: center; gap: 18px; height: 100%; }
+.time { display: flex; justify-content: space-between; align-items: last baseline; font-weight: 300; line-height: 1; white-space: nowrap; }
+.time i { color: var(--tint); font-style: normal; }
+.time small { padding-left: .2em; color: var(--ink-soft); font-size: .26em; font-weight: 400; }
+.ghost { position: absolute; visibility: hidden; width: max-content; font-size: 100px; }
+.clock p { display: flex; justify-content: space-between; margin: 0; font-size: 14px; line-height: 1; }
+.clock b { color: var(--tint); font-weight: 600; }
+
+/* ---- graphs ---- */
+
+/* What a number is of stands on the same line as its graph. */
+.meter { display: flex; justify-content: space-between; align-items: end; height: 52px; padding-bottom: 3px; }
+.meter + .meter { margin-top: 12px; }
+.meter > div { min-width: 0; white-space: nowrap; }
+.meter p { margin: 0 0 10px; font-size: 29px; line-height: 1; }
+.meter b { font-weight: 300; }
+.meter small { margin-left: 3px; color: var(--ink-soft); font-size: 13px; }
+.meter span { display: block; color: var(--ink-soft); font-size: 12px; line-height: 1; }
+.meter svg { flex: none; overflow: visible; }
+.meter path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.meter .ground { stroke: var(--ink-faint); }
+.meter stop { stop-color: var(--fill); stop-opacity: .42; }
+.meter stop:last-child { stop-opacity: .03; }
+.meter .line { stroke: var(--tint); stroke-width: 1.5; }
+[data-bare] .casing { stroke: rgb(0 0 0 / .38); stroke-width: 3.6; }
+
+/* ---- drives ---- */
+
+.drive { height: 32px; font-size: 12px; }
+.drive + .drive { margin-top: 12px; }
+.drive p { display: flex; align-items: baseline; gap: 6px; margin: 0; color: var(--ink-soft); white-space: nowrap; }
+.drive b { color: var(--ink); font-size: 14px; font-weight: 600; }
+.drive span { flex: 1; overflow-x: clip; text-overflow: ellipsis; }
+.drive small { font-size: inherit; }
+.drive em { color: var(--ink); font-style: normal; }
+.drive > i { display: block; height: 5px; margin-top: 7px; border-radius: 3px; background: var(--ink-faint); }
+.drive > i > i { --full: var(--fill); display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--full) 48%, transparent), var(--full)); }
+[data-bare] .drive > i { box-shadow: 0 0 0 1px rgb(0 0 0 / .22), 0 1px 4px rgb(0 0 0 / .4); }
+.drive[data-scarce] > i > i { --full: #ffb35c; }
+.drive[data-scarce] em { color: #ffb35c; }
+.desk-panel[data-bright] .drive[data-scarce] em { color: #a4500a; }
+
+/* ---- calendar ---- */
+
+.month { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: 24px repeat(6, 30px); place-items: center; font-size: 13px; }
+.month b { color: var(--ink-soft); font-size: 11px; font-weight: 400; }
+.month span { display: block; align-content: center; width: 28px; height: 26px; line-height: 1; text-align: center; }
+.month [data-weekend] { color: var(--ink-soft); }
+.month [data-other] { opacity: .34; }
+[data-bare] .month [data-other] { opacity: .5; }
+.month [data-today] { border-radius: 7px; corner-shape: var(--corner); background: var(--fill); color: var(--on-fill); font-weight: 600; opacity: 1; text-shadow: none; }
+.arrow { order: 2; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; color: var(--ink-soft); }
+.arrow + .arrow { margin-left: -8px; }
+.arrow:hover { background: var(--ink-faint); color: var(--ink); }
+.arrow svg { width: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- note ---- */
+
+.note-body { flex: 1; min-height: 0; margin-right: -14px; overflow: hidden; }
+.note-body[data-scrolls] { overflow: hidden auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 45%, #55565e) transparent; }
+.note-body > div { display: flow-root; width: 240px; }
+.note-body .md { --line: var(--ink-faint); --link: var(--tint); font: inherit; font-size: 13px; line-height: 1.5; }
+.note-body .md :is(h4, h5, h6, blockquote) { color: color-mix(in srgb, var(--ink) 78%, transparent); }
+.note-body .md [data-checked="false"] > .box { border-color: color-mix(in srgb, var(--ink) 48%, transparent); }
+.note-body .md [data-checked="true"] > .box { border-color: var(--fill); background: var(--fill); }
+.note-body .md [data-checked="true"] > .box::after {
+  content: '';
+  display: block;
+  height: 100%;
+  background: var(--on-fill);
+  mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><path d="M2 6.4 4.8 9.2 10 3.2" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>') center / 78% no-repeat;
+}
+.note-body .md [data-checked="true"] > div { color: color-mix(in srgb, var(--ink) 52%, transparent); text-decoration-color: color-mix(in srgb, var(--ink) 38%, transparent); }
+.note-body .md :not(pre) > code { background: color-mix(in srgb, var(--ink) 11%, transparent); }
+.note-body .md pre { background: rgb(20 22 28 / .82); text-shadow: none; }
+.note-body .md li::marker { color: var(--tint); }
+.note-body .md blockquote { border-color: var(--fill); }
+[data-bare] .note-body .md [data-checked="true"] > div { color: var(--ink-soft); }
+.quiet { margin: 0; color: var(--ink-soft); font-size: 12.5px; }
+.choice button { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 5px 8px; border-radius: 6px; text-align: left; }
+.choice button:hover { background: var(--ink-faint); }
+.choice span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice small { color: var(--ink-soft); }
+.choice p { margin-bottom: 6px; }
+.choice .new { color: var(--tint); font-weight: 600; }
+
+/* ---- while something is dragged, and cards ---- */
+
+.snap { position: absolute; z-index: 999; background: var(--accent); }
+.snap { left: 0; right: 0; height: 1px; }
+.snap[data-upright] { right: auto; top: 0; bottom: 0; width: 1px; height: auto; }
+
+.floating { position: absolute; z-index: 2000; font-family: "Segoe UI", sans-serif; font-size: 13px; }

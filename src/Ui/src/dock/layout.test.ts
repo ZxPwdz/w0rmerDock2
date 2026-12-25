@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { layoutBar, pull, slotAt, slotX, spring, targetOnBar, wave, waveGrowth } from './layout';
+import { layoutBar, pull, shareOf, slotAt, slotX, spring, targetOnBar, wave, waveGrowth } from './layout';
 
 const setup = { plateSize: 52, gap: 10, edge: 'bottom', edgeMargin: 40 } as const;
 const look = { padX: 37, padY: 23, skin: '' };
 const room = { width: 1920, height: 680, side: 8 };
-const bar = (count: number, change = {}) => layoutBar(count, { ...setup, ...change }, look, room);
+const icons = (count: number) => Array<number>(count).fill(1);
+const bar = (count: number, change = {}) => layoutBar(icons(count), { ...setup, ...change }, look, room);
 
 describe('layout', () => {
   it('has the proportions of w0rmerDock 1', () => {
@@ -17,11 +18,11 @@ describe('layout', () => {
 
   it('leaves room for the hint on an empty dock, whatever the look has at its ends', () => {
     expect(bar(0).bar.width).toBe(330);
-    expect(layoutBar(0, setup, { ...look, padX: 110 }, room).bar.width).toBe(456);
+    expect(layoutBar([], setup, { ...look, padX: 110 }, room).bar.width).toBe(456);
   });
 
   it('puts a skin picture exactly where v1 did', () => {
-    const l = layoutBar(22, setup, { ...look, skin: 'dock-jay-pink.png' }, room);
+    const l = layoutBar(icons(22), setup, { ...look, skin: 'dock-jay-pink.png' }, room);
     expect([l.bar.width, l.bar.height]).toEqual([22 * 62 - 10 + 75, 113]);
   });
 
@@ -35,7 +36,7 @@ describe('layout', () => {
   });
 
   it('is as large as it can be, whatever size was wished for', () => {
-    const size = (plateSize: number, side: number) => layoutBar(26, { ...setup, plateSize }, look, { ...room, side }).size;
+    const size = (plateSize: number, side: number) => layoutBar(icons(26), { ...setup, plateSize }, look, { ...room, side }).size;
     for (const side of [0, 8, 24, 60]) {
       const most = size(96, side);
       expect(most).toBeGreaterThan(40);
@@ -56,6 +57,57 @@ describe('layout', () => {
     for (let i = 0; i < 5; i++) for (const off of [-30, 0, 30]) expect(slotAt(l, slotX(l, i) + off)).toBe(i);
     expect(slotAt(l, slotX(l, 0) - 32)).toBe(-1);
     expect(slotAt(l, slotX(l, 4) + 32)).toBe(-1);
+  });
+});
+
+describe('places of different width', () => {
+  const D = shareOf({ id: 'd', kind: 'divider', name: '' }), mixed = (shares: number[], change = {}, own?: number) => layoutBar(shares, { ...setup, ...change }, look, room, own);
+  const edges = (l: ReturnType<typeof bar>) => l.places.map(({ x, width }) => [x - width / 2, x + width / 2]);
+
+  it('gives a divider a quarter of an icon, with as much space around it as an icon has', () => {
+    const l = mixed([1, D, 1, 1, D]), e = edges(l);
+    expect(l.places.map((p) => p.width)).toEqual([52, 13, 52, 52, 13]);
+    expect(e.slice(1).map(([left], i) => left - e[i][1])).toEqual([10, 10, 10, 10]);
+    expect([e[0][0] - l.bar.x, l.bar.x + l.bar.width - e[4][1]]).toEqual([37, 37]);
+  });
+
+  it('shrinks it along with the icons, in whole pixels', () => {
+    const l = mixed(Array.from({ length: 48 }, (_, i) => (i % 4 === 3 ? D : 1)));
+    expect(l.size).toBeLessThan(52);
+    expect(l.bar.width).toBeLessThanOrEqual(1920 - 16);
+    expect(new Set(l.places.map((p) => p.width))).toEqual(new Set([l.size, Math.round(l.size / 4)]));
+  });
+
+  it('finds each of them under the mouse, the space halfway to its neighbours included', () => {
+    const l = mixed([D, 1, D, D, 1]);
+    l.places.forEach(({ x, width }, i) => expect([slotAt(l, x - width / 2 - 4.9), slotAt(l, x), slotAt(l, x + width / 2 + 4.9)]).toEqual([i, i, i]));
+    expect([slotAt(l, l.places[0].x - 12), slotAt(l, l.places[4].x + 32)]).toEqual([-1, -1]);
+  });
+
+  it('keeps icons off a divider in a wave', () => {
+    const l = mixed([1, D, 1, 1, D, 1]);
+    for (let mouse = l.bar.x; mouse < l.bar.x + l.bar.width; mouse += 3) {
+      const w = wave(l, mouse, 0.6);
+      const e = l.places.map(({ x, width }) => { const half = (width / 2) * (width === 52 ? w.scale(x) : 1); return [w.move(x) - half, w.move(x) + half]; });
+      e.slice(1).forEach(([left], i) => expect(left).toBeGreaterThan(e[i][1]));
+    }
+  });
+
+  it('lets an icon be dragged past a divider, and a divider past an icon', () => {
+    const icon = mixed([1, 1, D, 1]), half = 11.5; // the gap is at 1, the divider behind it
+    expect(targetOnBar(icon, 1, { x: icon.places[2].x + 0.4 * half, y: icon.middle }, false)).toEqual({ kind: 'gap', index: 2 });
+    expect(targetOnBar(icon, 1, { x: icon.places[2].x - 0.4 * half, y: icon.middle }, false)).toEqual({ kind: 'gap', index: 1 });
+    const divider = mixed([1, D, 1, 1]);
+    expect(targetOnBar(divider, 1, { x: divider.places[2].x + 20, y: divider.middle }, false)).toEqual({ kind: 'gap', index: 2 });
+  });
+
+  it("puts nothing between what stands behind the user's own icons", () => {
+    const l = mixed([1, 1, D, 1, 1], {}, 2), over = (slot: number, gap: number | null = null, on = l) => targetOnBar(on, gap, { x: on.places[slot].x, y: on.middle });
+    expect([2, 3, 4].map((slot) => over(slot))).toEqual(Array(3).fill({ kind: 'gap', index: 2 }));
+    expect(over(1)).toEqual({ kind: 'onto', index: 1 });
+    const held = mixed([1, 1, 1, D, 1, 1], {}, 3); // with the gap open at the end of the own ones
+    expect([3, 4, 5].map((slot) => over(slot, 2, held))).toEqual(Array(3).fill({ kind: 'gap', index: 2 }));
+    expect(targetOnBar(l, null, { x: l.bar.x + l.bar.width + 5, y: l.middle })).toEqual({ kind: 'gap', index: 2 });
   });
 });
 

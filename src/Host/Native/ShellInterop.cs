@@ -39,6 +39,42 @@ internal static class ShellInterop
         }
     }
 
+    /// <summary>Whether a program brings an icon of its own. For all others the shell has the same one.</summary>
+    public static bool HasIcon(string program) => ExtractIconEx(program, -1, IntPtr.Zero, IntPtr.Zero, 0) > 0;
+
+    /// <summary>The icon of a window, often a small one. Null if it has none, or belongs to a program that doesn't answer.</summary>
+    public static Bitmap? IconOf(IntPtr window)
+    {
+        const int big = 1, small = 2, bigOfItsKind = -14, smallOfItsKind = -34;
+        var icon = Ask(big);
+        if (icon == IntPtr.Zero) icon = GetClassLongPtr(window, bigOfItsKind);
+        if (icon == IntPtr.Zero) icon = Ask(small);
+        if (icon == IntPtr.Zero) icon = GetClassLongPtr(window, smallOfItsKind);
+        if (icon == IntPtr.Zero) return null;
+        try
+        {
+            using var shown = Icon.FromHandle(icon);
+            return shown.ToBitmap();
+        }
+        catch (Exception ex) when (ex is ArgumentException or ExternalException)
+        {
+            return null; // it is the other program's, and may be gone by now
+        }
+
+        IntPtr Ask(int which) => SendMessageTimeout(window, Win32.WM_GETICON, which, IntPtr.Zero, SMTO_ABORTIFHUNG, 300, out var answer) == IntPtr.Zero ? IntPtr.Zero : answer;
+    }
+
+    private const uint SMTO_ABORTIFHUNG = 2;
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")]
+    private static extern IntPtr SendMessageTimeout(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, uint how, uint milliseconds, out IntPtr answer);
+
+    [DllImport("user32.dll", EntryPoint = "GetClassLongPtrW")]
+    private static extern IntPtr GetClassLongPtr(IntPtr hwnd, int index);
+
+    [DllImport("shell32.dll", EntryPoint = "ExtractIconExW", CharSet = CharSet.Unicode)]
+    private static extern uint ExtractIconEx(string file, int index, IntPtr large, IntPtr small, uint count);
+
     /// <summary>Image.FromHbitmap throws transparency away, so read the pixels directly.</summary>
     private static Bitmap? CopyWithAlpha(IntPtr source)
     {
@@ -187,13 +223,22 @@ internal static class ShellInterop
         Marshal.ReleaseComObject(list);
         Marshal.ReleaseComObject(folder);
         return found;
+    }
 
-        static string? NameOf(IShellItem item, uint form)
-        {
-            if (item.GetDisplayName(form, out var text) != 0) return null;
-            try { return Marshal.PtrToStringUni(text); }
-            finally { Marshal.FreeCoTaskMem(text); }
-        }
+    /// <summary>What the shell calls something it knows, such as an app from the Store. Null if it doesn't know it.</summary>
+    public static string? NameOf(string place)
+    {
+        var shellItem = typeof(IShellItem).GUID;
+        if (SHCreateItemFromParsingName(place, IntPtr.Zero, in shellItem, out var item) != 0) return null;
+        try { return NameOf((IShellItem)item, 0); }
+        finally { Marshal.ReleaseComObject(item); }
+    }
+
+    private static string? NameOf(IShellItem item, uint form)
+    {
+        if (item.GetDisplayName(form, out var text) != 0) return null;
+        try { return Marshal.PtrToStringUni(text); }
+        finally { Marshal.FreeCoTaskMem(text); }
     }
 
     public const string AppsFolder = "shell:AppsFolder";

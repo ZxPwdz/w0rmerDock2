@@ -1,69 +1,73 @@
 // Code in a note: coloured while it is typed, in the language somebody chose or, as long as nobody did, in the one it looks
 // like. That guess is only shown, never saved.
 import { CodeBlock as Plain } from '@tiptap/extension-code-block';
-import type { Node } from '@tiptap/pm/model';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
-import type { Mapping } from '@tiptap/pm/transform';
+import type { Node, Schema } from '@tiptap/pm/model';
+import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
+import { Mapping, StepMap } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { colour, detect, known, languages, nameOf } from '../markdown/code';
 
-interface Block { pos: number; node: Node; guess: string }
+/** "late" says that its colours are those of an earlier text. */
+interface Block { pos: number; node: Node; guess: string; late: boolean }
 interface Colours { blocks: Block[]; set: DecorationSet }
 
 const key = new PluginKey<Colours>('colours');
+/** The typing has stopped when nothing came for this long. */
 const LATER = 450;
-
-/** Blocks nobody typed in since the last look are the same objects as before, so all this is only done for the others. */
-const painted = new WeakMap<Node, { language: string; from: Decoration[]; pos: number }>();
+/** Up to this length, code is coloured anew with every letter. Beyond it that would hold up the typing, so the colours only move along until it stops. */
+const SHORT = 4000;
 
 function paint({ node, pos, guess }: Block): Decoration[] {
-  const language = node.attrs.language ? known(node.attrs.language) ?? 'plaintext' : guess;
-  const before = painted.get(node);
-  if (before?.language === language && before.pos === pos) return before.from;
   let at = pos + 1;
-  const from = colour(node.textContent, language).flatMap(({ text, look }) => {
+  const pieces = colour(node.textContent, node.attrs.language ? known(node.attrs.language) ?? 'plaintext' : guess);
+  return [Decoration.node(pos, pos + node.nodeSize, {}, { guess }), ...pieces.flatMap(({ text, look }) => {
     const start = at;
     at += text.length;
     return look ? [Decoration.inline(start, at, { class: look })] : [];
-  });
-  painted.set(node, { language, from, pos });
-  return from;
+  })];
 }
 
-function look(doc: Node, old?: Colours, mapping?: Mapping, guesses?: Map<Node, string>): Colours {
-  const blocks: Block[] = [];
+/** Takes away the colours of a block, as if all of its text was new. */
+const wiped = (set: DecorationSet, doc: Node, { pos, node }: Block) => set.map(new Mapping([new StepMap([pos, node.nodeSize, node.nodeSize])]), doc);
+
+function look(doc: Node, old?: Colours, tr?: Transaction): Colours {
+  const guesses = tr?.getMeta(key) as Map<Node, string> | undefined, blocks: Block[] = [], fresh: Block[] = [];
   doc.descendants((node, pos) => {
-    if (node.type.name === 'codeBlock') {
-      const before = old?.blocks.find((b) => b.node === node) ?? old?.blocks.find((b) => mapping?.map(b.pos) === pos);
-      blocks.push({ node, pos, guess: guesses?.get(node) ?? before?.guess ?? (node.attrs.language ? '' : detect(node.textContent)) });
-    }
-    return !node.isTextblock;
+    if (node.type.name !== 'codeBlock') return !node.isTextblock;
+    const here = old?.blocks.filter((b) => tr!.mapping.map(b.pos) === pos), before = here?.find((b) => b.node === node) ?? here?.at(-1);
+    const block = { node, pos, guess: guesses?.get(node) ?? before?.guess ?? (node.attrs.language ? '' : detect(node.textContent)), late: false };
+    const same = before?.guess === block.guess && before.node.attrs.language === node.attrs.language;
+    if (same && !guesses && (before.node === node ? before.late : node.content.size > SHORT)) block.late = true;
+    else if (!same || before.node !== node || before.late) fresh.push(block);
+    blocks.push(block);
+    return false;
   });
-  const same = old && mapping && blocks.length === old.blocks.length && blocks.every((b, i) => b.node === old.blocks[i].node && b.guess === old.blocks[i].guess);
-  const set = same ? old.set.map(mapping, doc)
-    : DecorationSet.create(doc, blocks.flatMap((b) => [Decoration.node(b.pos, b.pos + b.node.nodeSize, {}, { guess: b.guess }), ...paint(b)]));
-  return { blocks, set };
+  const colours = fresh.flatMap(paint);
+  if (!old || !tr) return { blocks, set: DecorationSet.create(doc, colours) };
+  const kept = fresh.reduce((set, block) => wiped(set, doc, block), old.set.map(tr.mapping, doc));
+  return { blocks, set: colours.length ? kept.add(doc, colours) : kept };
 }
 
-/** Looks again at what the language might be, once the typing stops. */
-class Guesser {
+/** What can wait until the typing stops: the colours of long code, and another look at what language it might be. */
+class Later {
   private timer = 0;
   private seen = new WeakSet<Node>();
   constructor(private readonly view: EditorView) { this.update(); }
 
-  private get open() { return key.getState(this.view.state)!.blocks.filter((b) => !b.node.attrs.language && !this.seen.has(b.node)); }
+  private get open() { return key.getState(this.view.state)!.blocks.filter((b) => b.late || (!b.node.attrs.language && !this.seen.has(b.node))); }
 
   update() {
     if (!this.open.length) return;
     clearTimeout(this.timer);
     this.timer = window.setTimeout(() => {
-      const better = new Map<Node, string>();
-      for (const { node, guess } of this.open) {
+      const { open } = this, better = new Map<Node, string>();
+      for (const { node, guess } of open) {
+        if (node.attrs.language || this.seen.has(node)) continue;
         this.seen.add(node);
         const now = detect(node.textContent);
         if (now !== guess) better.set(node, now);
       }
-      if (better.size) this.view.dispatch(this.view.state.tr.setMeta(key, better).setMeta('addToHistory', false));
+      if (better.size || open.some((b) => b.late)) this.view.dispatch(this.view.state.tr.setMeta(key, better).setMeta('addToHistory', false));
     }, LATER);
   }
 
@@ -77,19 +81,30 @@ const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', 
   return made;
 };
 
+/**
+ * Drawing a text in colours cuts off one piece after the other, and the editor library makes a copy of all the rest each time. For
+ * a thousand lines of code that takes a third of a second with every letter. Long pieces are no copies any more.
+ */
+function cutWithoutCopies(schema: Schema) {
+  const text = Object.getPrototypeOf(schema.text(' ')) as Node, { cut } = text;
+  if (cut.name === 'quickCut') return;
+  text.cut = function quickCut(this: Node, from = 0, to = this.text!.length) {
+    return to - from < 1000 || to - from === this.text!.length ? cut.call(this, from, to) : this.type.schema.text(this.text!.slice(from, to), this.marks);
+  };
+}
+
 export const CodeBlock = Plain.extend({
+  onBeforeCreate() { cutWithoutCopies(this.editor.schema); },
+
   addProseMirrorPlugins() {
     return [new Plugin<Colours>({
       key,
       state: {
         init: (_, state) => look(state.doc),
-        apply: (tr, old) => {
-          const guesses = tr.getMeta(key) as Map<Node, string> | undefined;
-          return tr.docChanged || guesses ? look(tr.doc, old, tr.mapping, guesses) : old;
-        },
+        apply: (tr, old) => (tr.docChanged || tr.getMeta(key) ? look(tr.doc, old, tr) : old),
       },
       props: { decorations: (state) => key.getState(state)!.set },
-      view: (view) => new Guesser(view),
+      view: (view) => new Later(view),
     })];
   },
 

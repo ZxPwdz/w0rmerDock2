@@ -99,3 +99,10 @@ it('knows the short names people use', () => {
   expect(['js', 'C#', 'c++', 'py', 'html', 'TS', 'ps1', 'js {1,2}', 'nonsense', '', null].map(known)).toEqual(
     ['javascript', 'csharp', 'cpp', 'python', 'xml', 'typescript', 'powershell', 'javascript', null, null, null]);
 });
+
+it('knows the names Visual Studio Code has for them', () => {
+  expect(['typescriptreact', 'javascriptreact', 'jsonc', 'shellscript', 'bat', 'objective-c', 'csharp', 'html', 'vb', 'properties', 'zig', 'constructor'].map(known)).toEqual(
+    ['typescript', 'javascript', 'json', 'bash', 'dos', 'objectivec', 'csharp', 'xml', 'vbnet', 'ini', null, null]);
+  const offered = new Set([...languages.map(([id]) => id), 'plaintext']);
+  for (const word of ['js', 'tsx', 'sass', 'tex', 'vue', 'dockercompose', 'cuda-cpp', 'txt']) expect(offered.has(known(word)!), word).toBe(true);
+});

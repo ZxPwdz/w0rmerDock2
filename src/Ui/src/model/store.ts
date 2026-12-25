@@ -20,15 +20,16 @@ export const { get: getState, set: setState, use: useStore } = createStore<State
 export const themeOf = (s: State): Theme =>
   s.preview ?? s.themes.find((t) => t.id === s.config.theme) ?? s.themes.find((t) => t.id === 'classic-red') ?? s.themes[0];
 
-/** A look the way this dock wears it: with the light chosen for its icons, and its animations as strong as wished. */
-const wear = (look: Theme, light: Config['hoverLight'], animations: number) =>
-  calmed(light === 'look' ? look : { ...look, hoverLight: light }, animations);
+/** A look the way this dock wears it: with the light and the dividers chosen for its icons, and its animations as strong as wished. */
+const wear = (look: Theme, light: Config['hoverLight'], divider: Config['divider'], animations: number) =>
+  calmed(light === 'look' && divider === 'look' ? look
+    : { ...look, ...(light !== 'look' && { hoverLight: light }), ...(divider !== 'look' && { divider }) }, animations);
 
-export const wornBy = (s: State): Theme => wear(themeOf(s), s.config.hoverLight, s.config.animations);
+export const wornBy = (s: State): Theme => wear(themeOf(s), s.config.hoverLight, s.config.divider, s.config.animations);
 
 export function useWorn(look: Theme): Theme {
-  const light = useStore((s) => s.config.hoverLight), animations = useStore((s) => s.config.animations);
-  return useMemo(() => wear(look, light, animations), [look, light, animations]);
+  const light = useStore((s) => s.config.hoverLight), divider = useStore((s) => s.config.divider), animations = useStore((s) => s.config.animations);
+  return useMemo(() => wear(look, light, divider, animations), [look, light, divider, animations]);
 }
 
 export function saveConfig(patch: Partial<Config>) {
@@ -62,6 +63,7 @@ export async function startStore() {
   host.on('themes', (list) => setState({ themes: list.map(completeTheme) }));
   host.on('preview', (theme) => setState({ preview: theme ? completeTheme(theme) : null }));
   host.on('state', (change) => setState(change));
+  host.on('open', (open) => setState({ open }));
   host.on('wallpaper', (url) => void loadWallpaper(url));
   host.on('system', (system) => setState({ system: system ?? null }));
 }

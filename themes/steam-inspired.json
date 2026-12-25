@@ -41,5 +41,6 @@
   "plateEdge": 0.55,
   "gloss": 0.35,
   "iconSize": 0.86,
+  "divider": "groove",
   "font": "Bahnschrift"
 }

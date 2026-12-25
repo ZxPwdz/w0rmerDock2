@@ -5,19 +5,20 @@ namespace W0rmerDock.Services;
 
 /// <summary>
 /// Notices when nobody can see the dock, so effects can stop: another window lies over it, a game fills the screen,
-/// the PC is locked, or the screen has switched itself off. Looks once a second, which costs next to nothing.
+/// the PC is locked, or the screen has switched itself off. Looks once a second, which costs next to nothing. The panels
+/// on the desktop and the bar at the top each have one of their own.
 /// </summary>
 public sealed class CoverageWatcher : NativeWindow, IDisposable
 {
-    private readonly Form _dock;
+    private readonly Form _window;
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
     private readonly IntPtr _screenPower;
     private bool _locked;
     private bool _screenOff;
 
-    public CoverageWatcher(Form dock)
+    public CoverageWatcher(Form window)
     {
-        _dock = dock;
+        _window = window;
         _timer.Tick += (_, _) => Look();
         _timer.Start();
         Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
@@ -25,8 +26,11 @@ public sealed class CoverageWatcher : NativeWindow, IDisposable
         _screenPower = RegisterPowerSettingNotification(Handle, ConsoleDisplayState, 0);
     }
 
+    /// <summary>What there is to see, in pixels of the window: the bar of the dock, or the panels. Without any, nothing can hide it.</summary>
+    public IReadOnlyList<Rectangle> Areas { get; set; } = [];
+
     /// <summary>Where the bar is, in screen pixels.</summary>
-    public Rectangle Bar { get; set; }
+    public Rectangle Bar => Areas.Count == 0 ? Rectangle.Empty : _window.RectangleToScreen(Areas[0]);
 
     public bool Hidden { get; private set; }
 
@@ -39,7 +43,7 @@ public sealed class CoverageWatcher : NativeWindow, IDisposable
     {
         if (e.Reason is not (Microsoft.Win32.SessionSwitchReason.SessionLock or Microsoft.Win32.SessionSwitchReason.SessionUnlock)) return;
         _locked = e.Reason == Microsoft.Win32.SessionSwitchReason.SessionLock;
-        if (_dock.IsHandleCreated) _dock.BeginInvoke(Look);
+        if (_window.IsHandleCreated) _window.BeginInvoke(Look);
     }
 
     protected override void WndProc(ref Message m)
@@ -56,26 +60,25 @@ public sealed class CoverageWatcher : NativeWindow, IDisposable
 
     public void Look()
     {
-        if (!_dock.IsHandleCreated) return;
+        if (!_window.IsHandleCreated) return;
         var fullscreen = IsFullscreen(Win32.GetForegroundWindow());
-        var hidden = _locked || _screenOff || (!Bar.IsEmpty && !SomePartShows());
+        var hidden = _locked || _screenOff || (Areas.Count > 0 && !Areas.Any(SomePartShows));
         if (hidden == Hidden && fullscreen == Fullscreen) return;
         (Hidden, Fullscreen) = (hidden, fullscreen);
         Changed?.Invoke();
     }
 
-    private bool SomePartShows()
+    /// <summary>Tries points all over it. The first one that can be seen will do.</summary>
+    private bool SomePartShows(Rectangle area)
     {
         const int across = 9;
+        var down = Math.Clamp(area.Height / 60, 2, 4);
+        area = _window.RectangleToScreen(area);
         for (var i = 0; i < across; i++)
         {
-            var x = Bar.Left + (Bar.Width - 1) * (2 * i + 1) / (2 * across);
-            for (var j = 0; j < 2; j++)
-            {
-                var y = j == 0 ? Bar.Top + Bar.Height / 4 : Bar.Bottom - Bar.Height / 4;
-                var window = Win32.WindowFromPoint(new Win32.POINT(x, y));
-                if (Win32.GetAncestor(window, Win32.GA_ROOT) == _dock.Handle) return true;
-            }
+            var x = area.Left + (area.Width - 1) * (2 * i + 1) / (2 * across);
+            for (var j = 0; j < down; j++)
+                if (Win32.SeenAt(x, area.Top + (area.Height - 1) * (2 * j + 1) / (2 * down)) == _window.Handle) return true;
         }
 
         return false;
@@ -83,10 +86,10 @@ public sealed class CoverageWatcher : NativeWindow, IDisposable
 
     private bool IsFullscreen(IntPtr window)
     {
-        if (window == IntPtr.Zero || window == _dock.Handle || window == Win32.GetShellWindow()) return false;
+        if (window == IntPtr.Zero || window == _window.Handle || window == Win32.GetShellWindow()) return false;
         if (Win32.ClassNameOf(window) is "WorkerW" or "Progman") return false;
         if (!Win32.GetWindowRect(window, out var r)) return false;
-        var screen = Screen.FromControl(_dock).Bounds;
+        var screen = Screen.FromControl(_window).Bounds;
         return r.Left <= screen.Left && r.Top <= screen.Top && r.Right >= screen.Right && r.Bottom >= screen.Bottom;
     }
 

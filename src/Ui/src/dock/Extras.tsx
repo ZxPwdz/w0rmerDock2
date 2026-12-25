@@ -10,6 +10,7 @@ import type { Theme } from '../theme/theme';
 import { useArea } from './areas';
 import type { BarEngine } from './engine';
 import { expand } from './geometry';
+import { guestsOf } from './guests';
 import type { Rect } from './layout';
 import { ui, type Toast, type Ui } from './ui';
 
@@ -33,9 +34,9 @@ export function Label({ engine }: { engine: BarEngine }) {
   const over = ui.use((s) => s.drag?.item && s.drag.over);
   const hovered = ui.use((s) => (s.hovered === s.folder ? null : s.hovered));
   const names = useStore((s) => s.config.showNames);
-  const items = useStore((s) => s.config.items);
+  const items = useStore((s) => s.config.items), guests = useStore(guestsOf);
 
-  const name = useNameOf(!over && hovered && names ? findItem(items, hovered) : null);
+  const name = useNameOf(!over && hovered && names ? findItem([...items, ...guests], hovered) : null);
   let text = name;
   if (over) {
     const onto = over.kind === 'onto' && over.ready ? findItem(items, over.id) : null;

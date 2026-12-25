@@ -1,5 +1,5 @@
 // The settings file as the pages see it. The host's half is src/Host/Models/DockConfig.cs.
-import type { HoverLight } from '../theme/theme';
+import type { Divider, HoverLight } from '../theme/theme';
 
 export type Edge = 'bottom' | 'top';
 export type HoverMode = 'pop' | 'wave' | 'lift' | 'tilt' | 'jelly' | 'none';
@@ -34,9 +34,34 @@ export interface DeskPanel {
   note?: string;
 }
 
+/** A program somebody has decided about, by the id an OpenApp has. The name is for when it isn't open. */
+export interface OpenChoice { id: string; name: string; show: boolean }
+
+/** Which programs show themselves for as long as they have a window open. */
+export interface OpenFilter {
+  apps: OpenChoice[];
+  /** Whether all the others show as well. */
+  others: boolean;
+}
+
+/** The slim bar at the top of the screen, with what is open. */
+export interface TopBar extends OpenFilter {
+  on: boolean;
+  /** The id of its look. Empty for the one the dock has. */
+  theme: string;
+  /** Slides away while it is not needed. Otherwise windows keep below it. */
+  autoHide: boolean;
+  /** Only as wide as what is on it, instead of as wide as the screen. */
+  narrow: boolean;
+}
+
 export interface Item {
   id: string;
-  kind: 'app' | 'folder' | 'widget';
+  /**
+   * A divider stands between two groups of icons. It has no name, and what it looks like is the same for all of them.
+   * "open" is a program that shows only for as long as it has a window. The page adds it, and it is never saved.
+   */
+  kind: 'app' | 'folder' | 'widget' | 'divider' | 'open';
   name: string;
   target?: string;
   icon?: string;
@@ -67,12 +92,17 @@ export interface Config {
   hoverScale: number;
   /** "look" leaves it to the look which light an icon gets under the mouse. */
   hoverLight: 'look' | HoverLight;
+  /** "look" leaves it to the look what the dividers between icons are like. */
+  divider: 'look' | Divider;
   showNames: boolean;
   showSystemInfo: boolean;
   /** Slides away while it is not needed, and stays in front of other windows. */
   autoHide: boolean;
   /** A dot under every app with an open window, and a click brings that to the front. */
   showRunning: boolean;
+  /** What shows at the end of the bar while it has a window open, although it has no icon on the bar. */
+  open: OpenFilter;
+  top: TopBar;
   /** Opens the search from anywhere. Empty for none. */
   searchHotkey: string;
   /** Opens the notes from anywhere. Empty for none. */
@@ -135,6 +165,9 @@ const insertAt = <T,>(list: T[], index: number, added: T[]) => {
 /** Whether a click opens a panel with something in it. */
 export const opensPanel = (item: Item) => item.kind === 'folder' || !!item.live;
 
+/** What goes into no folder and makes none. */
+const staysOnBar = ({ kind }: Item) => kind === 'widget' || kind === 'divider';
+
 /** Folders hold apps only, so a folder dropped into a folder hands over its contents. */
 const appsIn = (added: Item[]) => added.flatMap((item) => (item.kind === 'folder' ? (item.items ?? []) : item.kind === 'app' ? [item] : []));
 
@@ -146,7 +179,7 @@ export function insertItems(items: Item[], added: Item[], place: Place): Item[] 
 
 export function moveItem(items: Item[], id: string, place: Place): Item[] {
   const item = findItem(items, id);
-  if (!item || place.folder === id || (place.folder && item.kind === 'widget')) return items;
+  if (!item || place.folder === id || (place.folder && staysOnBar(item))) return items;
   // Within one folder, take it out by hand: removeItem would drop a folder holding only this one.
   if (place.folder && folderOf(items, id)?.id === place.folder) {
     return items.map((folder) =>
@@ -161,7 +194,7 @@ export function moveItem(items: Item[], id: string, place: Place): Item[] {
 export function mergeItems(items: Item[], id: string, ontoId: string, folderName = 'New folder'): Item[] {
   const item = findItem(items, id);
   const onto = items.find((i) => i.id === ontoId);
-  if (!item || !onto || id === ontoId || item.kind === 'widget' || onto.kind === 'widget') return items;
+  if (!item || !onto || id === ontoId || staysOnBar(item) || staysOnBar(onto)) return items;
   if (onto.kind === 'folder') return moveItem(items, id, { folder: ontoId, index: onto.items?.length ?? 0 });
   const folder: Item = { id: newId(), kind: 'folder', name: folderName, items: [onto, ...appsIn([item])] };
   return removeItem(items, id).map((i) => (i.id === ontoId ? folder : i));
@@ -174,3 +207,17 @@ export const ungroup = (items: Item[], id: string): Item[] =>
 export const newFolder = (name = 'New folder'): Item => ({ id: newId(), kind: 'folder', name, items: [] });
 
 export const newWidget = (widget: WidgetKind): Item => ({ id: newId(), kind: 'widget', widget, name: widgets.find(([kind]) => kind === widget)![1] });
+
+export const newDivider = (): Item => ({ id: newId(), kind: 'divider', name: '' });
+
+export const withoutDividers = (items: Item[]) => items.filter((i) => i.kind !== 'divider');
+
+/**
+ * Folders first, then apps, then widgets, with a divider between one group and the next. Within a group everything keeps
+ * its order. "folders" are the ids of the apps that are a Windows folder.
+ */
+export function sortIntoGroups(items: Item[], folders: string[]): Item[] {
+  const groups: Item[][] = [[], [], []];
+  for (const item of withoutDividers(items)) groups[opensPanel(item) || folders.includes(item.id) ? 0 : item.kind === 'widget' ? 2 : 1].push(item);
+  return groups.filter((group) => group.length).flatMap((group, i) => (i ? [newDivider(), ...group] : group));
+}

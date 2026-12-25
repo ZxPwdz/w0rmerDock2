@@ -214,19 +214,30 @@ public sealed class IconService(AppPaths paths)
     /// The icon of an app, file or folder as a PNG, for the search and for folders that show a real one. Photos and films
     /// show what is in them. Kept in memory only.
     /// </summary>
-    public async Task<byte[]?> SmallAsync(string target)
+    public Task<byte[]?> SmallAsync(string target) =>
+        InMemoryAsync(target, SmallSize, () => ShellInterop.LoadIcon(target, SmallSize, preview: true));
+
+    /// <summary>
+    /// The icon of a program that is open, as large as those on the dock. If its file has none, the one of its window has to do.
+    /// Kept in memory only.
+    /// </summary>
+    internal Task<byte[]?> OpenAsync(OpenProgram program) => InMemoryAsync(program.Target, Size, () =>
+        (program.Window.StoreId is not null || ShellInterop.HasIcon(program.Target) ? null : ShellInterop.IconOf(program.Window.Handle))
+        ?? ShellInterop.LoadIcon(program.Target, Size));
+
+    private async Task<byte[]?> InMemoryAsync(string target, int size, Func<Bitmap?> load)
     {
-        var key = Targets.IsShellPlace(target) ? target : $"{target}|{System.IO.File.GetLastWriteTimeUtc(target).Ticks}";
+        var key = $"{size}|{target}|{(Targets.IsShellPlace(target) ? 0 : System.IO.File.GetLastWriteTimeUtc(target).Ticks)}";
         lock (_small) if (_small.TryGetValue(key, out var kept)) return kept;
         await _few.WaitAsync();
         try
         {
             var picture = await ShellInterop.OnShellThread(() =>
             {
-                using var icon = ShellInterop.LoadIcon(target, SmallSize, preview: true);
+                using var icon = load();
                 if (icon is null) return null;
                 using var inner = SmallIconInFrame(icon);
-                if (Trim(inner ?? icon, SmallSize) is not { } trimmed) return null;
+                if (Trim(inner ?? icon, size) is not { } trimmed) return null;
                 using (trimmed.Image)
                 {
                     using var buffer = new MemoryStream();

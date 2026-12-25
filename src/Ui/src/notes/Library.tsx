@@ -1,23 +1,24 @@
 // The home of the notes: all of them on cards, sorted into folders, to be found, opened and tidied up.
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { host, type Note } from '../bridge/host';
 import { pictureIn, toHtml } from '../markdown/html';
 import type { Entry } from '../menu/MenuList';
 import { useStore } from '../model/store';
 import {
-  addFolder, deleteNote, emptyTrash, moveNote, newNote, openNote, removeFolder, renameFolder, renameNote, restoreNote, search, sortBy, togglePin, use,
+  addFolder, beginning, deleteNote, emptyTrash, get, moveNote, newNote, openNote, removeFolder, renameFolder, renameNote, restoreNote, search, sortBy, togglePin, use,
 } from './notes';
 import { openMenu } from './Popup';
 
 const ALL = '*', DELETED = '**';
 
+const formats = [true, false].map((hour12) => new Intl.DateTimeFormat([], { hour: hour12 ? 'numeric' : '2-digit', minute: '2-digit', hour12 }));
 function when(changed: string, hours24: boolean): string {
   const then = new Date(changed), now = new Date(), days = Math.round((new Date(now.toDateString()).getTime() - new Date(then.toDateString()).getTime()) / 86_400_000);
-  const time = then.toLocaleTimeString([], { hour: hours24 ? '2-digit' : 'numeric', minute: '2-digit', hour12: !hours24 });
-  if (days <= 0) return `Today, ${time}`;
-  if (days === 1) return `Yesterday, ${time}`;
+  if (days <= 0) return `Today, ${formats[Number(hours24)].format(then)}`;
+  if (days === 1) return `Yesterday, ${formats[Number(hours24)].format(then)}`;
   return then.toLocaleDateString('en', { day: 'numeric', month: 'short', ...(then.getFullYear() !== now.getFullYear() && { year: 'numeric' }) });
 }
+const { compare } = new Intl.Collator(undefined, { numeric: true });
 
 /** A field in the place of a name, until Enter or a click elsewhere. */
 function NameEdit({ name, done }: { name: string; done: (name: string | null) => void }) {
@@ -35,40 +36,91 @@ function Marked({ text, words }: { text: string; words: string[] }) {
   return parts.map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part));
 }
 
-export function Library({ shown }: { shown: boolean }) {
-  const { notes, folders, deleted } = use((s) => s.library), pinned = use((s) => s.pinned), sort = use((s) => s.sort), hours24 = useStore((s) => s.hours24);
-  const [place, setPlace] = useState(ALL), [text, setText] = useState(''), [hits, setHits] = useState<Map<string, string> | null>(null), [naming, setNaming] = useState<string | null>(null);
-  const field = useRef<HTMLInputElement>(null), words = useMemo(() => text.split(' ').filter(Boolean), [text]);
-  const folder = place === ALL || place === DELETED ? '' : place;
+function Preview({ note }: { note: Note }) {
+  const html = useMemo(() => toHtml(beginning(note), pictureIn(note.folder)), [note]);
+  return <div className="md preview" inert dangerouslySetInnerHTML={{ __html: html }} />;
+}
 
-  useEffect(() => { if (shown) field.current?.focus(); }, [shown]);
-  useEffect(() => { if (folder && !folders.includes(folder)) setPlace(ALL); }, [folder, folders]);
-  useEffect(() => { if (place === DELETED && !deleted.length) setPlace(ALL); }, [place, deleted]);
+interface CardProps {
+  note: Note;
+  time: string;
+  pinned: boolean;
+  deleted: boolean;
+  /** What was searched for, and where it is in there. */
+  words: string[];
+  hit?: string;
+  naming: boolean;
+  setNaming: (id: string | null) => void;
+}
+/** Only drawn again if something about its own note is different, however many there are. */
+const Card = memo(function Card({ note, time, pinned, deleted, words, hit, naming, setNaming }: CardProps) {
+  const { id, name, folder } = note, open = () => void (deleted ? restoreNote(id) : openNote(id, words.join(' ') || undefined));
+  const menu = (): Entry[] => {
+    const { folders } = get().library;
+    return deleted ? [{ label: 'Bring back', strong: true, act: open }] : [
+      { label: 'Open', strong: true, act: open },
+      { label: pinned ? 'Unpin' : 'Keep at the top', act: () => togglePin(id) },
+      { label: 'Rename…', act: () => setNaming(id) },
+      ...(folders.length ? [{ label: 'Move to a folder', more: () => ['', ...folders].map((f): Entry => ({ label: f || 'No folder', checked: f === folder, act: () => void moveNote(id, f) })) }] : []),
+      { label: 'Show in Explorer', act: () => void host.call('notes.reveal', { id }) },
+      'line',
+      { label: 'Delete', danger: true, act: () => void deleteNote(id) },
+    ];
+  };
+  return (
+    <article className="note-card" tabIndex={0} draggable={!deleted && !naming} data-pinned={pinned || undefined}
+      onDragStart={(e) => e.dataTransfer.setData('note', id)} onClick={open} onContextMenu={(e) => openMenu(e, menu())}
+      onKeyDown={(e) => { if (e.key === 'Enter') open(); if (e.key === 'Delete' && !deleted) void deleteNote(id); }}>
+      {naming ? <NameEdit name={name} done={(to) => { setNaming(null); if (to) void renameNote(id, to); }} /> : <h3><Marked text={name} words={words} /></h3>}
+      {hit ? <p className="found"><Marked text={hit} words={words} /></p> : <Preview note={note} />}
+      <small>{time}{folder && <span>{folder}</span>}{deleted && <b>Bring back</b>}</small>
+    </article>
+  );
+});
+
+const NONE: string[] = [];
+const isIn = (note: Note, folder: string) => note.folder === folder || note.folder.startsWith(`${folder}/`);
+
+export function Library({ shown }: { shown: boolean }) {
+  // Nothing is drawn here while a note is open in front of it.
+  const seen = useRef(get().library), library = use((s) => (shown ? s.library : seen.current)), { notes, folders, deleted } = seen.current = library;
+  const pinned = use((s) => s.pinned), sort = use((s) => s.sort), hours24 = useStore((s) => s.hours24);
+  const [place, setPlace] = useState(ALL), [text, setText] = useState(''), [hits, setHits] = useState<Map<string, string> | null>(null), [naming, setNaming] = useState<string | null>(null);
+  const field = useRef<HTMLInputElement>(null), renaming = useRef(false), words = useMemo(() => text.split(' ').filter(Boolean), [text]);
+  const inTrash = place === DELETED, folder = place === ALL || inTrash ? '' : place;
+
+  useLayoutEffect(() => { if (shown) field.current?.focus(); }, [shown]); // before anybody sees it, or the first letter could get lost
+  useEffect(() => { if (folder && !folders.includes(folder) && !renaming.current) setPlace(ALL); }, [folder, folders]);
+  useEffect(() => { if (inTrash && !deleted.length) setPlace(ALL); }, [inTrash, deleted]);
   useEffect(() => {
     if (!words.length) return setHits(null);
     let current = true;
-    const timer = setTimeout(() => void search(text).then((found) => { if (current) setHits(new Map(found.map((h) => [h.id, h.found]))); }), 120);
+    const timer = setTimeout(() => void search(text).then((found) => { if (current && found) setHits(new Map(found.map((h) => [h.id, h.found]))); }), 120);
     return () => { current = false; clearTimeout(timer); };
   }, [text, notes]);
 
-  const isIn = (note: Note, f: string) => note.folder === f || note.folder.startsWith(`${f}/`);
-  const all = place === DELETED ? deleted : notes.filter((n) => (hits ? hits.has(n.id) : !folder || isIn(n, folder)));
-  const list = useDeferredValue([...all].sort((a, b) => Number(pinned.includes(b.id)) - Number(pinned.includes(a.id)) || (sort === 'name' ? a.name.localeCompare(b.name) : b.changed.localeCompare(a.changed))));
+  const list = useDeferredValue(useMemo(() => {
+    const top = new Set(pinned), all = inTrash ? deleted : notes.filter((n) => (hits ? hits.has(n.id) : !folder || isIn(n, folder)));
+    return all.map((n): [note: Note, pinned: boolean] => [n, top.has(n.id)])
+      .sort(([a, up], [b, down]) => Number(down) - Number(up) || (sort === 'name' ? compare(a.name, b.name) : b.changed.localeCompare(a.changed)));
+  }, [notes, deleted, inTrash, folder, hits, pinned, sort]));
 
-  const forNote = (note: Note): Entry[] => [
-    { label: 'Open', strong: true, act: () => void openNote(note.id) },
-    { label: pinned.includes(note.id) ? 'Unpin' : 'Keep at the top', act: () => togglePin(note.id) },
-    { label: 'Rename…', act: () => setNaming(note.id) },
-    ...(folders.length ? [{ label: 'Move to a folder', more: () => ['', ...folders].map((f): Entry => ({ label: f || 'No folder', checked: f === note.folder, act: () => void moveNote(note.id, f) })) }] : []),
-    { label: 'Show in Explorer', act: () => void host.call('notes.reveal', { id: note.id }) },
-    'line',
-    { label: 'Delete', danger: true, act: () => void deleteNote(note.id) },
-  ];
+  const rename = (from: string, name: string | null) => {
+    setNaming(null);
+    if (!name) return;
+    renaming.current = true;
+    void renameFolder(from, name).then((to) => { renaming.current = false; setPlace((p) => (p === from ? to ?? p : p)); });
+  };
   const forFolder = (f: string): Entry[] => [
     { label: 'New note here', strong: true, act: () => newNote(f) },
     { label: 'Rename…', act: () => setNaming(`${f}/`) },
     'line',
     { label: 'Remove the folder', hint: 'keeps its notes', danger: true, act: () => void removeFolder(f) },
+  ];
+  const forGood = (): Entry[] => [
+    { title: deleted.length === 1 ? 'It can’t be brought back then' : `These ${deleted.length} can’t be brought back then` },
+    { label: 'Delete for good', danger: true, act: () => void emptyTrash() },
+    { label: 'Keep', act: () => {} },
   ];
   const place_ = (id: string, name: string, count: number, more: object = {}) => (
     <button key={id} className="place" aria-current={!hits && place === id || undefined} onClick={() => { setPlace(id); setText(''); }} {...more}><span>{name}</span><small>{count}</small></button>
@@ -86,7 +138,7 @@ export function Library({ shown }: { shown: boolean }) {
         <div className="places">
           {place_(ALL, 'All notes', notes.length, takes(''))}
           {folders.map((f) => naming === `${f}/`
-            ? <NameEdit key={f} name={f} done={(name) => { setNaming(null); if (name) void renameFolder(f, name).then(() => setPlace((p) => (p === f ? name : p))); }} />
+            ? <NameEdit key={f} name={f.split('/').at(-1)!} done={(name) => rename(f, name)} />
             : place_(f, f.split('/').at(-1)!, notes.filter((n) => isIn(n, f)).length, { style: { paddingLeft: 12 + 14 * (f.split('/').length - 1) }, onContextMenu: (e: React.MouseEvent) => openMenu(e, forFolder(f)), ...takes(f) }))}
           {naming === '/' ? <NameEdit name="" done={(name) => { setNaming(null); if (name) void addFolder(name).then((made) => made && setPlace(made)); }} />
             : <button className="place quiet" onClick={() => setNaming('/')}><span>+ New folder</span></button>}
@@ -96,31 +148,18 @@ export function Library({ shown }: { shown: boolean }) {
       <section>
         <header>
           <input ref={field} id="search" className="field" type="search" aria-label="Search" placeholder="Search in all notes" spellCheck={false} value={text}
-            onChange={(e) => { setText(e.target.value); if (place === DELETED) setPlace(ALL); }}
-            onKeyDown={(e) => { if (e.key === 'Escape') setText(''); if (e.key === 'Enter' && hits && list[0]) void openNote(list[0].id); }} />
+            onChange={(e) => { setText(e.target.value); if (inTrash) setPlace(ALL); }}
+            onKeyDown={(e) => { if (e.key === 'Escape') setText(''); if (e.key === 'Enter' && hits && list[0]) void openNote(list[0][0].id, text); }} />
           <select aria-label="Order" value={sort} onChange={(e) => sortBy(e.target.value as 'name')}><option value="changed">Newest first</option><option value="name">By name</option></select>
-          {place === DELETED && <button className="button" onClick={() => void emptyTrash()}>Delete for good</button>}
+          {inTrash && <button className="button" onClick={(e) => openMenu(e, forGood())}>Delete for good</button>}
         </header>
         <div className="cards">
-          {list.map((note) => (
-            <article key={note.id} className="note-card" tabIndex={0} draggable={place !== DELETED && naming !== note.id} data-pinned={pinned.includes(note.id) || undefined}
-              onDragStart={(e) => e.dataTransfer.setData('note', note.id)}
-              onClick={() => (place === DELETED ? void restoreNote(note.id) : void openNote(note.id))}
-              onKeyDown={(e) => { if (e.key === 'Enter') void openNote(note.id); if (e.key === 'Delete' && place !== DELETED) void deleteNote(note.id); }}
-              onContextMenu={(e) => openMenu(e, place === DELETED ? [{ label: 'Bring back', strong: true, act: () => void restoreNote(note.id) }] : forNote(note))}>
-              {naming === note.id ? <NameEdit name={note.name} done={(name) => { setNaming(null); if (name) void renameNote(note.id, name); }} /> : <h3><Marked text={note.name} words={hits ? words : []} /></h3>}
-              {hits?.get(note.id) ? <p className="found"><Marked text={hits.get(note.id)!} words={words} /></p> : <Preview note={note} />}
-              <small>{when(note.changed, hours24)}{note.folder && <span>{note.folder}</span>}{place === DELETED && <b>Bring back</b>}</small>
-            </article>
+          {list.map(([note, top]) => (
+            <Card key={note.id} note={note} time={when(note.changed, hours24)} pinned={top} deleted={inTrash} words={hits ? words : NONE} hit={hits?.get(note.id)} naming={naming === note.id} setNaming={setNaming} />
           ))}
           {!list.length && <p className="nothing">{hits ? `Nothing found for “${text.trim()}”.` : 'No notes here yet. A new one is saved as soon as you write something.'}</p>}
         </div>
       </section>
     </div>
   );
-}
-
-function Preview({ note }: { note: Note }) {
-  const html = useMemo(() => toHtml(note.start, pictureIn(note.folder)), [note.start, note.folder]);
-  return <div className="md preview" inert dangerouslySetInnerHTML={{ __html: html }} />;
 }

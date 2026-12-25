@@ -27,6 +27,10 @@ public sealed class DockConfig
     public HoverMode Hover { get; set; } = HoverMode.Pop;
     public double HoverScale { get; set; } = 1.2;
     public HoverLight HoverLight { get; set; } = HoverLight.Look;
+
+    /// <summary>What stands between two groups of icons: "light", "groove", "dots", "slashes" or "space". "look" leaves it to the look.</summary>
+    public string Divider { get; set; } = "look";
+
     public bool ShowNames { get; set; } = true;
     public bool ShowSystemInfo { get; set; }
 
@@ -35,6 +39,11 @@ public sealed class DockConfig
 
     /// <summary>A dot under every app with an open window, and a click brings that to the front.</summary>
     public bool ShowRunning { get; set; } = true;
+
+    /// <summary>What shows at the end of the bar while it has a window open, although it has no icon on the bar.</summary>
+    public OpenFilter Open { get; set; } = new();
+
+    public TopBar Top { get; set; } = new();
 
     /// <summary>Opens the search from anywhere. Empty for none.</summary>
     public string SearchHotkey { get; set; } = "Ctrl+Alt+D";
@@ -78,6 +87,39 @@ public sealed class DockConfig
     [JsonIgnore] public IEnumerable<string> Widgets => Items.Where(i => i.Kind == "widget").Select(i => i.Widget ?? "");
 }
 
+/// <summary>Which programs show themselves for as long as they have a window open.</summary>
+public class OpenFilter
+{
+    /// <summary>The ones somebody has decided about.</summary>
+    public List<OpenChoice> Apps { get; set; } = [];
+
+    /// <summary>Whether all the others show as well.</summary>
+    public bool Others { get; set; }
+
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
+}
+
+/// <param name="Id">The name of its program file, such as "brave.exe", or the id of an app from the Store.</param>
+/// <param name="Name">For when it isn't open.</param>
+public sealed record OpenChoice(string Id, string Name, bool Show);
+
+/// <summary>The slim bar at the top of the screen, with what is open.</summary>
+public sealed class TopBar : OpenFilter
+{
+    public TopBar() => Others = true;
+
+    public bool On { get; set; }
+
+    /// <summary>The id of its look. Empty for the one the dock has.</summary>
+    public string Theme { get; set; } = "";
+
+    /// <summary>Slides away while it is not needed. Otherwise windows keep below it.</summary>
+    public bool AutoHide { get; set; }
+
+    /// <summary>Only as wide as what is on it, instead of as wide as the screen.</summary>
+    public bool Narrow { get; set; }
+}
+
 /// <summary>One of several docks. The one in use has its icons and look in DockConfig; the others keep them here.</summary>
 public sealed class DockPage
 {
@@ -118,7 +160,7 @@ public sealed class DockItem
 {
     public string Id { get; set; } = NewId();
 
-    /// <summary>"app", "folder" or "widget".</summary>
+    /// <summary>"app", "folder", "widget" or "divider".</summary>
     public string Kind { get; set; } = "app";
 
     public string Name { get; set; } = "";

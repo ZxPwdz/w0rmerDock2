@@ -49,7 +49,7 @@
 }
 .md [data-checked="true"] > .box, .md .box:checked {
   border-color: var(--accent);
-  background-color: var(--accent);
+  background-color: oklch(from var(--accent) min(l, .64) c h); /* the tick is white, whatever the accent */
   background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><path d="M2 6.4 4.8 9.2 10 3.2" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
 }
 .md [data-checked="true"] > div { color: rgb(255 255 255 / .5); text-decoration: line-through; text-decoration-color: rgb(255 255 255 / .35); }

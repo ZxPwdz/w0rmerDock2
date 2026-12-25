@@ -25,8 +25,8 @@ export interface Drag {
   over: Over;
 }
 
-/** "file" is something in the Windows folder that is open; its id is the one its cell has. */
-export type Menu = { kind: 'app' | 'folder' | 'widget' | 'file'; id: string; anchor: Rect } | { kind: 'bar'; anchor: Rect };
+/** "file" is something in the Windows folder that is open; its id is the one its cell has. "windows" lists those of a program that is "open". */
+export type Menu = { kind: Item['kind'] | 'file' | 'windows'; id: string; anchor: Rect } | { kind: 'bar'; anchor: Rect };
 /** For "dock" the id is that of the dock to rename; the search needs none. */
 export type Popover = { kind: 'name' | 'hotkey' | 'icon' | 'dock' | 'search'; id: string; anchor: Rect };
 

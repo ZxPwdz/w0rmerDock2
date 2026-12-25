@@ -19,12 +19,28 @@ function tint(colour: string, amount: number) {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}#t")`;
 }
 
-/** The colour of the bar at a place on it, from 0 at the left end to 1 at the right. Undefined where it is the accent anyway. */
-export function edgeAt(t: Theme, place: number): string | undefined {
-  if (!t.plateFlow || t.accent === t.accent2) return undefined;
-  const x = Math.max(0, Math.min(1, place)), share = t.accentFlow === 'down' ? 0.5 : x * x * (3 - 2 * x);
+/** The colour so far on the way from the first accent to the second. */
+function between(t: Theme, share: number) {
   const from = rgb(t.accent), to = rgb(t.accent2);
   return `rgb(${from.map((c, i) => Math.round((c + (to[i] - c) * share) * 255)).join(' ')})`;
+}
+
+/** The colour the bar has at a place on it, from 0 at the left end to 1 at the right, if its colours blend that way. */
+function across(t: Theme, place: number) {
+  const x = Math.max(0, Math.min(1, place));
+  return between(t, x * x * (3 - 2 * x));
+}
+
+/** The colour for the edge of a plate at this place. Undefined where it is the accent anyway. */
+export function edgeAt(t: Theme, place: number): string | undefined {
+  if (!t.plateFlow || t.accent === t.accent2) return undefined;
+  return t.accentFlow === 'down' ? between(t, 0.5) : across(t, place);
+}
+
+/** The colours of a divider at this place, which are always those of the bar there. */
+export function dividerStyle(t: Theme, place: number): CSSProperties {
+  const [upper, lower] = t.accentFlow === 'down' ? [t.accent, t.accent2] : [across(t, place), across(t, place)];
+  return { '--upper': upper, '--lower': lower } as CSSProperties;
 }
 
 const corners = { round: 'round', squircle: 'squircle', cut: 'bevel' };
@@ -38,6 +54,8 @@ export function themeStyle(t: Theme): CSSProperties {
     '--accent': t.accent,
     '--accent2': t.accent2,
     '--edge': t.accent,
+    '--upper': t.accent,
+    '--lower': t.accentFlow === 'down' ? t.accent2 : t.accent,
     '--text': t.textColor,
     '--font': `"${t.font}"`,
     '--card': card,

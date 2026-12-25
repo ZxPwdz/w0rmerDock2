@@ -1,0 +1,113 @@
+@import '../ui.css';
+@import '../surface/surface.css';
+
+html, body, #root { overflow: hidden; }
+
+.top {
+  --moves: .2s cubic-bezier(.3, 0, .2, 1);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--font), "Segoe UI", sans-serif;
+}
+
+/* ---- the bar, and where it hides ---- */
+
+.bar {
+  --ink-soft: color-mix(in srgb, var(--ink) 66%, transparent);
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 36px;
+  color: var(--ink);
+  text-shadow: 0 1px 2px color-mix(in srgb, var(--shade) 62%, transparent);
+  transition: transform .26s cubic-bezier(.35, 0, .2, 1), opacity .2s;
+}
+.bar[data-bright] { text-shadow: 0 1px 0 rgb(255 255 255 / .35); }
+.bar[data-waiting] { opacity: 0; }
+.bar[data-away] { transform: translateY(-40px); }
+.bar[data-gone] { visibility: hidden; }
+.ground { position: absolute; }
+
+/* All that is left of it. It stands still, so it costs nothing. */
+.edge-line {
+  position: absolute;
+  top: 0;
+  height: 10px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  mask: linear-gradient(#000 3px, rgb(0 0 0 / .42) 3px, transparent), linear-gradient(90deg, transparent, #000 14% 86%, transparent);
+  mask-composite: intersect;
+  opacity: 0;
+  transition: opacity .25s;
+}
+.edge-line[data-shown] { opacity: 1; }
+
+.nothing { position: absolute; top: 3px; margin: 0; color: var(--ink-soft); font-size: 12.5px; line-height: 30px; text-align: center; }
+
+/* ---- windows ---- */
+
+/* From the edge of the screen down, so that the mouse can be thrown up there. */
+.window { position: absolute; left: 0; top: 0; height: 33px; transition: translate var(--moves), width var(--moves); }
+.window button { padding: 0; border: 0; background: none; color: inherit; text-shadow: inherit; }
+.window .show { display: flex; align-items: center; gap: 7px; width: 100%; height: 100%; padding: 3px 10px 0 8px; overflow: hidden; border-radius: 5px; font-size: 12.5px; text-align: left; }
+.window .show::before { content: ''; position: absolute; z-index: -1; inset: 6px 0 3px; border-radius: 5px; corner-shape: var(--corner); transition: background .12s; }
+.window:hover .show::before { background: color-mix(in srgb, var(--ink) 13%, transparent); }
+.window .show:active::before { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.window img { flex: none; width: 18px; height: 18px; object-fit: contain; }
+/* As high as its capitals and the same room above and below them, so that it stands in the middle whatever the font. */
+.window span { flex: 1; min-width: 0; padding: 5px 0; overflow: hidden; text-box: trim-both cap alphabetic; text-overflow: ellipsis; white-space: nowrap; }
+.window :is(img, span) { transition: opacity .15s; }
+.window[data-small] .show { justify-content: center; padding-inline: 0; }
+.window[data-away] :is(img, span) { opacity: .5; }
+
+.window .close {
+  position: absolute;
+  right: 4px;
+  top: 9px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  opacity: 0;
+  transition: opacity .1s;
+}
+.window:hover .close { opacity: 1; }
+.window:hover span { mask: linear-gradient(90deg, #000 calc(100% - 30px), transparent calc(100% - 14px)); }
+.window .close:hover { background: #b3261e; color: #fff; }
+.window svg { width: 10px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+
+/* The light below the window in use. It glides over to the next one. */
+.lamp { position: absolute; left: 0; top: 6px; height: 27px; opacity: 0; transition: translate var(--moves), width var(--moves), opacity .15s; }
+.lamp[data-shown] { opacity: 1; }
+.lamp::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 1px;
+  border-radius: 5px;
+  background: radial-gradient(58% 100% at 50% 100%, color-mix(in srgb, var(--fill) 46%, transparent), transparent), color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.lamp::after {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 0;
+  height: 2px;
+  background: color-mix(in srgb, var(--fill) 70%, var(--ink));
+  box-shadow: 0 0 2px .5px var(--fill), 0 -3px 5px var(--fill); /* 3 px down is where other windows begin */
+  mask: linear-gradient(90deg, transparent, #000 24% 76%, transparent) repeat-y no-clip;
+}
+
+/* It wants to be looked at: a few times it says so, and then its light stays on. */
+.window[data-calls] .show::before { background: color-mix(in srgb, var(--fill) 45%, transparent); animation: call .6s ease-in-out 9 alternate; }
+@keyframes call { from { background: transparent; } }
+.top[data-calm] .window[data-calls] .show::before { animation: none; }
+
+/* ---- cards ---- */
+
+.floating { position: absolute; z-index: 50; font-family: "Segoe UI", sans-serif; font-size: 13px; }
+.title { width: max-content; max-width: 440px; padding: 5px 11px 6px; border-radius: 7px; font-size: 12.5px; overflow-wrap: anywhere; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) { .bar, .window, .lamp { transition: none; } }

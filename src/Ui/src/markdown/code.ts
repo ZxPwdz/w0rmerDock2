@@ -67,15 +67,17 @@ export const nameOf = (language: string) => languages.find(([id]) => id === lang
 
 /** The language behind a word such as "js" or "c++", or null if it can't be coloured. */
 export function known(word: string | null | undefined): string | null {
-  const wanted = word?.toLowerCase().split(/[\s{,:]/)[0];
-  if (!wanted || !low.registered(wanted)) return null;
-  return languages.some(([id]) => id === wanted) || wanted === 'plaintext' ? wanted : aliases[wanted] ?? wanted;
+  const wanted = word?.toLowerCase().split(/[\s{,:]/)[0], id = wanted && (Object.hasOwn(aliases, wanted) ? aliases[wanted] : wanted);
+  return id && low.registered(id) ? id : null;
 }
 
 const aliases: Record<string, string> = {
   js: 'javascript', jsx: 'javascript', mjs: 'javascript', cjs: 'javascript', ts: 'typescript', tsx: 'typescript', cs: 'csharp', 'c#': 'csharp', 'c++': 'cpp', cc: 'cpp', h: 'c', hpp: 'cpp',
   py: 'python', sh: 'bash', zsh: 'bash', bat: 'dos', cmd: 'dos', ps: 'powershell', ps1: 'powershell', pwsh: 'powershell', html: 'xml', xhtml: 'xml', svg: 'xml', yml: 'yaml', toml: 'ini',
   md: 'markdown', rb: 'ruby', rs: 'rust', kt: 'kotlin', golang: 'go', docker: 'dockerfile', mk: 'makefile', make: 'makefile', patch: 'diff', pas: 'delphi', pascal: 'delphi', vb: 'vbnet', text: 'plaintext', txt: 'plaintext', ahk: 'autohotkey',
+  // The names that Visual Studio Code has for them.
+  javascriptreact: 'javascript', typescriptreact: 'typescript', jsonc: 'json', jsonl: 'json', shellscript: 'bash', 'objective-c': 'objectivec', 'objective-cpp': 'objectivec', 'cuda-cpp': 'cpp',
+  dockercompose: 'yaml', properties: 'ini', sass: 'scss', tex: 'latex', shaderlab: 'glsl', vue: 'xml', svelte: 'xml', razor: 'xml', xsl: 'xml', handlebars: 'xml', 'django-html': 'xml',
 };
 
 // ---- colours ------------------------------------------------------------------------------------------------------------
@@ -152,11 +154,21 @@ function points(text: string): [language: string, points: number][] {
   return [...all].sort((a, b) => b[1] - a[1]);
 }
 
+/** What was found out before. The same code is seen again on its card, in the note and on the desktop. */
+const guesses = new Map<string, string>();
+
 /** What a piece of code is most likely written in. "plaintext" if nothing speaks for any language. */
 export function detect(code: string): string {
   const text = sample(code);
   if (!text.trim()) return 'plaintext';
   if (isJson(code.length > MOST ? '' : code)) return 'json';
+  const before = guesses.get(text), guess = before ?? guessFrom(text);
+  if (guesses.size > 500) guesses.clear();
+  guesses.set(text, guess);
+  return guess;
+}
+
+function guessFrom(text: string): string {
   const [[first, most], [, next]] = points(text);
   if (most >= 4 && most >= next * 1.25) return first;
   // Nothing clear: let every likely language read it, and add what was seen so far.

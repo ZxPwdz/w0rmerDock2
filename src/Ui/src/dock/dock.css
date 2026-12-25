@@ -43,7 +43,7 @@ html, body, #root { overflow: hidden; }
 .tile-face {
   width: 100%;
   height: 100%;
-  transition: transform .2s cubic-bezier(.2, 1.5, .4, 1), filter .2s;
+  transition: transform .2s cubic-bezier(.2, 1.5, .4, 1), filter .2s, opacity .2s;
 }
 .tile:active .tile-face { transform: scale(.93); }
 
@@ -77,8 +77,33 @@ html, body, #root { overflow: hidden; }
   background: color-mix(in srgb, var(--edge) 55%, #fff);
   box-shadow: 0 0 5px 1px var(--edge);
 }
-.tile[data-open]::after { width: 36%; height: 3px; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.dock .tile[data-open]::after { width: 36%; height: 3px; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 .dock[data-edge="top"] .tile::after { bottom: auto; top: calc(-9px * var(--k)); }
+
+/* A program behind the user's icons: in use, with all windows put away, or with one that calls. That blinks a few times, as on the taskbar, and stays lit. */
+.tile[data-state]::after { transition: width .2s; }
+.dock .tile[data-state="front"]::after { width: calc(16px * var(--k)); }
+.tile[data-state="away"] .tile-face { opacity: .5; }
+.dock .tile[data-state="calls"]::after { width: calc(8px * var(--k)); background: #ffd07a; box-shadow: 0 0 5px 1px #ff9d1c; animation: call .6s ease-in-out 15 alternate; }
+.dock[data-calm] .tile[data-state="calls"]::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .dock .tile[data-state="calls"]::after { animation: none; } }
+@keyframes call { from { opacity: .15; } }
+
+/* How many windows it has. */
+.tile-count {
+  position: absolute;
+  right: calc(-5px * var(--k));
+  top: calc(-5px * var(--k));
+  min-width: calc(17px * var(--k));
+  padding: 0 calc(4px * var(--k));
+  border-radius: 99px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--edge), 0 1px 3px rgb(0 0 0 / .6);
+  color: #fff;
+  font: 700 calc(11px * var(--k))/calc(17px * var(--k)) "Segoe UI", sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
 
 /* Its program is gone. */
 :is(.tile, .cell)[data-missing] .plate-icon { filter: grayscale(1) brightness(.62); }
@@ -174,7 +199,7 @@ html, body, #root { overflow: hidden; }
 .popover-icon { width: 580px; padding: 0; overflow: hidden; }
 .popover-icon header { display: flex; gap: 7px; padding: 12px; border-bottom: 1px solid rgb(255 255 255 / .09); }
 .popover-icon header .field { flex: 1; }
-.library { height: 380px; padding: 2px 6px 12px 12px; overflow: hidden scroll; scrollbar-width: thin; }
+.library { height: 380px; padding: 2px 6px 12px 12px; overflow: hidden scroll; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 45%, #55565e) transparent; }
 .library section { content-visibility: auto; }
 .library h4 { margin: 0; padding: 12px 2px 5px; color: rgb(255 255 255 / .55); font-size: 11.5px; font-weight: 600; }
 .library-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }

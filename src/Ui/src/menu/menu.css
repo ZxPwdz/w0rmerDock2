@@ -1,7 +1,7 @@
 /* Menus, wherever they open. The card itself is in ui.css. */
 
 .menu { width: 236px; padding: 5px; }
-.menu-list { max-height: min(480px, 100vh - 150px); overflow: hidden auto; scrollbar-width: thin; }
+.menu-list { max-height: min(530px, 100vh - 150px); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 45%, #55565e) transparent; }
 .menu hr { height: 1px; margin: 5px 8px; border: 0; background: rgb(255 255 255 / .1); }
 /* A heading is a line across the menu with its title in it, so it also sets apart what comes before. */
 .menu h5 {
@@ -33,6 +33,7 @@
   text-align: left;
 }
 .menu button > span:not(.swatch) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu button > img { flex: none; width: 18px; height: 18px; object-fit: contain; }
 .menu button:hover { background: color-mix(in srgb, var(--accent) 26%, rgb(255 255 255 / .06)); }
 .menu .strong { font-weight: 600; }
 .menu .danger { color: #ff8d83; }

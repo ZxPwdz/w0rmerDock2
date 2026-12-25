@@ -1,15 +1,20 @@
 // What the right-click menus offer. The components only draw this.
 import { host } from '../bridge/host';
 import {
-  addApps, addFile, addFolder, addWindowsFolder, animate, askDockName, change, deleteDock, dissolve, fix, hideAway, item, MORE, newDock, open, openDock, openFile, openNotes,
-  pressWidget, remove, resize, takeOut, toggleFolder, toggleSearch, toggleWidget,
+  addApps, addDivider, addFile, addFolder, addWindowsFolder, animate, askDockName, change, deleteDock, dissolve, fix, guest, hideAway, item, MORE, newDock, open, openDock, openFile,
+  openNotes, pressWidget, remove, removeDividers, resize, say, sortIcons, takeOut, toggleFolder, toggleSearch, toggleWidget,
 } from '../dock/actions';
 import { scaleOf, type Rect } from '../dock/layout';
 import { ui, type Menu, type Popover } from '../dock/ui';
 import { folderOf, hoverModes, widgets } from '../model/config';
 import { dockInUse, docksOf } from '../model/docks';
 import { getState, saveConfig, setState } from '../model/store';
-import { hoverLights, lookGroups, type Theme } from '../theme/theme';
+import { dividers, hoverLights, lookGroups, type Theme } from '../theme/theme';
+import { onDock } from '../open/bars';
+import { entriesForOpen, programEntries } from '../open/entries';
+import { listedNow } from '../open/listed';
+import { topEntries } from '../top/entries';
+import { deskPanels } from './deskEntries';
 import type { Entry } from './MenuList';
 
 const canElevate = (target = '') => /\.(exe|lnk|bat|cmd|msc)$/i.test(target);
@@ -53,6 +58,17 @@ function forWidget(id: string, anchor: Rect): Entry[] {
     { label: 'Remove', danger: true, act: () => remove(id, anchor) },
   ];
 }
+
+/** What dividers look like, which is the same for all of them. */
+const dividerKinds = (stay?: boolean): Entry[] => ([['look', 'As in the look'], ...dividers] as const).map(([kind, label]) =>
+  ({ label, stay, checked: getState().config.divider === kind, act: () => saveConfig({ divider: kind }) }));
+
+function forOpen(id: string): Entry[] {
+  const app = guest(id);
+  return app ? entriesForOpen(app, { bar: onDock, say }) : [];
+}
+
+const forDivider = (id: string, anchor: Rect): Entry[] => [...dividerKinds(), 'line', { label: 'Remove', danger: true, act: () => remove(id, anchor) }];
 
 function forFile(id: string): Entry[] {
   const file = ui.get().live?.files.find((f) => f.id === id);
@@ -140,6 +156,13 @@ function position(): Entry[] {
   ];
 }
 
+const sorting = (): Entry[] => [
+  { label: 'Sort into folders, apps and widgets', act: sortIcons },
+  'line',
+  ...dividerKinds(true),
+  ...(getState().config.items.some((i) => i.kind === 'divider') ? ['line' as const, { label: 'Remove all', danger: true, act: removeDividers }] : []),
+];
+
 const addWidget = (): Entry[] => widgets.map(([kind, label]) =>
   ({ label, stay: true, checked: getState().config.items.some((i) => i.widget === kind), act: () => toggleWidget(kind) }));
 
@@ -155,15 +178,25 @@ function docks(): Entry[] {
   ];
 }
 
-const forBar = (): Entry[] => [
-  { label: 'Add app…', act: () => void addApps() },
-  { label: 'Add a Windows folder…', act: () => void addWindowsFolder() },
-  { label: 'Add a widget', more: addWidget },
-  { label: 'New folder', act: addFolder },
+/** "x" is where the mouse was, for what goes between two icons. */
+const add = (x: number): Entry[] => [
+  { label: 'App…', act: () => void addApps() },
+  { label: 'Windows folder…', act: () => void addWindowsFolder() },
+  { label: 'Folder', act: addFolder },
+  { label: 'Widget', more: addWidget },
+  { label: 'Divider', act: () => addDivider(x) },
+];
+
+const forBar = (x: number): Entry[] => [
+  { label: 'Add', more: () => add(x) },
+  { label: 'Dividers', more: sorting },
+  { label: 'Open windows', more: () => programEntries(onDock, listedNow()) },
   'line',
   { label: 'Search…', hint: getState().config.searchHotkey, act: toggleSearch },
   { label: 'Notes…', hint: getState().config.notesHotkey, act: openNotes },
   { label: 'Docks', more: docks },
+  { label: 'Desktop panels', more: deskPanels },
+  { label: 'Bar at the top', more: topEntries },
   'line',
   { label: 'Looks', more: looks },
   { label: 'Style Studio…', act: () => void host.call('studio.open') },
@@ -180,5 +213,7 @@ export function entriesFor(menu: Menu): Entry[] {
   if (menu.kind === 'app') return forApp(menu.id, menu.anchor);
   if (menu.kind === 'folder') return forFolder(menu.id, menu.anchor);
   if (menu.kind === 'widget') return forWidget(menu.id, menu.anchor);
-  return menu.kind === 'file' ? forFile(menu.id) : forBar();
+  if (menu.kind === 'divider') return forDivider(menu.id, menu.anchor);
+  if (menu.kind === 'open') return forOpen(menu.id);
+  return menu.kind === 'file' ? forFile(menu.id) : forBar(menu.anchor.x);
 }

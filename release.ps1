@@ -38,10 +38,30 @@ $packages = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { "$HOME\.nuge
 $newest = { param($name) (Get-ChildItem "$packages\$name" -Directory | Sort-Object { [version]($_.Name -replace '-.*') } | Select-Object -Last 1).FullName }
 $net = & $newest 'microsoft.netcore.app.runtime.win-x64'
 $webview = & $newest 'microsoft.web.webview2'
+$js = 'src\Ui\node_modules'
+# Then what ends up in the built pages. Packages whose licence says the same, word for word, share one file.
 $licences = [ordered]@{
     '.NET' = "$net\LICENSE.TXT"; '.NET, parts by others' = "$net\THIRD-PARTY-NOTICES.TXT"
     'WebView2' = "$webview\LICENSE.txt"; 'WebView2, parts by others' = "$webview\NOTICE.txt"
-    'React' = 'src\Ui\node_modules\react\LICENSE'; 'Motion' = 'src\Ui\node_modules\motion\LICENSE.md'
+    'React' = "$js\react\LICENSE"                          # react, react-dom, scheduler
+    'Motion' = "$js\motion\LICENSE.md"                     # motion, motion-dom, motion-utils
+    'Motion, framer-motion' = "$js\framer-motion\LICENSE.md"
+    'TipTap' = "$js\@tiptap\core\LICENSE.md"               # everything called @tiptap
+    'ProseMirror' = "$js\prosemirror-model\LICENSE"        # everything called prosemirror, but for the tables
+    'ProseMirror, tables' = "$js\prosemirror-tables\LICENSE"
+    'orderedmap and w3c-keyname' = "$js\orderedmap\LICENSE"
+    'rope-sequence' = "$js\rope-sequence\LICENSE"
+    'markdown-it' = "$js\markdown-it\LICENSE"
+    'linkify-it' = "$js\linkify-it\LICENSE"
+    'mdurl' = "$js\mdurl\LICENSE"
+    'punycode.js and uc.micro' = "$js\punycode.js\LICENSE-MIT.txt"
+    'entities' = "$js\entities\LICENSE"
+    'linkifyjs' = "$js\linkifyjs\LICENSE"
+    'lowlight' = "$js\lowlight\license"
+    'highlight.js' = "$js\highlight.js\LICENSE"
+    # The tools that build the pages leave a little code of their own in them.
+    'Vite' = "$js\vite\LICENSE.md"
+    'Rolldown' = "$js\rolldown\LICENSE"; 'Rolldown, parts by others' = "$js\rolldown\THIRD-PARTY-LICENSE"
 }
 New-Item "$folder\licences" -ItemType Directory | Out-Null
 foreach ($name in $licences.Keys) { Copy-Item $licences[$name] "$folder\licences\$name.txt" }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  findItem, folderOf, insertItems, mergeItems, moveItem, newWidget, opensPanel, removeItem, ungroup, updateItem, type Item,
+  findItem, folderOf, insertItems, mergeItems, moveItem, newDivider, newWidget, opensPanel, removeItem, sortIntoGroups, ungroup, updateItem, withoutDividers, type Item,
 } from './config';
 
 const app = (id: string): Item => ({ id, kind: 'app', name: id.toUpperCase() });
@@ -63,6 +63,37 @@ describe('widgets', () => {
     for (const next of [mergeItems(items, clock.id, 'f'), moveItem(items, clock.id, { folder: 'f', index: 0 })])
       expect(next.find((i) => i.kind === 'folder')!.items!.map((i) => i.id)).toEqual(['c']);
   });
+});
+
+describe('dividers', () => {
+  const line = newDivider(), marks = (items: Item[]) => items.map((i) => (i.kind === 'divider' ? '|' : i.id)).join(' ');
+  const bar = [app('a'), line, folder('f', 'c'), app('b')];
+
+  it('move along the bar, but into no folder', () => {
+    expect(marks(moveItem(bar, line.id, { index: 2 }))).toBe('a f | b');
+    expect(moveItem(bar, line.id, { folder: 'f', index: 0 })).toBe(bar);
+  });
+
+  it('make no folder, neither held over something nor under it', () => {
+    expect(mergeItems(bar, line.id, 'a')).toBe(bar);
+    expect(mergeItems(bar, line.id, 'f')).toBe(bar);
+    expect(mergeItems(bar, 'a', line.id)).toBe(bar);
+  });
+
+  it('are put between groups of folders, apps and widgets, which keep their order, and old ones go', () => {
+    const own: Item = { ...app('w'), live: true }, clock = { ...newWidget('clock'), id: 'clock' }, cpu = { ...newWidget('cpu'), id: 'cpu' };
+    const sorted = sortIntoGroups([line, app('a'), cpu, newDivider(), folder('f', 'c'), app('b'), clock, own, app('real')], ['real', 'w']);
+    expect(marks(sorted)).toBe('f w real | a b | cpu clock');
+    expect(new Set(sorted.map((i) => i.id)).size).toBe(sorted.length);
+    expect(marks(sortIntoGroups(sorted, ['real']))).toBe('f w real | a b | cpu clock');
+  });
+
+  it('do not stand at an end when a group is empty', () => {
+    expect(marks(sortIntoGroups([line, app('a'), app('b')], []))).toBe('a b');
+    expect(marks(sortIntoGroups([], []))).toBe('');
+  });
+
+  it('can all be taken off at once', () => expect(marks(withoutDividers([line, ...bar.slice(1), newDivider()]))).toBe('f b'));
 });
 
 describe('the rest', () => {

@@ -24,12 +24,19 @@ public enum DockLayer
 ///   - the window region decides where the dock exists at all, so clicks anywhere else land on the desktop.
 ///
 /// The region also clips drawing. The page therefore has to report every area it draws in, glow included.
+///
+/// The panels on the desktop are in a second window like this one, right behind the dock, and the bar at the top of the
+/// screen is in a third.
 /// </summary>
 public sealed class DockWindow : Form
 {
+    private readonly bool _isDock;
+    private readonly List<DockWindow> _all;
     private readonly ShowDesktopWatcher _showDesktop;
     private readonly DismissWatcher _dismiss;
-    private readonly EngineWindow _engine = new();
+    private readonly EngineWindow _engine;
+    private readonly DockWindow? _front;
+    private DockWindow? _behind;
     private DirectComposition.IDCompositionDevice? _device;
     private DirectComposition.IDCompositionTarget? _target;
     private DirectComposition.IDCompositionVisual? _visual;
@@ -38,18 +45,28 @@ public sealed class DockWindow : Form
     private bool _trackingMouse;
     private bool _keyboard;
     private bool _raised;
+    private bool _menu;
+    private bool _dragging;
     private bool _stepAside;
     private DockLayer _layer = DockLayer.Desktop;
 
-    public DockWindow()
+    /// <param name="dock">For the other two: the dock's. They share with it what keeps an eye on Windows.</param>
+    /// <param name="behind">For the panels: their window stays right behind the dock.</param>
+    public DockWindow(DockWindow? dock = null, bool behind = false)
     {
+        _isDock = dock is null;
         Text = "w0rmerDock";
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None;
-        AllowDrop = true;
-        _showDesktop = new ShowDesktopWatcher(this, ApplyLayer);
+        AllowDrop = _isDock;
+        _all = dock?._all ?? [];
+        _all.Add(this);
+        _showDesktop = dock?._showDesktop ?? new ShowDesktopWatcher(this, ApplyLayer);
+        _engine = dock?._engine ?? new EngineWindow();
         _dismiss = new DismissWatcher(this, byKey => Dismissed?.Invoke(byKey));
+        _front = behind ? dock : null;
+        if (_front is not null) _front._behind = this;
     }
 
     /// <summary>JSON sent by the page.</summary>
@@ -58,11 +75,14 @@ public sealed class DockWindow : Form
     /// <summary>Files, links or shell items being dragged over the dock from another program.</summary>
     public event Action<ExternalDrag>? DragFromOutside;
 
-    /// <summary>While raised: a click outside the dock (false), or Esc or Alt+F4 (true).</summary>
+    /// <summary>While something is open: a click outside this window (false), or Esc or Alt+F4 (true).</summary>
     public event Action<bool>? Dismissed;
 
     /// <summary>Resolution, scaling, work area or wallpaper changed.</summary>
     public event Action? ScreenChanged;
+
+    /// <summary>A drive was plugged in or taken away.</summary>
+    public event Action? DrivesChanged;
 
     public CoreWebView2? Page => _controller?.CoreWebView2;
 
@@ -90,7 +110,14 @@ public sealed class DockWindow : Form
         _device.CreateVisual(out _visual);
         _target.SetRoot(_visual);
 
-        _controller = await environment.CreateCoreWebView2CompositionControllerAsync(Handle);
+        var controller = await environment.CreateCoreWebView2CompositionControllerAsync(Handle);
+        if (IsDisposed) // not needed any more already
+        {
+            controller.Close();
+            return;
+        }
+
+        _controller = controller;
         _controller.DefaultBackgroundColor = Color.Transparent;
         _controller.RootVisualTarget = _visual;
         _controller.BoundsMode = CoreWebView2BoundsMode.UseRawPixels;
@@ -142,9 +169,53 @@ public sealed class DockWindow : Form
         {
             if (_raised == value) return;
             _raised = value;
-            _dismiss.Watch(value);
+            WatchForDismissal();
             ApplyLayer();
         }
+    }
+
+    /// <summary>
+    /// For the panels: where a menu is open (client pixels), or null once it is closed. They only come in front if another
+    /// window lies over that spot, and then stay there until the menu is closed.
+    /// </summary>
+    public void SetMenu(Rectangle? at)
+    {
+        _menu = at is not null;
+        WatchForDismissal();
+        Raised = at is { } area && (_raised || IsCovered(RectangleToScreen(area)));
+    }
+
+    /// <summary>For the panels: one of them is being dragged. Esc puts it back, but without the keyboard the page can't hear it.</summary>
+    public void SetDragging(bool on)
+    {
+        if (_dragging == on) return;
+        _dragging = on;
+        WatchForDismissal();
+    }
+
+    private bool HasSomethingOpen => _raised || _menu || _dragging;
+
+    private void WatchForDismissal()
+    {
+        // Esc is taken away from all desktops at once, so not for a dock on one that nobody sees.
+        _dismiss.Watch(HasSomethingOpen && Win32.IsOnVisibleDesktop());
+        // Windows gives the key to one window at a time. If something is open in another one as well, it is that one's turn.
+        if (HasSomethingOpen || _all.Find(w => w.HasSomethingOpen) is not { } other) return;
+        other._dismiss.Watch(false);
+        other.WatchForDismissal();
+    }
+
+    /// <summary>Whether some of this part of the screen is hidden behind a window. The desktop itself is none.</summary>
+    private bool IsCovered(Rectangle area)
+    {
+        const int across = 5, down = 7;
+        for (var i = 0; i < across * down; i++)
+        {
+            var seen = Win32.SeenAt(area.Left + (area.Width - 1) * (i % across) / (across - 1), area.Top + (area.Height - 1) * (i / across) / (down - 1));
+            if (seen != IntPtr.Zero && seen != Handle && !ShowDesktopWatcher.IsDesktop(seen)) return true;
+        }
+
+        return false;
     }
 
     /// <summary>Lets a fullscreen game or film cover the dock even when it normally stays on top.</summary>
@@ -157,13 +228,35 @@ public sealed class DockWindow : Form
 
     private bool BelongsInFront => _raised || (_layer == DockLayer.Top && !_stepAside);
 
-    /// <summary>The window the dock belongs right behind, for SetWindowPos.</summary>
-    private IntPtr Place => BelongsInFront ? Win32.HWND_TOPMOST : _showDesktop.Place;
+    /// <summary>What to tell SetWindowPos. The panels are on the desktop itself, and the dock is right in front of them.</summary>
+    private IntPtr Place
+    {
+        get
+        {
+            if (BelongsInFront) return Win32.HWND_TOPMOST;
+            var place = _showDesktop.PlaceFor(Handle);
+            return _behind is { IsHandleCreated: true, BelongsInFront: false } && place != Win32.HWND_TOPMOST ? Win32.RightInFrontOf(_behind.Handle, Handle) : place;
+        }
+    }
 
+    /// <summary>Puts both windows where they belong, the one at the back first.</summary>
     private void ApplyLayer()
     {
+        if (_front is not null)
+        {
+            _front.ApplyLayer();
+            return;
+        }
+
         if (!IsHandleCreated) return;
         _engine.LookAgain();
+        _behind?.GoToPlace();
+        GoToPlace();
+    }
+
+    private void GoToPlace()
+    {
+        if (!IsHandleCreated) return;
         var place = Place;
         if (place == Handle) return; // already right there
         Win32.SetWindowPos(Handle, place, 0, 0, 0, 0,
@@ -221,7 +314,7 @@ public sealed class DockWindow : Form
         var on = 1;
         Win32.DwmSetWindowAttribute(Handle, Win32.DWMWA_TRANSITIONS_FORCEDISABLED, ref on, sizeof(int));
         Win32.DwmSetWindowAttribute(Handle, Win32.DWMWA_EXCLUDED_FROM_PEEK, ref on, sizeof(int));
-        _showDesktop.Start();
+        if (_isDock) _showDesktop.Start();
         ApplyLayer();
     }
 
@@ -279,6 +372,10 @@ public sealed class DockWindow : Form
             case Win32.WM_DISPLAYCHANGE:
             case Win32.WM_SETTINGCHANGE:
                 BeginInvoke(() => ScreenChanged?.Invoke());
+                break;
+
+            case Win32.WM_DEVICECHANGE when m.WParam == Win32.DBT_DEVICEARRIVAL || m.WParam == Win32.DBT_DEVICEREMOVECOMPLETE:
+                DrivesChanged?.Invoke();
                 break;
         }
 
@@ -385,9 +482,15 @@ public sealed class DockWindow : Form
     {
         if (disposing)
         {
-            _showDesktop.Dispose();
             _dismiss.Dispose();
-            _engine.Dispose();
+            _all.Remove(this);
+            if (_front is not null) _front._behind = null;
+            if (_isDock)
+            {
+                _showDesktop.Dispose();
+                _engine.Dispose();
+            }
+
             _controller?.Close();
             _controller = null;
         }

@@ -36,7 +36,7 @@ public abstract class PageWindow : Form
     }
 
     /// <summary>In front, and out of the taskbar if it was down there.</summary>
-    public void ComeForward()
+    public virtual void ComeForward()
     {
         if (WindowState == FormWindowState.Minimized) Win32.ShowWindow(Handle, Win32.SW_RESTORE);
         Activate();

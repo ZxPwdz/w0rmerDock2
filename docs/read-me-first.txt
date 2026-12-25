@@ -7,14 +7,18 @@ then "Run anyway".
 
 - Your dock lives on the desktop, behind your windows. Drop apps, files or folders on it.
 - Right-click the bar for looks, widgets, the search and everything else.
+- Press Ctrl+Alt+N for your notes.
+- To see what is open: right-click, Open windows, for the dock itself, or Bar at the top, for a slim bar of its own.
+- For a clock, a calendar and more on the desktop itself: right-click, Desktop panels.
 - To start it with Windows: right-click, Style Studio, Dock, Start with Windows.
 - To close it: right-click, Exit.
 
-Everything you set up is in the folder "data" next to the program.
+Everything you set up, your notes included, is in the folder "data" next to the program.
 
 - Another PC: copy the whole folder.
 - A new version: close the dock and unpack the new version over the old one. "data" stays as it is.
-- Get rid of it: switch off "Start with Windows", close the dock and delete the folder.
+- Get rid of it: switch off "Start with Windows", close the dock and delete the folder. Your notes go with it, so copy
+  "data\notes" somewhere else first if you want to keep them.
 
 It needs Windows 10 or 11 (64-bit) and Microsoft's WebView2 Runtime. Windows 11 has it, and so do most PCs with
 Windows 10. If yours doesn't, the dock tells you where to get it.

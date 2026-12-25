@@ -11,7 +11,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-30363d?style=for-the-badge&labelColor=161b22&logo=typescript&logoColor=3b9eff)
 ![WebGL 2](https://img.shields.io/badge/WebGL-2-30363d?style=for-the-badge&labelColor=161b22&logo=webgl&logoColor=ff5a5a)
 
-[Special styles](#special-styles) · [Looks](#looks) · [Hover, size and motion](#hover-size-and-motion) · [Matching icons](#matching-icons) · [Folders](#folders) · [Within reach](#within-reach) · [Style Studio](#style-studio) · [Get started](#get-started) · [Make a look](#make-a-look) · [Development](#development)
+[Special styles](#special-styles) · [Looks](#looks) · [Hover, size and motion](#hover-size-and-motion) · [Matching icons](#matching-icons) · [Folders](#folders) · [Within reach](#within-reach) · [Open windows](#open-windows) · [Bar at the top](#bar-at-the-top) · [Notes](#notes) · [Desktop panels](#desktop-panels) · [Style Studio](#style-studio) · [Get started](#get-started) · [Make a look](#make-a-look) · [Development](#development)
 
 </div>
 
@@ -19,7 +19,8 @@
 
 w0rmerDock began as a small WPF program, inspired by RocketDock. Its source got lost, and every new style meant another
 session in Photoshop. **Version 2 is a complete rebuild:** the bar is drawn live on the graphics card, icons can live in
-folders, and a look is a handful of settings you change while you watch.
+folders, and a look is a handful of settings you change while you watch. It shows what is open, keeps your notes, and can
+put little panels on the desktop.
 
 ## Special styles
 
@@ -132,8 +133,100 @@ thin line of light it leaves behind.
 
 <img src="docs/pictures/widgets.webp" width="100%" alt="A clock with digits, a clock with hands and gauges for processor, graphics and memory, in four looks">
 
-**Widgets.** A clock, and gauges for the processor, graphics and memory, in the colours of the look. Click the clock to
-change between digits and hands.
+**Widgets.** A clock, gauges for the processor, graphics and memory, and a button for your notes, in the colours of the
+look. Click the clock to change between digits and hands.
+
+<img src="docs/pictures/dividers.webp" width="100%" alt="Folders, apps and widgets on the bar with dividers between them, in four looks: lines of light, a groove, slashes and dots">
+
+**Dividers.** They keep folders, apps and widgets apart. Right-click between two icons and choose *Add*, *Divider*, or let
+*Dividers*, *Sort into folders, apps and widgets* do all of it at once. Each look draws its own kind, and you can choose
+another: light, a groove, dots, slashes or only a space. Drag a divider to move it, or off the bar to remove it.
+
+## Open windows
+
+<img src="docs/pictures/open-windows.webp" width="100%" alt="Four open programs at the end of the dock, behind a divider. One has three windows, and a list above it shows them">
+
+The dock can show what is open: programs, browser windows and folders appear at the end of the bar, and go when you close
+them. You decide which ones. Right-click the bar, choose *Open windows* and tick them; *All others* stands for whatever
+you open later. What has an icon on the bar already does not get a second one.
+
+A click brings a window to the front, or puts it away. If a program has several, you get a list of them, each with an X
+to close it. The middle button, or <kbd>Shift</kbd> and a click, opens one more. A right-click has the rest, such as *Keep
+on the dock*, which makes a lasting icon of it. When a program wants something from you, its dot blinks, then stays lit.
+
+## Bar at the top
+
+<img src="docs/pictures/top-bar.webp" width="100%" alt="A slim bar along the top of the screen with a button for each open window, one with its menu open, and the same bar in three other looks">
+
+A slim bar along the top of the screen, with a button for every open window. Right-click the dock, choose *Bar at the
+top*, then *Show it*. It wears the look of the dock, or any other that you pick under *Look*.
+
+**The buttons.** Click one to bring its window to the front, and again to put it away. The X or the middle button closes
+it. With a right-click you can open one more, keep the program on the dock, or leave it off this bar.
+
+**Its place.** Other windows end below the bar when you maximise them, just as they do above the taskbar. If you would
+rather have the whole screen, choose *Hide until needed*: the bar slides away and leaves a thin line of light in the
+middle of the edge. Rest the mouse on it, and the bar is back. *Only as wide as needed* keeps it as short as its buttons.
+
+## Notes
+
+<img src="docs/notes.png" width="100%" alt="The notes window: a note with a list to tick off, a table and coloured code, and two more notes in tabs">
+
+A notebook that is one key away. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd> anywhere, or choose *Notes…* in
+the menu of the dock or of its tray icon. The bar can have a Notes widget, too. The same keys put the window away again,
+and *Style Studio*, *Dock* has a field for other keys.
+
+**Writing.** Write as in any editor, with headings, lists, boxes to tick, tables, quotes and links, and paste or drop in
+pictures. Underneath it is all Markdown: if you know its signs, just type them.
+
+**Code.** Paste code and it lands in a block of its own, in the colours of its language. It usually knows which language
+that is, and you can choose another above the block. *Copy* takes the code out again.
+
+**Tabs and folders.** Notes open in tabs. *Notes*, left of the tabs, shows all of them on cards, with folders and a search through
+every word. Right-click a card to rename the note, move it, keep it at the top or delete it.
+
+<img src="docs/notes-library.png" width="100%" alt="All notes on cards, with folders at the left, and below it the dock with its Notes widget">
+
+**Safe.** What you type is saved as you go. A deleted note waits in *Deleted* until you empty it. Before a note changes
+after a break, or loses much of its text, a copy of it goes to `data\backups`, and the last ten days of those are kept.
+
+**Yours.** Every note is an ordinary `.md` file in `data\notes`, and every folder is a real one, so any other program can
+open, sync or edit them. What it changes shows up here, and if you both changed a note, both versions are kept. A `.md`
+or `.txt` file dropped on the window becomes a note.
+
+| Keys in the notes | |
+|---|---|
+| <kbd>Ctrl</kbd> + <kbd>N</kbd> | a new note |
+| <kbd>Ctrl</kbd> + <kbd>W</kbd> | close the tab |
+| <kbd>Ctrl</kbd> + <kbd>Tab</kbd>, <kbd>Ctrl</kbd> + <kbd>1</kbd> … <kbd>9</kbd> | the next tab, or one by its number |
+| <kbd>Ctrl</kbd> + <kbd>F</kbd> | find something in this note |
+| <kbd>Ctrl</kbd> + <kbd>K</kbd> | all notes and the search |
+| <kbd>Ctrl</kbd> + <kbd>B</kbd>, <kbd>I</kbd>, <kbd>E</kbd> | bold, italic, code |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>7</kbd>, <kbd>8</kbd>, <kbd>9</kbd> | numbered list, list, to-do list |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>C</kbd> | a block of code |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd> | paste as plain text |
+| <kbd>Ctrl</kbd> + click | open a link |
+
+## Desktop panels
+
+<img src="docs/panels.png" width="100%" alt="Panels on the desktop: a clock, graphs for the processor, memory and network, drives, a calendar and a note, above the dock">
+
+Little panels that sit on the desktop itself, behind your windows, in the frame and colours of the look. Right-click the
+dock, choose *Desktop panels* and tick what you would like. A new one takes a free spot at the top right of your main
+screen.
+
+| Panel | What it shows |
+|---|---|
+| Clock | the time and the date |
+| System | processor, graphics and memory, with graphs of the last couple of minutes |
+| Network | what is coming in and going out |
+| Drives | how full each drive is |
+| Calendar | the month with today marked; the arrows go to other months |
+| Note | one of your notes, and there can be several: tick to-do lists right there, click the title to open it |
+
+**Arranging.** Drag a panel where you like. It snaps to the edges and the middle of the screen and to other panels; hold
+<kbd>Alt</kbd> to place it freely. <kbd>Ctrl</kbd> and the mouse wheel make it smaller or larger. A right-click on it can
+take its frame away, so that only the text stands on your wallpaper, lock all panels in place, or remove it.
 
 ## Style Studio
 
@@ -149,7 +242,8 @@ exported as one file and shared.
 
 A small program on the graphics card, a [shader](src/Ui/src/surface/shader.ts), works out the colour of every pixel.
 A look only tells it which shape, material and lights to use. A look that stands still is drawn once and then costs
-nothing; one that moves rests while a window covers the dock.
+nothing; one that moves rests while a window covers the dock. The frames of the desktop panels come from the same shader,
+drawn as still pictures.
 
 ## Get started
 
@@ -160,8 +254,8 @@ nothing; one that moves rests while a window covers the dock.
 There is nothing to install, and it begins with an empty dock. The first time, Windows may say that it protected your PC,
 because the program is not signed: click *More info*, then *Run anyway*.
 
-**A new version:** choose *Exit* in the dock's menu and unpack the new zip over the old folder. Everything you set up is in
-the folder `data`, which isn't in the zip and stays as it is. **Another PC:** copy the whole folder.
+**A new version:** choose *Exit* in the dock's menu and unpack the new zip over the old folder. Everything you set up, and
+every note, is in the folder `data`, which isn't in the zip and stays as it is. **Another PC:** copy the whole folder.
 
 ### Build it yourself
 
@@ -182,6 +276,7 @@ If Windows won't run the script, use `powershell -ExecutionPolicy Bypass -File b
 ### The settings in this repository
 
 [`settings`](settings) is a complete dock: its icons, shortcuts and looks. A fresh clone starts with exactly that one.
+Your notes are not part of it.
 To keep the current state of your own dock in the repository, run this and commit the folder:
 
 ```powershell
@@ -197,9 +292,15 @@ Without a `settings` folder, a new build starts with an empty dock. The download
 | add something | drop an app, shortcut, file or folder on the bar |
 | find any app | press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>D</kbd> and type (*Style Studio*, *Dock* has other keys) |
 | get to an app that is open | click its icon; <kbd>Shift</kbd> + click opens it once more |
-| make a folder | hold one icon over another for a moment, or right-click the bar, *New folder* |
-| show what is in a Windows folder | right-click the bar, *Add a Windows folder…* |
-| add a clock or a gauge | right-click the bar, *Add a widget* |
+| make a folder | hold one icon over another for a moment, or right-click the bar, *Add*, *Folder* |
+| show what is in a Windows folder | right-click the bar, *Add*, *Windows folder…* |
+| add a clock, a gauge or a notes button | right-click the bar, *Add*, *Widget* |
+| keep folders, apps and widgets apart | right-click between two icons, *Add*, *Divider* |
+| see what is open on the dock | right-click the bar, *Open windows*, and tick programs |
+| have a bar for open windows at the top | right-click the bar, *Bar at the top*, *Show it* |
+| write something down | press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd> |
+| put a panel on the desktop | right-click the bar, *Desktop panels* |
+| move a panel, or change its size | drag it, or hold <kbd>Ctrl</kbd> and turn the mouse wheel over it |
 | have several docks | right-click the bar, *Docks*; <kbd>Shift</kbd> and the mouse wheel switch between them |
 | take something off | drag it away from the bar (there is an Undo) |
 | rename, change the icon, set a hotkey | right-click the icon |
@@ -241,7 +342,7 @@ the dock. Restart the dock, or choose *Reload* in its tray menu, to see a file y
 ## Development
 
 `.\build.ps1` builds everything into `dist\w0rmerDock2`. A dock that is running from there is closed, updated and started
-again; its `data` folder is not touched. `.\build.ps1 -Test` runs the tests first, which takes about five minutes.
+again; its `data` folder is not touched. `.\build.ps1 -Test` runs the tests first, which takes a few minutes.
 
 `.\release.ps1` packs the download: with .NET in it, and with nothing of your own dock. For a new release, raise the version
 in `src/Host/W0rmerDock.csproj`, rewrite `docs/release-notes.md`, commit, push, and run `.\release.ps1 -Publish`.
@@ -257,17 +358,21 @@ npm --prefix src/Ui run dev
 | <http://localhost:5199> | the dock |
 | <http://localhost:5199/studio.html> | Style Studio |
 | <http://localhost:5199/gallery.html> | all looks below each other, or with `?special` only the special styles |
+| <http://localhost:5199/notes.html> | the notes, with a few made-up ones to play with |
+| <http://localhost:5199/desk.html> | the panels on the desktop |
+| <http://localhost:5199/top.html?open> | the bar at the top; `?open` also gives the dock a few open windows |
 
-It borrows the icons and settings of the dock in `dist`, or the ones in `settings`, and changes nothing there. Add
-`?plain` to see a new dock instead. The tests do that, so it doesn't matter to them what yours looks like.
+It borrows the icons and settings of the dock in `dist`, or the ones in `settings`, and changes nothing there. Your notes
+are never read. Add `?plain` to see a new dock instead. The tests do that, so it doesn't matter to them what yours looks
+like.
 
 | Folder | What is in it |
 |---|---|
-| [`src/Host`](src/Host) | The program (C#, WinForms, WebView2): the see-through window, tray, hotkeys, icons, launching, import |
-| [`src/Ui`](src/Ui) | The pages (React, TypeScript): `surface` draws the bar, `plate` the icon plates, `dock`, `folders`, `studio` |
+| [`src/Host`](src/Host) | The program (C#, WinForms, WebView2): the see-through windows, tray, hotkeys, icons, launching, import, the files of the notes |
+| [`src/Ui`](src/Ui) | The pages (React, TypeScript): `surface` draws the bar, `plate` the icon plates, then `dock`, `folders`, `studio`, `notes`, `markdown` for what is in a note, `desk` for the panels, `open` for what is open, and `top` for the bar at the top |
 | [`themes`](themes) | The looks that come with the dock |
 | [`settings`](settings) | The dock a fresh clone starts with |
-| [`tests`](tests) | `Host.Tests` for the program, `Ui.E2E` for the pages in a real browser, `WindowGate` for the window itself |
+| [`tests`](tests) | `Host.Tests` for the program, `Ui.E2E` for the pages in a real browser, `WindowGate` for the window itself. Small tests of the pages lie beside their code |
 | [`docs`](docs) | The pictures on this page, and `make-pictures.mjs`, which takes them again |
 | [`v1-source`](v1-source) | What was recovered of version 1, for reference |
 
@@ -288,9 +393,13 @@ It borrows the icons and settings of the dock in `dist`, or the ones in `setting
   the processor and 5 % of the graphics chip, and Overdrive twice as much of the processor. Turned down to *Calm*, it
   needs about half.
 - Nothing here keeps checking for news. Windows tells the dock when a window opens or a file arrives. Four widgets
-  together take less than 1 % of the processor, and while the dock is hidden or covered, everything rests.
+  together take less than 1 % of the processor, and while the dock is hidden or covered, everything rests. Panels rest
+  while nobody can see them. Six panels and the bar at the top together take about 1 % of one processor core.
 - Only *Exit*, in the menu of the bar or of the tray icon, ends the dock. Alt + F4 just closes an open folder or menu.
-- It runs on WebView2, which needs memory: about 170 MB of its own, around 410 MB including shared parts.
+- It runs on WebView2, which needs memory: with just the dock about 170 MB of its own, around 410 MB including shared
+  parts. Six panels and the bar at the top add about 80 MB, and the notes window needs some while it is open.
+- The bar at the top has its strip of the main screen from Windows, like the taskbar. *Exit* gives it back. If the dock is
+  ended by force, the strip may stay empty until the dock starts again.
 - Glass bends the wallpaper picture. It can't see desktop icons or an animated wallpaper behind the bar.
 - When something goes wrong, `data\dock.log` says what.
 
@@ -299,7 +408,8 @@ It borrows the icons and settings of the dock in `dist`, or the ones in `setting
 **On the desktop**
 
 - [ ] A recycle bin to drop things on
-- [ ] A widget for the weather
+- [ ] Weather, as a panel or a widget
+- [ ] Panels you make yourself
 - [ ] Another dock that comes by itself, such as the one for games while a game is running
 - [ ] Small pictures of an app's windows while the mouse rests on it
 - [ ] Docking on the left and right, and on more than one monitor

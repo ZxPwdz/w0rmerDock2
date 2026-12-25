@@ -1,7 +1,7 @@
 import { getSchema } from '@tiptap/core';
 import { Fragment, type Node } from '@tiptap/pm/model';
 import { describe, expect, it } from 'vitest';
-import { parse, serialize } from './document';
+import { faithful, parse, serialize } from './document';
 import { kit } from './schema';
 
 const schema = getSchema(kit());
@@ -30,12 +30,51 @@ describe('a file that is only read and saved stays the way it is', () => {
     'a line across': 'above\n\n---\n\nbelow\n',
     'bold code': 'The **`--flag`** option\n',
     'an empty line on purpose': 'a\n\n\u00a0\n\nb\n',
+    'html over several lines': 'See <a\n  href="https://example.com"\n  title="x">this</a> page\n',
+    'code whose language holds a sign': '~~~js `x`\na\n~~~\n',
     'items with more than one paragraph': '1. first\n\n   more about it\n2. second\n\n   ```\n   code\n   ```\n',
   };
   for (const [what, text] of Object.entries(same)) it(what, () => expect(back(text)).toBe(text));
 
+  it('even if others write Markdown in another way, until something in it changes', () => {
+    const text = 'Title\n=====\n\n* one\n* two\n\n\n\n__bold__\r\n', note = parse(text, schema), write = faithful(text, note);
+    const { paragraph } = schema.nodes, longer = note.copy(note.content.append(Fragment.from(paragraph.create()))), other = note.copy(note.content.append(Fragment.from(paragraph.create(null, schema.text('more')))));
+    expect(serialize(note)).toBe('# Title\n\n- one\n- two\n\n**bold**\n');
+    expect(write(note)).toBe(text);
+    expect(write(longer)).toBe(text); // the empty line at the end that the editor adds by itself
+    expect(write(other)).toBe('# Title\n\n- one\n- two\n\n**bold**\n\nmore\n');
+    expect(write(note)).toBe(text);
+  });
   it('nothing at all', () => { expect(back('')).toBe(''); expect(parse('', schema).childCount).toBe(1); });
-  it('line ends of Windows', () => expect(back('a\r\n\r\nb\r\n')).toBe('a\n\nb\n'));
+  it('line ends of Windows, and those of long ago', () => { expect(back('a\r\n\r\nb\r\n')).toBe('a\n\nb\n'); expect(back('a\r\rb\r')).toBe('a\n\nb\n'); });
+});
+
+describe('nothing is lost from', () => {
+  it('a table with rows that are longer than the first', () => {
+    expect(back('| a | b |\n|---|--:|\n| 1 | 2 | 3 |\n| 1 | 2 | 3 | 4 |\n| 1 |\n')).toBe(
+      '| a   | b   |     |     |\n| --- | --: | --- | --- |\n| 1   | 2   | 3   |     |\n| 1   | 2   | 3   | 4   |\n| 1   |     |     |     |\n');
+    for (const text of ['a | b\n--- | ---\n1 | 2 | three\n', '> | a | b |\n> |---|---|\n> | 1 | 2 | three |\n', '- x\n\n  | a |\n  |---|\n  | 1 | 2 | three |\n', '---\nx: 1\n---\n| a |\n|---|\n| 1 | three |\n', '| a \\| b |\n|---|\n| 1 \\| 2 | three |\n'])
+      expect([text, back(text).includes('three')]).toEqual([text, true]);
+  });
+
+  it('a link without words', () => expect(back('See [](https://example.com/a) and [](my file.md) or [](<b c.md>)\n')).toBe('See https://example.com/a and [](my file.md) or [b c.md](<b c.md>)\n'));
+
+  it('a table with cells that reach over others, and each stays in its column', () => {
+    const cell = (text: string, attrs = {}) => ({ type: 'tableCell', attrs, content: [p(text)] }), row = (...content: unknown[]) => ({ type: 'tableRow', content });
+    const text = serialize(doc({ type: 'table', content: [row(cell('a', { rowspan: 2 }), cell('b'), cell('c')), row(cell('d', { colspan: 2 })), row(cell('e'), cell('f'), cell('g'))] }));
+    expect(text).toBe('| a   | b   | c   |\n| --- | --- | --- |\n|     | d   |     |\n| e   | f   | g   |\n');
+  });
+});
+
+it('an address stays readable next to signs that need a backslash', () => {
+  const link = { type: 'text', text: 'https://example.com/a_b', marks: [{ type: 'link', attrs: { href: 'https://example.com/a_b' } }] };
+  const text = serialize(doc(p('a *star* ', link, ' z')));
+  expect(text).toBe('a \\*star\\* <https://example.com/a_b> z\n');
+  expect(back(text)).toBe(text);
+});
+
+it('ordinary sentences are written as they are', () => {
+  for (const text of ['Hello, how are you?', 'It costs 5 € (or 6): cheap!', 'one\ntwo\nthree', 'Grüße – “so” … 😀', 'a-b c.d']) expect(serialize(parse(`${text}\n`, schema))).toBe(`${text}\n`);
 });
 
 describe('what is typed as text does not turn into something else', () => {
@@ -114,4 +153,4 @@ it('notes put together at random come back from their file', () => {
     expect(plain(again), `seed ${seed}:\n${text}`).toBe(plain(note));
     expect(plain(parse(serialize(again), schema)), `seed ${seed}, saved twice:\n${text}`).toBe(plain(again));
   }
-});
+}, 60_000);

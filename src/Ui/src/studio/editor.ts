@@ -47,7 +47,8 @@ export function change(patch: Partial<Theme>) {
   const what = Object.keys(patch).join(), now = performance.now();
   const goesOn = what === gesture.what && now - gesture.at < SAME_GESTURE && past.length > 0;
   gesture = { what, at: now };
-  if (patch.hoverLight && getState().config.hoverLight !== 'look') saveConfig({ hoverLight: 'look' }); // or it would not be seen
+  // The dock's own choice wins, so the look's would not be seen.
+  for (const own of ['hoverLight', 'divider'] as const) if (patch[own] && getState().config[own] !== 'look') saveConfig({ [own]: 'look' });
   show({ ...own(before), ...patch }, goesOn ? past : [...past, before], []);
 }
 

@@ -17,18 +17,20 @@ public sealed class RunningAppsTests : IDisposable
     // Steam shows its windows from a helper it starts. Its games are kept in its folder, but are not Steam.
     [InlineData(@"C:\Steam\steam.exe", @"C:\Steam\bin\cef\steamwebhelper.exe", @"C:\Steam\steam.exe", true)]
     [InlineData(@"C:\Steam\steam.exe", @"C:\Steam\steamapps\common\Game\game.exe", @"C:\Steam\steam.exe", false)]
+    // A folder for each version, with the same program in it that started from the outside.
+    [InlineData(@"C:\Chat\Chat.exe", @"C:\Chat\app-1.2.3\Chat.exe", null, true)]
     // Two programs that happen to share a folder, and one that was opened from another.
     [InlineData(@"C:\Tools\a.exe", @"C:\Tools\b.exe", @"C:\Windows\explorer.exe", false)]
     [InlineData(@"C:\Files\files.exe", @"C:\Apps\Editor\editor.exe", @"C:\Files\files.exe", false)]
     public void Windows_are_matched_to_the_program_they_belong_to(string app, string program, string? startedBy, bool belongs) =>
-        Assert.Equal(belongs, RunningApps.Belongs(new AppProgram(app), new RunningApps.AppWindow(1, program, startedBy)));
+        Assert.Equal(belongs, RunningApps.Belongs(new AppProgram(app), new AppWindow(1, program, startedBy)));
 
     [Fact]
     public void An_updater_that_starts_the_real_program_stands_for_it()
     {
         var app = new AppProgram(@"C:\Chat\Update.exe", Starts: "Chat.exe");
-        Assert.True(RunningApps.Belongs(app, new RunningApps.AppWindow(1, @"C:\Chat\app-1.2.3\Chat.exe", null)));
-        Assert.False(RunningApps.Belongs(app, new RunningApps.AppWindow(1, @"C:\Chat\app-1.2.3\Helper.exe", null)));
+        Assert.True(RunningApps.Belongs(app, new AppWindow(1, @"C:\Chat\app-1.2.3\Chat.exe", null)));
+        Assert.False(RunningApps.Belongs(app, new AppWindow(1, @"C:\Chat\app-1.2.3\Helper.exe", null)));
     }
 
     [Fact]
@@ -36,8 +38,8 @@ public sealed class RunningAppsTests : IDisposable
     {
         var app = new AppProgram(null, StoreId: "Maker.Calculator_123!App");
         const string frame = @"C:\Windows\System32\ApplicationFrameHost.exe"; // draws the windows of all of them
-        Assert.True(RunningApps.Belongs(app, new RunningApps.AppWindow(1, frame, null, "Maker.Calculator_123!App")));
-        Assert.False(RunningApps.Belongs(app, new RunningApps.AppWindow(1, frame, null, "Maker.Photos_123!App")));
+        Assert.True(RunningApps.Belongs(app, new AppWindow(1, frame, null, "Maker.Calculator_123!App")));
+        Assert.False(RunningApps.Belongs(app, new AppWindow(1, frame, null, "Maker.Photos_123!App")));
     }
 
     [Theory]
@@ -68,7 +70,8 @@ public sealed class RunningAppsTests : IDisposable
     [Fact]
     public void Notices_a_window_that_opens_and_closes_and_rests_while_nobody_looks() => UiThread.Run(async () =>
     {
-        using var running = new RunningApps();
+        using var open = new OpenWindows();
+        var running = new RunningApps(open);
         var changes = 0;
         running.Changed += () => changes++;
         running.Watch(new Dictionary<string, AppProgram> { ["me"] = new(Environment.ProcessPath), ["other"] = new(@"C:\no\such\program.exe") });
@@ -98,7 +101,8 @@ public sealed class RunningAppsTests : IDisposable
     [Fact]
     public void A_click_puts_away_the_only_window_and_brings_it_back() => UiThread.Run(async () =>
     {
-        using var running = new RunningApps();
+        using var open = new OpenWindows();
+        var running = new RunningApps(open);
         running.Watch(new Dictionary<string, AppProgram> { ["me"] = new(Environment.ProcessPath) });
         using var window = new Form { ShowInTaskbar = true, StartPosition = FormStartPosition.Manual, Bounds = new(-3000, -3000, 200, 100), WindowState = FormWindowState.Minimized };
         window.Show();

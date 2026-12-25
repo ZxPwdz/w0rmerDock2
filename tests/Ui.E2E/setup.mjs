@@ -24,6 +24,7 @@ export async function startServer() {
 const standard = {
   theme: 'classic-red', edge: 'bottom', hover: 'pop', hoverScale: 1.2, hoverLight: 'look', animations: 1, showNames: true, plateSize: 52, gap: 10, edgeMargin: 40,
   autoHide: false, showRunning: true, showSystemInfo: false, docks: null, dock: null, desk: [], deskLocked: false,
+  divider: 'look', open: { apps: [], others: false }, top: { on: false, theme: '', autoHide: false, narrow: false, apps: [], others: true },
   items: [app('Alpha'), app('Beta'), app('Gamma'), folder('Tools', 'Hammer', 'Saw', 'Drill'), app('Delta'), app('Epsilon')],
 };
 

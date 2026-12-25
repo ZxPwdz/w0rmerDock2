@@ -86,7 +86,7 @@ export default defineConfig({
     outDir: '../Host/ui',
     emptyOutDir: true,
     target: 'chrome140',
-    rolldownOptions: { input: { index: 'index.html', studio: 'studio.html', notes: 'notes.html', desk: 'desk.html' } },
+    rolldownOptions: { input: { index: 'index.html', studio: 'studio.html', notes: 'notes.html', desk: 'desk.html', top: 'top.html' } },
   },
   server: { port: Number(own ?? 5199), strictPort: true, ...(own && { hmr: false }) },
 });

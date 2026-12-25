@@ -7,7 +7,7 @@ namespace W0rmerDock.Services;
 public sealed record TrayState(
     DockConfig Config, IReadOnlyList<(string Id, string Name)> Looks, bool Autostart,
     Action OpenStudio, Action Notes, Action Search, Action AddApp, Action NewFolder, Action<string> UseDock, Action<string> UseLook, Action<DockEdge> UseEdge,
-    Action<DockLayer> UseLayer, Action<bool> AutoHide, Action<bool> ShowSystemInfo, Action<bool> SetAutostart,
+    Action<DockLayer> UseLayer, Action<bool> AutoHide, Action<bool> ShowSystemInfo, Action<bool> ShowTopBar, Action<bool> SetAutostart,
     Action OpenData, Action Reload, Action Quit);
 
 public sealed class TrayService : IDisposable
@@ -55,6 +55,7 @@ public sealed class TrayService : IDisposable
             Item("Always on top", () => s.UseLayer(onTop ? DockLayer.Desktop : DockLayer.Top), onTop),
             Item("Hide until needed", () => s.AutoHide(!s.Config.AutoHide), s.Config.AutoHide),
             Item("Show system info", () => s.ShowSystemInfo(!s.Config.ShowSystemInfo), s.Config.ShowSystemInfo),
+            Item("Bar at the top", () => s.ShowTopBar(!s.Config.Top.On), s.Config.Top.On),
             Item("Start with Windows", () => s.SetAutostart(!s.Autostart), s.Autostart), new ToolStripSeparator(),
             Item("Open data folder", s.OpenData),
             Item("Reload", s.Reload),

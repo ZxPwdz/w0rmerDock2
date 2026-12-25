@@ -3,7 +3,7 @@ using W0rmerDock.Native;
 namespace W0rmerDock.Windows;
 
 /// <summary>
-/// Keeps the dock on the desktop during "Show desktop" (Win+D).
+/// Keeps the dock, and the panels behind it, on the desktop during "Show desktop" (Win+D).
 ///
 /// Win+D lifts the desktop itself in front of all ordinary windows, which would bury a dock that lives at the bottom of
 /// the stack. A hidden marker window stays down there: whenever the desktop is above the marker, it has been lifted,
@@ -34,11 +34,11 @@ internal sealed class ShowDesktopWatcher : IDisposable
         _timer.Tick += (_, _) => Check();
     }
 
-    /// <summary>The window the dock belongs right behind, for SetWindowPos, to look like part of the desktop.</summary>
-    public IntPtr Place =>
+    /// <summary>What to tell SetWindowPos so that a window looks like part of the desktop.</summary>
+    public IntPtr PlaceFor(IntPtr window) =>
         _lifted == IntPtr.Zero ? Win32.HWND_BOTTOM
         : _inUse ? Win32.HWND_TOPMOST // a click on the lifted desktop brings it to the front, so go further than that
-        : Win32.GetWindow(_lifted, Win32.GW_HWNDPREV);
+        : Win32.RightInFrontOf(_lifted, window);
 
     public void Start()
     {
@@ -84,7 +84,7 @@ internal sealed class ShowDesktopWatcher : IDisposable
         return IntPtr.Zero;
     }
 
-    private static bool IsDesktop(IntPtr hwnd) => Win32.ClassNameOf(hwnd) is "Progman" or "WorkerW";
+    public static bool IsDesktop(IntPtr hwnd) => Win32.ClassNameOf(hwnd) is "Progman" or "WorkerW";
 
     private static bool HostsDesktopIcons(IntPtr hwnd) =>
         IsDesktop(hwnd) && Win32.FindWindowEx(hwnd, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero;

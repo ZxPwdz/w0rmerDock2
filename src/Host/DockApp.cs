@@ -24,7 +24,7 @@ public sealed partial class DockApp : ApplicationContext
     private readonly WallpaperService _wallpaper = new();
     private readonly HotkeyService _hotkeys = new();
     private readonly Autostart _autostart = new();
-    private readonly RunningApps _running = new();
+    private readonly RunningApps _running;
     private readonly StartMenu _startMenu = new();
     private readonly LiveFolder _live = new();
     private readonly Icon? _icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
@@ -39,8 +39,10 @@ public sealed partial class DockApp : ApplicationContext
 
     private CoreWebView2Environment _environment = null!;
     private ContentServer _content = null!;
+    private WebBridge? _dockPage;
     private StudioWindow? _studio;
     private SystemInfo? _system;
+    private Measures _dockSees; // what it gets readings of right now
     private List<string> _missing = [];
     private List<string> _folders = [];
     private List<string> _hotkeysTaken = [];
@@ -64,17 +66,19 @@ public sealed partial class DockApp : ApplicationContext
         _dock.FormClosed += (_, _) => ExitThread();
         _dock.ScreenChanged += OnScreenChanged;
         _dock.DragFromOutside += OnDragFromOutside;
-        _dock.Dismissed += byKey => Tell("dismiss", byKey ? "key" : "click");
+        _dock.Dismissed += byKey => TellDock("dismiss", byKey ? "key" : "click");
         _coverage = new CoverageWatcher(_dock);
         _coverage.Changed += OnCoverageChanged;
         _hotkeys.Pressed += OnHotkey;
-        _targets.Started += _running.Started;
-        _running.Changed += () => Tell("state", new { running = _running.Ids });
-        _live.Changed += () => Tell("live");
-        _notes.Changed += () => Tell("notes");
+        _targets.Started += _open.Started;
+        _open.Changed += TellOpen;
+        _running = new RunningApps(_open);
+        _running.Changed += () => TellOfDock("state", new { running = _running.Ids });
+        _live.Changed += () => TellDock("live");
+        _notes.Changed += NotesChanged;
         _saveSoon.Tick += (_, _) => SaveNow();
         _checkSoon.Tick += (_, _) => _ = CheckTargetsAsync(evenIfRecent: true);
-        _systemTimer.Tick += (_, _) => Tell("system", _system?.Read());
+        _systemTimer.Tick += (_, _) => SendReading(toDock: _dockSees != Measures.None, toDesk: DeskSees != Measures.None);
         _tray = new TrayService(_icon, DescribeTray);
 
         PlaceDock();
@@ -93,10 +97,15 @@ public sealed partial class DockApp : ApplicationContext
             Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "00FFFFFF");
             _environment = await CoreWebView2Environment.CreateAsync(null, _paths.WebView,
                 new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = false });
-            _content = new ContentServer(_environment, _paths, _themes, _icons, _wallpaper, _startMenu, _live, _notes, () => _store.Current.IconFolders);
+            _content = new ContentServer(_environment, _paths, _themes, _icons, _wallpaper, _startMenu, _live, _notes, () => _store.Current.IconFolders)
+            {
+                WallpaperBehind = window => Companions.FirstOrDefault(c => c.Name == window)?.Wallpaper,
+                Open = _open,
+            };
 
             await _dock.InitializeAsync(_environment);
-            _dock.PageMessage += Connect(_dock.PostJson, ConnectDock).Receive;
+            _dockPage = Connect(_dock.PostJson, page => ConnectBar(page, _dock, _coverage, away => _away = away));
+            _dock.PageMessage += _dockPage.Receive;
             _dock.Page!.ProcessFailed += OnPageFailed;
             _content.Attach(_dock.Page);
             _dock.Show();
@@ -122,7 +131,7 @@ public sealed partial class DockApp : ApplicationContext
     {
         var page = new WebBridge(post);
 
-        page.On("init", _ => Snapshot());
+        page.On("init", _ => Snapshot(_coverage.Hidden, Interlocked.Exchange(ref _notice, null)));
         page.On("config.save", args =>
         {
             _store.Merge(JsonNode.Parse(args.GetProperty("patch").GetRawText())!.AsObject());
@@ -178,7 +187,7 @@ public sealed partial class DockApp : ApplicationContext
         {
             _wallpaperWanted = true;
             _wallpaper.Update(_dock.Bounds);
-            return WallpaperUrl;
+            return UrlOf(_wallpaper, "wallpaper");
         });
 
         page.On("studio.open", _ => OpenStudio());
@@ -189,52 +198,68 @@ public sealed partial class DockApp : ApplicationContext
         page.On("app.quit", _ => Leave());
 
         ConnectNotes(page);
+        ConnectOpen(page);
         extras?.Invoke(page);
         _pages.Add(page);
         return page;
     }
 
-    private void ConnectDock(WebBridge page)
+    /// <summary>For the dock, and for the bar at the top. Each has a window of its own to answer for it.</summary>
+    private void ConnectBar(WebBridge page, DockWindow window, CoverageWatcher coverage, Action<bool> setAway, Action? moved = null)
     {
         page.On("dock.areas", args =>
         {
-            _dock.SetSolidAreas([.. args.Read<double[][]>("rects").Select(ToPixels)]);
-            if (args.TryGetProperty("bar", out var bar) && bar.ValueKind == JsonValueKind.Array)
-                _coverage.Bar = _dock.RectangleToScreen(ToPixels(args.Read<double[]>("bar")));
+            window.SetSolidAreas([.. args.Read<double[][]>("rects").Select(r => ToPixels(window, r))]);
+            if (!args.TryGetProperty("bar", out var bar) || bar.ValueKind != JsonValueKind.Array) return;
+            coverage.Areas = [ToPixels(window, args.Read<double[]>("bar"))];
+            moved?.Invoke();
         });
         page.On("dock.raise", args =>
         {
-            _dock.Raised = args.Flag("on");
-            _coverage.Look(); // it may have been covered until now, and everything on it at rest
+            window.Raised = args.Flag("on");
+            coverage.Look(); // it may have been covered until now, and everything on it at rest
         });
-        page.On("dock.away", args => { _away = args.Flag("on"); RestOrWake(); });
-        page.On("dock.keyboard", args => _dock.SetKeyboard(args.Flag("on")));
+        page.On("dock.away", args =>
+        {
+            setAway(args.Flag("on"));
+            RestOrWake();
+        });
+        page.On("dock.keyboard", args => window.SetKeyboard(args.Flag("on")));
     }
 
-    private object Snapshot() => new
+    private object Snapshot(bool paused, string? notice) => new
     {
         config = _store.Current,
         themes = _themes.List(),
         missing = _missing,
         hotkeysTaken = _hotkeysTaken,
         autostart = _autostart.IsOn,
-        paused = _coverage.Hidden,
+        paused,
         running = _running.Ids,
+        open = _open.List,
         folders = _folders,
         hours24 = System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('H'),
-        notice = Interlocked.Exchange(ref _notice, null),
+        notice,
     };
 
     private void Tell(string name, object? data = null) => TellOthers(null, name, data);
+
+    private void TellDock(string name, object? data = null) => _dockPage?.Send(name, data);
+
+    /// <summary>How things are with the dock itself. The studio shows a dock as well, but the companions have news of their own.</summary>
+    private void TellOfDock(string name, object? data)
+    {
+        foreach (var page in _pages.Where(p => Companions.All(c => c.Page != p)).ToList()) page.Send(name, data);
+    }
 
     private void TellOthers(WebBridge? except, string name, object? data)
     {
         foreach (var page in _pages.Where(p => p != except).ToList()) page.Send(name, data);
     }
 
-    private Rectangle ToPixels(double[] r)
+    private static Rectangle ToPixels(DockWindow window, double[] r)
     {
-        var scale = _dock.DeviceDpi / 96.0;
+        var scale = window.DeviceDpi / 96.0;
         return Rectangle.FromLTRB(
             (int)Math.Floor(r[0] * scale), (int)Math.Floor(r[1] * scale),
             (int)Math.Ceiling((r[0] + r[2]) * scale), (int)Math.Ceiling((r[1] + r[3]) * scale));
@@ -272,33 +297,67 @@ public sealed partial class DockApp : ApplicationContext
         ApplyHotkeys();
         WatchRunningApps();
 
-        var graphics = config.ShowSystemInfo || config.Widgets.Contains("gpu");
-        var measure = graphics || config.Widgets.Any(w => w is "cpu" or "memory");
-        if (measure == _system is not null && (_system is null || _system.Graphics == graphics)) return;
-        _system?.Dispose();
-        _system = measure ? new SystemInfo(graphics) : null;
+        var measured = DockShows(config) | DeskShows(config);
+        if (measured != Measures.None)
+        {
+            (_system ??= new SystemInfo()).Prepare(measured);
+        }
+        else
+        {
+            _system?.Dispose();
+            _system = null;
+        }
+
+        ApplyDesk();
+        ApplyTop();
         RestOrWake();
     }
+
+    private static Measures DockShows(DockConfig config) => config.Widgets.Aggregate(
+        config.ShowSystemInfo ? Measures.Load | Measures.Graphics : Measures.None,
+        (all, widget) => all | widget switch { "cpu" or "memory" => Measures.Load, "gpu" => Measures.Load | Measures.Graphics, _ => Measures.None });
 
     /// <summary>A dock that has slid away behind other windows could never be called back.</summary>
     private static DockLayer LayerFor(DockConfig config) => config.AutoHide ? DockLayer.Top : config.Layer;
 
-    /// <summary>Whatever keeps the dock up to date stops while nobody can see it.</summary>
+    /// <summary>Whatever keeps the dock and its companions up to date stops while nobody can see them.</summary>
     private void RestOrWake()
     {
         var resting = _away || _coverage.Hidden;
         _running.Resting = resting;
-        var measure = _system is not null && !resting;
-        if (_systemTimer.Enabled == measure) return;
-        _systemTimer.Enabled = measure;
-        if (measure) Tell("system", _system!.Read());
+        var (dockSaw, deskSaw) = (_dockSees, DeskSees);
+        _dockSees = resting ? Measures.None : DockShows(_store.Current);
+        if (_desk is { } desk) desk.Sees = desk.Rests ? Measures.None : DeskShows(_store.Current);
+        _systemTimer.Enabled = (_dockSees | DeskSees) != Measures.None;
+        SendReading(toDock: (_dockSees & ~dockSaw) != Measures.None, toDesk: (DeskSees & ~deskSaw) != Measures.None);
+        FollowOpenWindows();
+    }
+
+    private Measures DeskSees => _desk?.Sees ?? Measures.None;
+
+    /// <summary>
+    /// The place for the list of open windows. Whether anybody needs it may be different from now on: the dock does if it shows
+    /// some of them and does not rest (see above), and the bar at the top as long as it is there and awake (_top is { Rests: false }).
+    /// </summary>
+    partial void FollowOpenWindows();
+
+    /// <summary>Measures only what one of them shows, and only tells those that show something.</summary>
+    private void SendReading(bool toDock, bool toDesk)
+    {
+        if (_system is null || !(toDock || toDesk)) return;
+        var reading = _system.Read(_dockSees | DeskSees);
+        if (toDock) TellOfDock("system", reading);
+        if (!toDesk || _desk is not { Page: { } page } desk) return;
+        if (desk.Sees == Measures.Drives && desk.Drives == reading.Drives) return; // they hardly ever change
+        desk.Drives = reading.Drives;
+        page.Send("system", reading);
     }
 
     private const string SearchId = "search";
 
     private void OnHotkey(string id)
     {
-        if (id == SearchId) Tell("command", "search");
+        if (id == SearchId) TellDock("command", "search");
         else if (id == NotesId) ToggleNotes();
         else Open(id);
     }
@@ -338,7 +397,11 @@ public sealed partial class DockApp : ApplicationContext
 
     private Dictionary<string, AppProgram> _programs = [];
 
-    private void WatchRunningApps() => _running.Watch(_store.Current.ShowRunning ? _programs : []);
+    private void WatchRunningApps()
+    {
+        _running.Watch(_store.Current.ShowRunning ? _programs : []);
+        _open.Icons = _programs;
+    }
 
     private async Task CheckTargetsAsync(bool evenIfRecent = false)
     {
@@ -363,11 +426,11 @@ public sealed partial class DockApp : ApplicationContext
     {
         var scale = _dock.DeviceDpi / 96.0;
         var at = new { phase = drag.Phase, x = drag.Position.X / scale, y = drag.Position.Y / scale };
-        Tell("drag", at);
+        TellDock("drag", at);
         if (drag.Phase != DragPhase.Drop) return;
 
         var items = await Task.WhenAll(drag.Items.Select(_targets.CreateItemAsync));
-        Tell("drop", new { at.x, at.y, items });
+        TellDock("drop", new { at.x, at.y, items });
     }
 
     private async Task<DockItem[]> PickAppsAsync()
@@ -425,7 +488,7 @@ public sealed partial class DockApp : ApplicationContext
         return id;
     }
 
-    private string? WallpaperUrl => _wallpaper.Picture is null ? null : $"{ContentServer.Origin}/wallpaper?{_wallpaper.Version}";
+    private static string? UrlOf(WallpaperService wallpaper, string address) => wallpaper.Picture is null ? null : $"{ContentServer.Origin}/{address}?{wallpaper.Version}";
 
     // ---- the first start -----------------------------------------------------------------------------------------
 
@@ -481,9 +544,12 @@ public sealed partial class DockApp : ApplicationContext
 
     // ---- windows -------------------------------------------------------------------------------------------------
 
+    /// <summary>Straight from Windows: "Screen" only hears of a change after some of our windows have.</summary>
+    private static Rectangle WorkArea => SystemInformation.WorkingArea;
+
     private void PlaceDock()
     {
-        var free = (Screen.PrimaryScreen ?? Screen.AllScreens[0]).WorkingArea;
+        var free = WorkArea;
         var height = Math.Min(free.Height, (int)(WindowHeight * _dock.DeviceDpi / 96.0));
         var bounds = new Rectangle(free.X, _store.Current.Edge == DockEdge.Top ? free.Top : free.Bottom - height, free.Width, height);
         if (_dock.Bounds == bounds) return;
@@ -499,13 +565,13 @@ public sealed partial class DockApp : ApplicationContext
 
     private void RefreshWallpaper()
     {
-        if (_wallpaperWanted && _wallpaper.Update(_dock.Bounds)) Tell("wallpaper", WallpaperUrl);
+        if (_wallpaperWanted && _wallpaper.Update(_dock.Bounds)) TellOfDock("wallpaper", UrlOf(_wallpaper, "wallpaper"));
     }
 
     private void OnCoverageChanged()
     {
         _dock.StepAside = _coverage.Fullscreen;
-        Tell("state", new { paused = _coverage.Hidden });
+        TellOfDock("state", new { paused = _coverage.Hidden });
         RestOrWake();
         if (_coverage.Hidden) return;
         RefreshWallpaper(); // a slideshow may have moved on in the meantime
@@ -559,7 +625,7 @@ public sealed partial class DockApp : ApplicationContext
     private static bool ShowInFront(CommonDialog dialog)
     {
         if (ActiveForm is PageWindow window) return dialog.ShowDialog(window) == DialogResult.OK;
-        var screen = (Screen.PrimaryScreen ?? Screen.AllScreens[0]).WorkingArea;
+        var screen = WorkArea;
         using var front = new Form
         {
             FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false, TopMost = true, Opacity = 0, Size = new Size(1, 1),
@@ -581,18 +647,23 @@ public sealed partial class DockApp : ApplicationContext
         _autostart.IsOn,
         OpenStudio,
         Notes: () => OpenNotes(),
-        Search: () => Tell("command", "search"),
-        AddApp: () => Tell("command", "addApp"),
-        NewFolder: () => Tell("command", "newFolder"),
-        UseDock: id => Tell("useDock", id),
+        Search: () => TellDock("command", "search"),
+        AddApp: () => TellDock("command", "addApp"),
+        NewFolder: () => TellDock("command", "newFolder"),
+        UseDock: id => TellDock("useDock", id),
         UseLook: id => Change(c => c.Theme = id),
         UseEdge: edge => Change(c => c.Edge = edge),
         UseLayer: layer => Change(c => c.Layer = layer),
         AutoHide: on => Change(c => c.AutoHide = on),
         ShowSystemInfo: on => Change(c => c.ShowSystemInfo = on),
+        ShowTopBar: on => Change(c => c.Top.On = on),
         SetAutostart: on => { _autostart.IsOn = on; Tell("state", new { autostart = _autostart.IsOn }); },
         OpenData,
-        Reload: () => _dock.Page?.Reload(),
+        Reload: () =>
+        {
+            _dock.Page?.Reload();
+            foreach (var companion in Companions) companion.Window.Page?.Reload();
+        },
         Leave);
 
     // ---- when something breaks -----------------------------------------------------------------------------------
@@ -607,12 +678,10 @@ public sealed partial class DockApp : ApplicationContext
             or CoreWebView2ProcessFailedKind.PpapiBrokerProcessExited
             or CoreWebView2ProcessFailedKind.UnknownProcessExited) return; // WebView2 replaces these on its own
 
-        _crashes.Enqueue(DateTime.UtcNow);
-        while (DateTime.UtcNow - _crashes.Peek() > TimeSpan.FromMinutes(2)) _crashes.Dequeue();
-        if (_crashes.Count > 3)
+        if (TooOften(_crashes))
         {
             Log.Write("Giving up after repeated failures.");
-            ExitThread();
+            Leave();
         }
         else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited)
         {
@@ -623,6 +692,22 @@ public sealed partial class DockApp : ApplicationContext
         {
             _dock.BeginInvoke(() => _dock.Page?.Reload());
         }
+    }
+
+    /// <summary>Whether one of the other pages has to be loaded again. What happens to all of them at once is seen to above.</summary>
+    private static bool Failed(string page, CoreWebView2ProcessFailedEventArgs e)
+    {
+        if (e.ProcessFailedKind is not (CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)) return false;
+        Log.Write($"The page {page} failed: {e.ProcessFailedKind}, {e.Reason}, exit code {e.ExitCode}");
+        return true;
+    }
+
+    /// <summary>One crash can happen. With the fourth in two minutes there is no use in trying again.</summary>
+    private static bool TooOften(Queue<DateTime> crashes)
+    {
+        crashes.Enqueue(DateTime.UtcNow);
+        while (DateTime.UtcNow - crashes.Peek() > TimeSpan.FromMinutes(2)) crashes.Dequeue();
+        return crashes.Count > 3;
     }
 
     /// <summary>Ends the program. Open notes are saved first, and if that can't be done, it goes on so that nothing is lost.</summary>
@@ -651,7 +736,7 @@ public sealed partial class DockApp : ApplicationContext
             _tray.Dispose();
             _coverage.Dispose();
             _hotkeys.Dispose();
-            _running.Dispose();
+            _open.Dispose();
             _live.Dispose();
             _system?.Dispose();
             _systemTimer.Dispose();
@@ -660,6 +745,7 @@ public sealed partial class DockApp : ApplicationContext
             _studio?.Dispose();
             _notesWindow?.Dispose();
             _notes.Dispose();
+            foreach (var companion in Companions) companion.Dispose();
             _dock.Dispose();
         }
 

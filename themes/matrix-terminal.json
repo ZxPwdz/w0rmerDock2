@@ -38,6 +38,7 @@
   "plateEdge": 0.75,
   "gloss": 0.2,
   "iconSize": 0.84,
+  "divider": "dots",
   "font": "Consolas",
   "textColor": "#c9ffd6"
 }

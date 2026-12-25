@@ -84,14 +84,17 @@ public sealed partial class Targets(AppPaths paths, IconService icons)
     {
         if (WebAddress(target) is { } site)
             return site.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? site.Host[4..] : site.Host;
-        if (HasExtension(target, ".exe") && File.Exists(target)
-            && FileVersionInfo.GetVersionInfo(target).FileDescription is { Length: > 1 and < 40 } described
-            && !string.IsNullOrWhiteSpace(described))
-            return described.Trim();
+        if (HasExtension(target, ".exe") && File.Exists(target)) return NameOfProgram(target);
         if (target.Contains("MyComputerFolder", StringComparison.OrdinalIgnoreCase)) return "This PC";
         var file = Path.TrimEndingDirectorySeparator(target);
         return CleanName(Directory.Exists(target) ? Path.GetFileName(file) : Path.GetFileNameWithoutExtension(file));
     }
+
+    /// <summary>What a program says it is, if that is short enough for a name. Otherwise the name of its file.</summary>
+    internal static string NameOfProgram(string file) =>
+        FileVersionInfo.GetVersionInfo(file).FileDescription is { Length: > 1 and < 40 } described && !string.IsNullOrWhiteSpace(described)
+            ? described.Trim()
+            : CleanName(Path.GetFileNameWithoutExtension(file));
 
     /// <summary>"Tool_v2.exe - Shortcut" becomes "Tool v2".</summary>
     internal static string CleanName(string name)
@@ -188,6 +191,19 @@ public sealed partial class Targets(AppPaths paths, IconService icons)
         if (Directory.Exists(path)) return new(app.Id, Missing: false, IsFolder: true);
         return new(app.Id, Missing: false, Program: HasExtension(path, ".exe") ? new AppProgram(Path.GetFullPath(path), HandsOverTo(arguments)) : null);
     }
+
+    /// <summary>The one of these shortcuts that opens a program which has a window, or null. For a shell thread.</summary>
+    internal string? ShortcutTo(OpenProgram open, IEnumerable<StartApp> shortcuts) =>
+        (from shortcut in shortcuts
+         let program = Inspect(new DockItem { Target = shortcut.Target }).Program
+         where program is not null && RunningApps.Belongs(program, open.Window)
+         let plain = ShellInterop.ReadShortcut(shortcut.Target).Arguments.Length == 0
+         let named = open.Name.StartsWith(shortcut.Name, StringComparison.OrdinalIgnoreCase)
+         // One with arguments may open something special, such as a manual in Notepad.
+         where plain || named || program.Starts is not null
+         // An updater always knows the latest version.
+         orderby program.Starts is null, !plain, !named, shortcut.Name.Length
+         select shortcut.Target).FirstOrDefault();
 
     /// <summary>
     /// Looks at all of them. A sleeping network drive can take half a minute to answer, so anything that is still unknown

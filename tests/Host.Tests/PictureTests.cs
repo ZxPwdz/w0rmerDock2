@@ -118,9 +118,11 @@ public sealed class PictureTests : IDisposable
     [Fact]
     public void System_info_reports_sensible_numbers()
     {
+        const Measures all = Measures.Load | Measures.Graphics;
         using var info = new SystemInfo();
+        info.Prepare(all);
         Thread.Sleep(300);
-        var reading = info.Read();
+        var reading = info.Read(all);
         Assert.InRange(reading.Cpu, 0, 100);
         Assert.InRange(reading.Gpu ?? 0, 0, 100);
         Assert.InRange(reading.Memory, 1, 100);
@@ -128,15 +130,21 @@ public sealed class PictureTests : IDisposable
         Assert.True(reading.DriveFree > 0);
 
         // Without the graphics load, which is by far the most work, a reading takes next to nothing.
-        using var light = new SystemInfo(graphics: false);
-        TestContext.Current.TestOutputHelper!.WriteLine($"{Cost(info):0.000} ms with the graphics load, {Cost(light):0.000} ms without");
-        Assert.Null(light.Read().Gpu);
+        TestContext.Current.TestOutputHelper!.WriteLine($"{Cost(all):0.000} ms with the graphics load, {Cost(Measures.Load):0.000} ms without");
+        Assert.Null(info.Read(Measures.Load).Gpu);
 
-        static double Cost(SystemInfo info)
+        double Cost(Measures what)
         {
-            var before = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
-            for (var i = 0; i < 20; i++) info.Read();
-            return (System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - before).TotalMilliseconds / 20;
+            var spent = new System.Diagnostics.Stopwatch();
+            for (var i = 0; i < 5; i++)
+            {
+                Thread.Sleep(SystemInfo.TooSoon + 20);
+                spent.Start();
+                info.Read(what);
+                spent.Stop();
+            }
+
+            return spent.Elapsed.TotalMilliseconds / 5;
         }
     }
 

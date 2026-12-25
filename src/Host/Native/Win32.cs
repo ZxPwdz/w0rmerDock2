@@ -17,6 +17,7 @@ internal static class Win32
 
     // ---- messages ------------------------------------------------------------------------------------------------
 
+    public const int WM_DESTROY = 0x0002;
     public const int WM_SIZE = 0x0005;
     public const int WM_ACTIVATE = 0x0006;
     public const int WM_ERASEBKGND = 0x0014;
@@ -24,9 +25,12 @@ internal static class Win32
     public const int WM_SETCURSOR = 0x0020;
     public const int WM_MOUSEACTIVATE = 0x0021;
     public const int WM_WINDOWPOSCHANGING = 0x0046;
+    public const int WM_WINDOWPOSCHANGED = 0x0047;
     public const int WM_DISPLAYCHANGE = 0x007E;
+    public const int WM_GETICON = 0x007F;
     public const int WM_NCCALCSIZE = 0x0083;
     public const int WM_NCLBUTTONDOWN = 0x00A1;
+    public const int WM_SYSCOMMAND = 0x0112;
     public const int WM_MOUSEFIRST = 0x0200;
     public const int WM_LBUTTONDOWN = 0x0201;
     public const int WM_LBUTTONUP = 0x0202;
@@ -41,17 +45,22 @@ internal static class Win32
     public const int WM_MOUSEHWHEEL = 0x020E;
     public const int WM_MOUSELAST = 0x020E;
     public const int WM_POWERBROADCAST = 0x0218;
+    public const int WM_DEVICECHANGE = 0x0219;
     public const int WM_MOUSELEAVE = 0x02A3;
     public const int WM_DPICHANGED = 0x02E0;
     public const int WM_HOTKEY = 0x0312;
 
     public const int HTCLIENT = 1;
     public const int HTTOP = 12;
+    public const int SC_CLOSE = 0xF060;
+    public const int ERROR_ACCESS_DENIED = 5;
     public const int SM_CYSIZEFRAME = 33;
     public const int SM_CXPADDEDBORDER = 92;
     public const int MA_NOACTIVATE = 3;
     public const int SIZE_MINIMIZED = 1;
     public const int PBT_POWERSETTINGCHANGE = 0x8013;
+    public const int DBT_DEVICEARRIVAL = 0x8000;
+    public const int DBT_DEVICEREMOVECOMPLETE = 0x8004;
     public const int MK_ANYBUTTON = 0x0001 | 0x0002 | 0x0010 | 0x0020 | 0x0040;
 
     // ---- z-order -------------------------------------------------------------------------------------------------
@@ -59,6 +68,7 @@ internal static class Win32
     public static readonly IntPtr HWND_TOP = IntPtr.Zero;
     public static readonly IntPtr HWND_BOTTOM = new(1);
     public static readonly IntPtr HWND_TOPMOST = new(-1);
+    public static readonly IntPtr HWND_NOTOPMOST = new(-2);
 
     public const uint SWP_NOSIZE = 0x0001;
     public const uint SWP_NOMOVE = 0x0002;
@@ -97,6 +107,21 @@ internal static class Win32
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
+
+    /// <summary>
+    /// What to tell SetWindowPos so that a window goes right in front of another, ordinary one. It is the window itself if
+    /// it is there already.
+    /// </summary>
+    public static IntPtr RightInFrontOf(IntPtr other, IntPtr window)
+    {
+        var above = GetWindow(other, GW_HWNDPREV);
+        // Nothing is. HWND_TOP would not do: as long as another program is being used, Windows takes that for "behind its window".
+        if (above == IntPtr.Zero) return HWND_TOPMOST;
+        // If only windows that are always on top are above it, one that was too would stay so behind them.
+        return IsTopmost(window) && IsTopmost(above) ? HWND_NOTOPMOST : above;
+    }
+
+    public static bool IsTopmost(IntPtr hwnd) => (GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64() & WS_EX_TOPMOST) != 0;
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
     public static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);
@@ -175,6 +200,23 @@ internal static class Win32
     [DllImport("user32.dll")]
     public static extern IntPtr WindowFromPoint(POINT point);
 
+    /// <summary>Whether this is the desktop somebody works on. There can be others that nobody sees, as in the tests.</summary>
+    public static bool IsOnVisibleDesktop() => !GetUserObjectInformation(GetThreadDesktop(GetCurrentThreadId()), UOI_IO, out var visible, sizeof(int), IntPtr.Zero) || visible != 0;
+
+    private const int UOI_IO = 6;
+
+    [DllImport("user32.dll", EntryPoint = "GetUserObjectInformationW")]
+    private static extern bool GetUserObjectInformation(IntPtr what, int index, out int value, int size, IntPtr needed);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetThreadDesktop(uint thread);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    /// <summary>The window seen at this spot of the screen, as a whole. Windows that let clicks through do not count.</summary>
+    public static IntPtr SeenAt(int x, int y) => GetAncestor(WindowFromPoint(new POINT(x, y)), GA_ROOT);
+
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
@@ -190,6 +232,17 @@ internal static class Win32
         var name = new StringBuilder(128);
         GetClassName(hwnd, name, name.Capacity);
         return name.ToString();
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int InternalGetWindowText(IntPtr hwnd, StringBuilder text, int max);
+
+    /// <summary>What its title bar says. Doesn't ask the window itself, which may have stopped answering.</summary>
+    public static string TitleOf(IntPtr hwnd)
+    {
+        var title = new StringBuilder(512);
+        InternalGetWindowText(hwnd, title, title.Capacity);
+        return title.ToString();
     }
 
     // ---- regions -------------------------------------------------------------------------------------------------
@@ -233,7 +286,7 @@ internal static class Win32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool ReleaseCapture();
 
-    [DllImport("user32.dll", EntryPoint = "PostMessageW")]
+    [DllImport("user32.dll", EntryPoint = "PostMessageW", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool PostMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
 
@@ -252,6 +305,8 @@ internal static class Win32
     public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
     public const uint EVENT_SYSTEM_MINIMIZESTART = 0x0016;
     public const uint EVENT_OBJECT_SHOW = 0x8002;
+    public const uint EVENT_OBJECT_CLOAKED = 0x8017;
+    public const uint EVENT_OBJECT_UNCLOAKED = 0x8018;
     public const uint WINEVENT_OUTOFCONTEXT = 0x0000;
 
     public delegate void WinEventProc(
@@ -300,24 +355,54 @@ internal static class Win32
     private static extern int NtQueryInformationProcess(
         IntPtr process, int what, ref PROCESS_BASIC_INFORMATION information, int size, IntPtr returned);
 
-    /// <summary>The file a process was started from, and the process that started it. Works for administrators' ones too.</summary>
-    public static (string? Path, uint Parent) DescribeProcess(uint process)
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetApplicationUserModelId(IntPtr process, ref int length, StringBuilder id);
+
+    /// <summary>
+    /// The file a process was started from, the process that started it and, for an app from the Store, its id. Works for
+    /// administrators' ones too.
+    /// </summary>
+    public static (string? Path, uint Parent, string? StoreId) DescribeProcess(uint process)
     {
         var handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process);
-        if (handle == IntPtr.Zero) return (null, 0);
+        if (handle == IntPtr.Zero) return (null, 0, null);
         try
         {
             var path = new StringBuilder(1024);
             var length = path.Capacity;
             var information = new PROCESS_BASIC_INFORMATION();
             var known = NtQueryInformationProcess(handle, 0, ref information, Marshal.SizeOf<PROCESS_BASIC_INFORMATION>(), IntPtr.Zero) == 0;
+            var id = new StringBuilder(256);
+            var idLength = id.Capacity;
             return (QueryFullProcessImageName(handle, 0, path, ref length) ? path.ToString() : null,
-                known ? (uint)information.InheritedFromUniqueProcessId : 0);
+                known ? (uint)information.InheritedFromUniqueProcessId : 0,
+                GetApplicationUserModelId(handle, ref idLength, id) == 0 ? id.ToString() : null);
         }
         finally
         {
             CloseHandle(handle);
         }
+    }
+
+    private const uint THREAD_QUERY_LIMITED_INFORMATION = 0x0800;
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr OpenThread(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint thread);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool GetThreadTimes(IntPtr thread, out long created, out long ended, out long kernel, out long user);
+
+    /// <summary>
+    /// When the thread began that a window belongs to, or 0. That is as close as Windows comes to saying how old a window is:
+    /// a program's first one is mostly about as old as the program, and every folder in Explorer has a thread of its own.
+    /// </summary>
+    public static long ThreadBegan(IntPtr hwnd)
+    {
+        var thread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, false, GetWindowThreadProcessId(hwnd, out _));
+        if (thread == IntPtr.Zero) return 0;
+        var began = GetThreadTimes(thread, out var created, out _, out _, out _) ? created : 0;
+        CloseHandle(thread);
+        return began;
     }
 
     // ---- this program --------------------------------------------------------------------------------------------

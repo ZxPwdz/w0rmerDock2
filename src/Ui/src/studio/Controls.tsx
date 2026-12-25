@@ -12,7 +12,7 @@ export function Card({ title, children, note }: { title: string; children: React
   );
 }
 
-const Row = ({ label, hint, children, wide, htmlFor }: { label: string; hint?: string; children: ReactNode; wide?: boolean; htmlFor?: string }) => (
+const Row = ({ label, hint, children, wide, htmlFor }: { label: ReactNode; hint?: string; children: ReactNode; wide?: boolean; htmlFor?: string }) => (
   <div className={wide ? 'control wide' : 'control'}>
     <label htmlFor={htmlFor}>{label}{hint && <small>{hint}</small>}</label>
     {children}
@@ -80,11 +80,28 @@ export function Choice<T extends string>({ label, hint, value, options, onChange
   );
 }
 
-export function Toggle({ label, hint, value, onChange }: { label: string; hint?: string; value: boolean; onChange: (value: boolean) => void }) {
+export function Toggle({ label, hint, value, onChange }: { label: ReactNode; hint?: string; value: boolean; onChange: (value: boolean) => void }) {
   const id = useId();
   return (
     <Row label={label} hint={hint} htmlFor={id}>
       <input id={id} type="checkbox" role="switch" className="switch" checked={value} onChange={(e) => onChange(e.target.checked)} />
+    </Row>
+  );
+}
+
+interface PickProps { label: string; hint?: string; value: string; groups: { title?: string; options: readonly (readonly [value: string, label: string])[] }[]; onChange: (value: string) => void }
+
+/** One of so many that they only show when asked for. */
+export function Pick({ label, hint, value, groups, onChange }: PickProps) {
+  const id = useId();
+  return (
+    <Row label={label} hint={hint} htmlFor={id}>
+      <select id={id} className="field" value={value} onChange={(e) => onChange(e.target.value)}>
+        {groups.map(({ title, options }, i) => {
+          const list = options.map(([option, text]) => <option key={option} value={option}>{text}</option>);
+          return title ? <optgroup key={i} label={title}>{list}</optgroup> : list;
+        })}
+      </select>
     </Row>
   );
 }

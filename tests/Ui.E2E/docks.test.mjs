@@ -94,7 +94,8 @@ const widget = (kind, name) => ({ id: kind, kind: 'widget', name, widget: kind }
 const gauges = [widget('cpu', 'Processor'), widget('gpu', 'Graphics'), widget('memory', 'Memory')];
 
 test('widgets are added and removed in the menu, which stays open for the next one', async () => {
-  await menu('Add a widget');
+  await menu('Add');
+  await clickText('.menu button', 'Widget');
   for (const name of ['Clock', 'Graphics', 'Memory', 'Graphics']) await clickText('.menu button', name);
   assert.deepEqual((await items()).slice(6).map((i) => [i.kind, i.widget]), [['widget', 'clock'], ['widget', 'memory']]);
   assert.ok(await shows('.menu'));

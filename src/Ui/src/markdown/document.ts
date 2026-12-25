@@ -1,6 +1,7 @@
 // Between a Markdown file and the document that is being edited. What is written always reads back as the same note:
 // where a character could be taken for a sign of Markdown, that is tried out and only then is it marked with a backslash.
-import type { Node, Schema } from '@tiptap/pm/model';
+import type { Mark, Node, Schema } from '@tiptap/pm/model';
+import { TableMap } from '@tiptap/pm/tables';
 import type { Token } from 'markdown-it';
 import { MarkdownParser, MarkdownSerializer, type MarkdownSerializerState } from 'prosemirror-markdown';
 import { BLANK, CHECKBOX, read } from './tokens';
@@ -8,10 +9,40 @@ import { BLANK, CHECKBOX, read } from './tokens';
 type Reader = ConstructorParameters<typeof MarkdownParser>;
 const readers = new WeakMap<Schema, MarkdownParser>();
 
+/** How many cells a line of a table has. */
+function cellsIn(line: string): number {
+  const row = line.replace(/^[\s>]+/, '').trimEnd(), bars = row.match(/(?<!\\)\|/g)?.length ?? 0;
+  return bars + 1 - Number(row.startsWith('|')) - Number(/(?<!\\)\|$/.test(row));
+}
+const addCells = (line: string, cell: string, count: number) => `${line.trimEnd()}${/(?<!\\)\|\s*$/.test(line) ? '' : ' |'}${` ${cell} |`.repeat(count)}`;
+
+/** Markdown leaves out what a row has more of than the first one, and saving would lose that. So the first one gets as many cells as the longest. */
+function readAll(text: string): Token[] {
+  const tokens = read(text), lines = text.split('\n'), above = tokens[0]?.type === 'front_matter' ? tokens[0].content.split('\n').length : 0;
+  let top = 0, width = 0, wider = false;
+  for (const t of tokens) {
+    if (t.type === 'table_open') [top, width] = [above + t.map![0], 0];
+    if (t.type === 'th_open') width++;
+    const more = t.type === 'tr_open' && width ? cellsIn(lines[above + t.map![0]]) - width : 0;
+    if (more <= 0) continue;
+    [lines[top], lines[top + 1]] = [addCells(lines[top], '', more), addCells(lines[top + 1], '---', more)];
+    [width, wider] = [width + more, true];
+  }
+  const all = wider ? read(lines.join('\n')) : tokens;
+  for (const t of all) if (t.type === 'inline' && t.content.includes('[](')) t.children = t.children!.flatMap(named);
+  return all;
+}
+
+/** A link without any words to click on could neither be seen nor kept. It shows its address. */
+function named(token: Token, i: number, all: Token[]): Token[] {
+  const href = token.type === 'link_open' && all[i + 1]?.type === 'link_close' && token.attrGet('href');
+  return href ? [token, Object.assign(Object.create(Object.getPrototypeOf(token)), token, { type: 'text', tag: '', attrs: null, nesting: 0, content: href })] : [token];
+}
+
 function readerFor(schema: Schema): MarkdownParser {
   let reader = readers.get(schema);
   if (!reader) {
-    const tokenizer = { parse: read } as unknown as Reader[1];
+    const tokenizer = { parse: readAll } as unknown as Reader[1];
     const align = (t: Token) => /text-align:(\w+)/.exec(String(t.attrGet('style') ?? ''))?.[1] ?? null;
     readers.set(schema, reader = new MarkdownParser(schema, tokenizer, {
       paragraph: { block: 'paragraph' },
@@ -48,7 +79,7 @@ function readerFor(schema: Schema): MarkdownParser {
 }
 
 export const parse = (text: string, schema: Schema): Node => {
-  const doc = readerFor(schema).parse(text.replaceAll('\r\n', '\n'));
+  const doc = readerFor(schema).parse(text.replace(/\r\n?/g, '\n'));
   return doc.childCount ? doc : schema.topNodeType.createAndFill()!;
 };
 
@@ -71,12 +102,14 @@ const titled = (title: string | null) => (title ? ` "${title.replace(/["\\]/g, '
 
 function writerWith(care: Care) {
   const escaped = (text: string) => text.replace(special[care], '\\$&');
-  /** An address that stands for itself needs nothing around it. */
-  const bare = (parent: Node, index: number, mark: { attrs: { href?: string; title?: string | null } }) =>
-    care === 0 && !mark.attrs.title && parent.child(index).text === mark.attrs.href && /^https?:/.test(mark.attrs.href ?? '');
+  /** An address that stands for itself needs nothing around it, or no more than <>. */
+  const bare = (node: Node) => {
+    const [link, more] = node.marks as readonly Mark[];
+    return !more && link?.type.name === 'link' && !link.attrs.title && link.attrs.href === node.text && /^https?:\/\/[^\s<>]+$/.test(node.text!);
+  };
   let open = false;
   return new MarkdownSerializer({
-    text: (state, node) => state.text(escaped(node.text!), false),
+    text: (state, node) => state.text(bare(node) ? node.text! : escaped(node.text!), false),
     hardBreak: (state) => state.text('\n', false),
     image: (state, node) => state.write(`![${(node.attrs.alt ?? '').replace(/[[\]\\]/g, '\\$&')}](${address(node.attrs.src ?? '')}${titled(node.attrs.title)})`),
     paragraph: (state, node) => state.renderInline(node),
@@ -85,8 +118,8 @@ function writerWith(care: Care) {
     italic: { open: '*', close: '*', ...mixable },
     strike: { open: '~~', close: '~~', ...mixable },
     link: {
-      open: (_: MarkdownSerializerState, mark, parent, index) => (open = !bare(parent, index, mark)) ? '[' : '',
-      close: (_: MarkdownSerializerState, mark) => (open ? `](${address(mark.attrs.href ?? '')}${titled(mark.attrs.title)})` : ''),
+      open: (_: MarkdownSerializerState, _mark, parent, index) => ((open = !bare(parent.child(index))) ? '[' : care ? '<' : ''),
+      close: (_: MarkdownSerializerState, mark) => (open ? `](${address(mark.attrs.href ?? '')}${titled(mark.attrs.title)})` : care ? '>' : ''),
       mixable: true,
     },
     code: { open: (_s, _m, parent, index) => wrapCode(parent.child(index).text!)[0], close: (_s, _m, parent, index) => wrapCode(parent.child(index - 1).text!)[1], escape: false },
@@ -95,9 +128,11 @@ function writerWith(care: Care) {
 }
 const writers = [writerWith(0), writerWith(1), writerWith(2)];
 
-/** What two pieces of text have to have in common to be the same to the eye. */
-const seen = (content: Node) => JSON.stringify(content.content.toJSON() ?? [], (key, value) =>
-  key === 'marks' ? [...value].sort((a: { type: string }, b: { type: string }) => (a.type < b.type ? -1 : 1)) : value);
+/** Whether two pieces of text are the same to the eye. */
+const alike = (a: Node, b: Node) => a.childCount === b.childCount && children(a).every((part, i) => {
+  const other = b.child(i);
+  return part.text === other.text && part.hasMarkup(other.type, other.attrs, part.marks) && part.marks.length === other.marks.length && part.marks.every((m) => m.isInSet(other.marks));
+});
 
 /** Spaces at the ends of a line. Those in front count, so they are made to stay; nobody sees the ones behind. An empty line stays one. */
 const tidyLines = (text: string, care: Care) => text.trimEnd().split('\n').map((line) => {
@@ -108,16 +143,26 @@ const tidyLines = (text: string, care: Care) => text.trimEnd().split('\n').map((
 
 const known = new WeakMap<Node, string>(); // a paragraph that did not change is the same object as before
 
+/** Nothing in such a line could be taken for a sign, wherever it stands. That is true of most, and saves trying it out. */
+const harmless = /^(?=\p{L})[\p{L}\p{N}\p{Emoji_Presentation},.;'"’‘“”„?!()%€$–—…-]+:?( [\p{L}\p{N}\p{Emoji_Presentation},.;'"’‘“”„?!()%€$–—…-]+:?)*$/u;
+const simple = (node: Node) => children(node).every((part, i, all) => (part.isText ? !part.marks.length && harmless.test(part.text!) : part.type.name === 'hardBreak' && all[i - 1]?.isText && all[i + 1]?.isText));
+
+/** Line breaks inside a piece of HTML are not those of the text around it. */
+const HELD = '\ufdd0';
+const holding = (node: Node): Node[] => children(node).map((part) =>
+  part.text?.includes('\n') && part.marks.some((m) => m.type.name === 'raw') ? part.type.schema.text(part.text.replaceAll('\n', HELD), part.marks) : part);
+
 /** The text of a paragraph or heading, with as few backslashes as will do. */
 function inline(node: Node): string {
   let text = known.get(node);
   if (text !== undefined) return text;
   const { schema } = node.type;
-  for (const [care, spaced] of [[0], [1], [2], [1, true], [2, true]] as const) {
+  if (simple(node)) text = node.textBetween(0, node.content.size, '', '\n');
+  else for (const [care, spaced] of [[0], [1], [2], [1, true], [2, true]] as const) {
     const wanted = schema.nodes.paragraph.create(null, spaced ? withSpaces(node) : node.content);
-    text = tidyLines(writers[care].serialize(schema.topNodeType.create(null, wanted)), care);
+    text = tidyLines(writers[care].serialize(schema.topNodeType.create(null, wanted.type.create(null, holding(wanted)))), care).replaceAll(HELD, '\n');
     const back = parse(text, schema);
-    if (back.childCount === 1 && back.firstChild!.type === wanted.type && seen(trimmed(back.firstChild!)) === seen(trimmed(wanted))) break;
+    if (back.childCount === 1 && back.firstChild!.type === wanted.type && alike(trimmed(back.firstChild!), trimmed(wanted))) break;
   }
   known.set(node, text!);
   return text!;
@@ -172,12 +217,14 @@ function list(node: Node, other: boolean): string {
   }).join('\n');
 }
 
+/** Markdown has no cells that reach over others. What stands in one goes to its first place, and the rest stays empty. */
 function table(node: Node): string {
-  const rows = children(node).map((row) => children(row).flatMap((cell) => {
-    const text = children(cell).map((p) => (p.isTextblock ? oneLine(inline(p)) : p.textContent)).join('<br>').replaceAll('|', '\\|').trim();
-    return [text, ...Array<string>(Math.max(0, (cell.attrs.colspan ?? 1) - 1)).fill('')];
+  const { map, width, height } = TableMap.get(node), written = new Set<number>();
+  const rows = Array.from({ length: height }, (_, r) => Array.from({ length: width }, (_, c) => {
+    const at = map[r * width + c], cell = at && !written.has(at) ? node.nodeAt(at) : null;
+    written.add(at);
+    return cell ? children(cell).map((p) => (p.isTextblock ? oneLine(inline(p)) : p.textContent)).join('<br>').replaceAll('|', '\\|').trim() : '';
   }));
-  const width = Math.max(...rows.map((row) => row.length));
   const columns = Array.from({ length: width }, (_, c) => Math.min(40, Math.max(3, ...rows.map((row) => row[c]?.length ?? 0))));
   const line = (cells: string[]) => `| ${columns.map((w, c) => (cells[c] ?? '').padEnd(w)).join(' | ')} |`;
   const align = children(node.firstChild!).map((cell) => cell.attrs.align as string | null);
@@ -189,8 +236,9 @@ function block(node: Node, first: boolean, inItem: boolean, other: boolean): str
   switch (node.type.name) {
     case 'heading': return `${'#'.repeat(node.attrs.level)} ${oneLine(inline(node)).replace(/#+$/, (m) => `\\${m}`)}`.trimEnd();
     case 'codeBlock': {
-      const fence = '```'.padEnd(ticks(node.textContent).length, '`');
-      return `${fence}${node.attrs.language ?? ''}\n${node.textContent}${node.childCount ? '\n' : ''}${fence}`;
+      const { language } = node.attrs, tilde = language?.includes('`'); // one that holds such a sign would end right there
+      const fence = tilde ? '~'.repeat(Math.max(3, ...(node.textContent.match(/~+/g) ?? []).map((run) => run.length + 1))) : '```'.padEnd(ticks(node.textContent).length, '`');
+      return `${fence}${language ?? ''}\n${node.textContent}${node.childCount ? '\n' : ''}${fence}`;
     }
     case 'rawBlock': return node.textContent;
     case 'horizontalRule': return inItem || first ? '***' : '---'; // dashes would be part of the list, or the start of settings
@@ -199,6 +247,15 @@ function block(node: Node, first: boolean, inItem: boolean, other: boolean): str
     case 'bulletList': case 'orderedList': case 'taskList': return list(node, other);
     default: return node.content.size ? inline(node) : BLANK;
   }
+}
+
+const whole = new WeakMap<Node, string>();
+/** The same once more: most of a long note stays as it was between one save and the next. */
+function blockOnce(node: Node, first: boolean, inItem: boolean, other: boolean): string {
+  if (first || inItem || other) return block(node, first, inItem, other);
+  let text = whole.get(node);
+  if (text === undefined) whole.set(node, text = block(node, first, inItem, other));
+  return text;
 }
 
 /** Everything inside of something, with the empty lines in between that Markdown needs. */
@@ -215,7 +272,7 @@ function blocks(parent: Node, skipEmptyStart = false): string {
     const emptyStart = inItem && !i && node.type.name === 'paragraph' && !node.content.size;
     const close = inItem && before?.type.name === 'paragraph' && before.content.size > 0 && isList(node)
       && node.firstChild!.textContent !== '' && (node.type.name !== 'orderedList' || (node.attrs.start ?? 1) === 1);
-    text += (i ? (close ? '\n' : '\n\n') : '') + (emptyStart ? '' : block(node, root && !i, inItem, other));
+    text += (i ? (close ? '\n' : '\n\n') : '') + (emptyStart ? '' : blockOnce(node, root && !i, inItem, other));
   });
   return text;
 }
@@ -223,4 +280,14 @@ function blocks(parent: Node, skipEmptyStart = false): string {
 export function serialize(doc: Node): string {
   const text = blocks(doc);
   return text ? `${text}\n` : '';
+}
+
+/** Writes a note down, but for as long as it says what the file does, the way that has it: others write Markdown a little differently. */
+export function faithful(text: string, doc: Node): (now: Node) => string {
+  let own: string | undefined;
+  return (now) => {
+    if (now === doc) return text;
+    const written = serialize(now);
+    return written === (own ??= serialize(doc)) ? text : written;
+  };
 }

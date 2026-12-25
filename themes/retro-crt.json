@@ -39,6 +39,7 @@
   "gloss": 0.5,
   "iconSize": 0.82,
   "iconTint": 1,
+  "divider": "dots",
   "font": "Consolas",
   "textColor": "#a9ffab"
 }

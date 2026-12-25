@@ -1,5 +1,6 @@
 // Takes the pictures in the README again, from the dock's own pages: node docs/make-pictures.mjs [name...]
-// Uses the icons of the dock in dist\w0rmerDock2, or of the one in settings when nothing is built yet.
+// Uses the icons of the dock in dist\w0rmerDock2, or of the one in settings when nothing is built yet. The notes in them
+// are the examples of the stand-in for the program (mockNotes.ts), never anybody's own.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { startServer, address } from '../tests/Ui.E2E/setup.mjs';
@@ -8,20 +9,21 @@ import { landscape, moods } from './landscape.mjs';
 import { animatedWebp, stopwatch } from './moving-picture.mjs';
 
 const root = resolve(import.meta.dirname, '..'), out = resolve(import.meta.dirname, 'pictures');
+const docs = import.meta.dirname; // the pictures of the notes and the panels lie here, as PNG
 const look = (id) => JSON.parse(readFileSync(resolve(root, 'themes', `${id}.json`), 'utf8'));
 const WIDTH = 1000, SHARP = 2;
 
 // ---- the dock on a painted desktop ------------------------------------------------------------------------------------
 
 /** Opens the dock (or Style Studio) with nothing behind it, so that a picture can have round corners. */
-async function open(browser, width, height, path = '', sharp = SHARP) {
+async function open(browser, width, height, path = '', sharp = SHARP, first = '.tile, .thumb') {
   const page = await browser.open('about:blank');
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${stopwatch})(); ${tenOhEight}` });
   await page.go(address + path);
   await page.size(width, height, sharp);
   await page.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
   await page.eval(`
-    while (!document.querySelector('.tile, .thumb')) await new Promise((r) => setTimeout(r, 20));
+    while (!document.querySelector('${first}')) await new Promise((r) => setTimeout(r, 20));
     document.documentElement.style.background = 'none';
     window.landscape = ${landscape};
     const back = Object.assign(document.createElement('div'), { id: 'desktop' });
@@ -67,16 +69,25 @@ const icons = (page, names, more = {}) => page.eval(`
 /** Little instruments for the bar, and what they show in the pictures. */
 const widget = (widget, face) => ({ id: widget + (face ?? ''), kind: 'widget', name: widget, widget, ...(face && { face }) });
 const readings = { cpu: 23, gpu: 61, memory: 48, memoryUsed: 7.7 * 2 ** 30, memoryTotal: 16 * 2 ** 30, driveFree: 2 ** 37 };
+const divider = (id) => ({ id, kind: 'divider', name: '' });
+/** Programs that are open, each with the picture of an app on your dock. A window is a title, or more than that: { title, front, away, calls }. */
+const windows = (page, programs) => page.eval(`
+  let id = 0;
+  emitHost('open', ${JSON.stringify(programs)}.map(([name, app, ...titles]) => ({ id: name, name, items: [], picture: 'icons/' + allApps.find((a) => a.name.startsWith(app)).icon,
+    windows: titles.map((t) => ({ id: ++id, ...(typeof t === 'string' ? { title: t } : t) })) })));
+  return id`);
+/** Where something on the page is, in the middle of it. */
+const middle = (page, selector) => page.eval(`const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }`);
 /** It is always eight minutes past ten there. */
 const tenOhEight = 'Date = class extends Date { constructor(...at) { super(...(at.length ? at : [2026, 0, 5, 10, 8])); } }';
 
 const picture = async (page, clip) =>
   Buffer.from((await page.send('Page.captureScreenshot', { format: 'webp', quality: 93, ...(clip && { clip: { scale: 1, ...clip } }) })).data, 'base64');
 
-const save = (name, data) => {
-  mkdirSync(out, { recursive: true });
-  writeFileSync(resolve(out, `${name}.webp`), data);
-  console.log(`${name}.webp`.padEnd(28), `${Math.round(data.length / 1024)} KB`);
+const save = (name, data, folder = out, kind = 'webp') => {
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(resolve(folder, `${name}.${kind}`), data);
+  console.log(`${name}.${kind}`.padEnd(28), `${Math.round(data.length / 1024)} KB`);
 };
 
 /** A page to put pictures together on. It answers with a WebP picture of what the code draws on "c". */
@@ -94,6 +105,68 @@ const TEN = ['This PC', 'Brave', 'Discord', 'Steam', 'Premiere', 'Visual Studio 
 
 /** The example in the README. */
 const toxic = { id: 'toxic', name: 'Toxic', accent: '#39ff14', material: 'carbon', glow: 24, glowStrength: 0.5, embers: 0.6 };
+
+// ---- the notes window ---------------------------------------------------------------------------------------------------
+
+/** One more note for the pictures, with all that a note can hold. */
+const newPC = `## To do
+
+- [x] Copy the dock folder over
+- [x] Pick a look
+- [ ] Set up the printer
+
+## Drives
+
+| Drive | Used for |   Free |
+| ----- | -------- | -----: |
+| C:    | Windows  | 412 GB |
+| E:    | Projects | 1.1 TB |
+| F:    | Backups  | 2.6 TB |
+
+Copy this week's photos to the backup drive:
+
+\`\`\`
+$photos = "E:\\Photos"
+Get-ChildItem $photos -Recurse -File |
+    Where-Object { $_.LastWriteTime -gt (Get-Date).AddDays(-7) } |
+    Copy-Item -Destination "F:\\Backup"
+\`\`\`
+`;
+
+/** The notes window on the example notes, with a few of them open in tabs, the one above in front. Returns a PNG of it. */
+async function notesWindow(browser, width, height, then) {
+  const page = await browser.open(`${address}notes.html?theme=classic-red`);
+  await page.size(width, height, SHARP);
+  await page.eval(`
+    const pause = () => new Promise((r) => setTimeout(r, 250));
+    while (!document.querySelector('.note-card')) await pause();
+    hostNotes.outside('Home/New PC.md', ${JSON.stringify(newPC)});
+    await pause();
+    for (const id of ['Shopping.md', 'Home/Router.md', 'Home/New PC.md']) { emitHost('showNote', id); await pause(); }
+    return 1`);
+  await then?.(page);
+  await wait(900); // the language of the code is guessed once all is still
+  const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+  await page.send('Page.close');
+  return data;
+}
+
+/** A window on the painted desktop, as Style Studio is shown. Below it there is room for the dock, if it gets one. */
+async function onDesktop(browser, shot, { width, height, top = 30 }, dock) {
+  const page = await open(browser, WIDTH, height);
+  await desktop(page, 'classic-red');
+  if (dock) await dock(page);
+  else await page.eval(`document.querySelector('.dock').remove(); return 1`);
+  await page.eval(`
+    document.getElementById('desktop').insertAdjacentHTML('beforeend', \`<img src="data:image/png;base64,${shot}" style="position: absolute; left: ${(WIDTH - width) / 2}px; top: ${top}px;
+      width: ${width}px; border-radius: 9px; box-shadow: 0 0 0 1px rgb(255 255 255 / .16), 0 26px 60px rgb(0 0 0 / .6), 0 6px 16px rgb(0 0 0 / .4)">\`);
+    await document.querySelector('#desktop img').decode();
+    return 1`);
+  await ready(page);
+  const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+  await page.send('Page.close');
+  return Buffer.from(data, 'base64');
+}
 
 // ---- the pictures -------------------------------------------------------------------------------------------------------
 
@@ -308,6 +381,88 @@ const pictures = {
       images.forEach((picture, i) => c.drawImage(picture, (i % 2) * ${width * SHARP}, Math.floor(i / 2) * ${height * SHARP}));`));
   },
 
+  /** Folders, apps and widgets with dividers between them, as four looks draw them. */
+  async dividers(browser) {
+    const width = 500, height = 132, looks = ['classic-red', 'steam-inspired', 'cursex-crimson', 'matrix-terminal'], cells = [];
+    const page = await open(browser, width, height);
+    await page.eval(`document.getElementById('desktop').style.borderRadius = 0; emitHost('system', ${JSON.stringify(readings)}); return 1`);
+    for (const id of looks) {
+      await desktop(page, id);
+      const plateSize = 44;
+      await icons(page, [['Games', 'Steam', 'Discord'], ['Workshop', 'Visual Studio Code', 'Notepad++', 'x32dbg', 'MobaXterm'], 'Brave', 'Premiere', 'Everything'],
+        { theme: id, plateSize, edgeMargin: Math.round((height - plateSize * (1 + 2 * (look(id).padY ?? 23) / 52)) / 2) });
+      await page.eval(`
+        const [games, workshop, ...apps] = hostConfig.items;
+        emitHost('config', { items: [games, workshop, ${JSON.stringify(divider('one'))}, ...apps, ${JSON.stringify(divider('two'))}, ...${JSON.stringify([widget('clock'), widget('cpu')])}] });
+        return 1`);
+      await ready(page, 900);
+      cells.push((await page.send('Page.captureScreenshot', { format: 'png' })).data);
+    }
+    const mixer = await browser.open('about:blank');
+    save('dividers', await mix(mixer, 2 * width * SHARP, 2 * height * SHARP, 0.93, cells, `
+      c.beginPath(); c.roundRect(0, 0, canvas.width, canvas.height, ${16 * SHARP}); c.clip();
+      images.forEach((picture, i) => c.drawImage(picture, (i % 2) * ${width * SHARP}, Math.floor(i / 2) * ${height * SHARP}));`));
+  },
+
+  /** What is open, at the end of the dock, and the list of one program's windows. */
+  async openwindows(browser) {
+    const page = await open(browser, WIDTH, 400);
+    await desktop(page, 'neon-hud');
+    await icons(page, ['This PC', ['Workshop', 'Visual Studio Code', 'Notepad++', 'x32dbg', 'MobaXterm'], 'Steam', 'Premiere', 'Everything'],
+      { theme: 'neon-hud', edgeMargin: 34, open: { apps: [], others: true } });
+    await windows(page, [
+      ['Brave', 'Brave', { title: 'Flights to Lisbon - Brave', front: true }, 'How to fold a map - Brave', 'Weather for the weekend - Brave'],
+      ['Discord', 'Discord', { title: 'Discord', calls: true }],
+      ['Visual Studio Code', 'Visual Studio Code', 'dock.css - Visual Studio Code'],
+      ['Notepad++', 'Notepad++', { title: 'packing.txt - Notepad++', away: true }],
+    ]);
+    await wait(10000); // whoever calls has stopped blinking
+    await ready(page);
+    const { x, y } = await middle(page, '[data-id="open Brave"]');
+    await page.click(x, y);
+    await ready(page);
+    save('open-windows', await picture(page));
+  },
+
+  /** The bar at the top with the menu of a window, and the same bar in other looks. */
+  async topbar(browser) {
+    const whole = 440, tall = 344, low = 62, gap = 5, cells = []; // of the first, the part with the menu shows
+    const take = async (theme, then) => {
+      const page = await open(browser, WIDTH, whole, 'top.html?open', SHARP, '.window');
+      await page.eval(`document.getElementById('desktop').style.borderRadius = 0; return 1`);
+      await desktop(page, theme);
+      await page.eval(`emitHost('config', { theme: '${theme}', animations: 1, top: { on: true, theme: '', autoHide: false, narrow: false, apps: [], others: true } }); return 1`);
+      await windows(page, [
+        ['Brave', 'Brave', { title: 'Flights to Lisbon - Brave', front: true }, 'Weather for the weekend - Brave'],
+        ['Visual Studio Code', 'Visual Studio Code', 'dock.css - Visual Studio Code'],
+        ['Discord', 'Discord', { title: 'Discord', calls: true }],
+        ['Premiere', 'Premiere', { title: 'Summer.prproj - Premiere Pro', away: true }],
+        ['Notepad++', 'Notepad++', 'packing.txt - Notepad++'],
+      ]);
+      await wait(6000); // whoever calls has stopped pulsing
+      await ready(page);
+      await then?.(page);
+      cells.push((await page.send('Page.captureScreenshot', { format: 'png' })).data);
+      await page.send('Page.close');
+    };
+    await take('classic-red', async (page) => {
+      const { x, y } = await middle(page, '.window');
+      await page.click(x, y, 'right');
+      await ready(page);
+    });
+    for (const theme of ['neon-hud-overdrive', 'liquid-glass-ice', 'titanium']) await take(theme);
+    const mixer = await browser.open('about:blank');
+    save('top-bar', await mix(mixer, WIDTH * SHARP, (tall + 3 * (low + gap)) * SHARP, 0.93, cells, `
+      c.scale(${SHARP}, ${SHARP});
+      images.forEach((picture, i) => {
+        const y = i && ${tall + gap} + (i - 1) * ${low + gap}, height = i ? ${low} : ${tall};
+        c.save();
+        c.beginPath(); c.roundRect(0, y, ${WIDTH}, height, 14); c.clip();
+        c.drawImage(picture, 0, 0, ${WIDTH * SHARP}, height * ${SHARP}, 0, y, ${WIDTH}, height);
+        c.restore();
+      });`));
+  },
+
   /** Style Studio above a dock that wears the look being made: the one the README explains. */
   async studio(browser) {
     const size = { width: 1000, height: 592 }, shown = 0.86, themes = JSON.stringify(toxic);
@@ -405,6 +560,88 @@ const pictures = {
       return 1`);
     await wait(500);
     save('layers', await picture(sheet));
+  },
+
+  /** A note with a heading, a list to tick off, a table and code whose language nobody had to say. */
+  async notes(browser) {
+    const window = await notesWindow(browser, 920, 750);
+    save('notes', await onDesktop(browser, window, { width: 920, height: 810 }), docs, 'png');
+  },
+
+  /** All notes on cards, in folders, with one kept at the top and one in the trash. The dock below has the Notes widget. */
+  async library(browser) {
+    const window = await notesWindow(browser, 920, 540, async (page) => {
+      await page.eval(`
+        const film = hostNotes.files.get('Home/Film list.md').text;
+        hostNotes.outside('Home/Film list.md', null);
+        hostNotes.outside('.trash/Home/Film list.md', film);
+        document.querySelector('.home').click();
+        await new Promise((r) => setTimeout(r, 300));
+        return 1`);
+      const at = await page.eval(`const r = [...document.querySelectorAll('.note-card')].find((c) => c.textContent.startsWith('Shopping')).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }`);
+      await page.click(at.x, at.y, 'right');
+      await page.eval(`await new Promise((r) => setTimeout(r, 200)); [...document.querySelectorAll('.popup button')].find((b) => b.textContent.includes('Keep at the top')).click(); return 1`);
+      await page.leave();
+    });
+    save('notes-library', await onDesktop(browser, window, { width: 920, height: 700 }, async (page) => {
+      await icons(page, ['This PC', 'Brave', 'Discord', 'Steam', 'Visual Studio Code', 'Everything'], { theme: 'classic-red', edgeMargin: 20 });
+      await page.eval(`emitHost('config', { items: [...hostConfig.items, ...${JSON.stringify([widget('notes'), widget('clock')])}] }); return 1`);
+    }), docs, 'png');
+  },
+
+  /** Panels on the desktop, the dock below them. The panels are a page of their own, as in the program. */
+  async panels(browser) {
+    const height = 744, panel = (kind, x, y, more) => ({ id: kind, kind, x, y, size: 1, ...more });
+    // Three columns from the right, as far apart as panels that snap together.
+    const desk = [
+      panel('clock', 704, 20), panel('system', 704, 174), panel('network', 704, 426),
+      panel('calendar', 416, 20), panel('drives', 416, 296),
+      panel('note', 128, 20, { note: 'Shopping.md' }),
+    ];
+    const gb = 2 ** 30, drives = [{ name: 'C:', label: 'Windows', free: 412 * gb, total: 931 * gb }, { name: 'E:', label: 'Projects', free: 1126 * gb, total: 1863 * gb }];
+    // A couple of minutes of readings, so that the graphs have something to show.
+    const past = Array.from({ length: 60 }, (_, i) => {
+      const wave = (slow, fast, at = 0) => Math.sin(i / slow + at) * 0.7 + Math.sin(i / fast + at * 3) * 0.3;
+      return { ...readings, cpu: Math.round(27 + 19 * wave(7, 2)), gpu: Math.round(52 + 24 * wave(11, 3, 2)), memory: Math.round(48 + 3 * wave(19, 5, 4)),
+        down: Math.round(2.4e6 + 2.2e6 * wave(8, 2.5, 1)), up: Math.round(2.6e5 + 2.2e5 * wave(6, 1.7, 3)), drives };
+    });
+
+    const desktopPage = await browser.open('about:blank');
+    await desktopPage.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${stopwatch})(); ${tenOhEight}` });
+    await desktopPage.go(`${address}desk.html?theme=classic-red`);
+    await desktopPage.size(WIDTH, height, SHARP);
+    await desktopPage.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
+    await desktopPage.eval(`
+      for (const end = Date.now() + 10000; !window.hostAnswers || !document.querySelector('#root > *');) {
+        if (Date.now() > end) throw new Error('The panels page does not start.');
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      document.documentElement.style.background = 'none';
+      window.landscape = ${landscape};
+      document.body.insertAdjacentHTML('afterbegin', '<div id="desktop" hidden></div>'); // only for the glass to look at
+      return 1`);
+    await desktop(desktopPage, 'classic-red'); // the same desktop the glass looks through
+    await desktopPage.eval(`
+      emitHost('config', { theme: 'classic-red', desk: ${JSON.stringify(desk)}, deskLocked: false });
+      for (const reading of ${JSON.stringify(past)}) emitHost('system', reading);
+      for (const end = Date.now() + 10000; !document.querySelector('#root canvas, #root svg');) {
+        if (Date.now() > end) throw new Error('The panels page draws nothing.');
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return 1`);
+    await ready(desktopPage, 900);
+    const { data } = await desktopPage.send('Page.captureScreenshot', { format: 'png' });
+    await desktopPage.send('Page.close');
+
+    const page = await open(browser, WIDTH, height);
+    await desktop(page, 'classic-red');
+    await icons(page, TEN, { theme: 'classic-red', edgeMargin: 20 });
+    await page.eval(`
+      document.getElementById('desktop').insertAdjacentHTML('beforeend', '<img src="data:image/png;base64,${data}" style="position: absolute; inset: 0; width: 100%">');
+      await document.querySelector('#desktop img').decode();
+      return 1`);
+    await ready(page);
+    save('panels', Buffer.from((await page.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'), docs, 'png');
   },
 };
 

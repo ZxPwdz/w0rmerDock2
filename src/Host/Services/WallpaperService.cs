@@ -6,17 +6,18 @@ using W0rmerDock.Native;
 namespace W0rmerDock.Services;
 
 /// <summary>
-/// A picture of the wallpaper exactly as it lies behind the dock, for looks made of glass. Windows offers no way to
-/// blur what is behind a see-through window on Windows 10, so the page bends this picture instead.
+/// A picture of the wallpaper exactly as it lies behind the dock or one of its companions, for looks made of glass. Windows
+/// offers no way to blur what is behind a see-through window on Windows 10, so the page bends this picture instead.
 /// </summary>
 public sealed class WallpaperService
 {
+    private static int _versions;
     private string? _signature;
 
     /// <summary>The composed picture (JPEG), or null while none is needed.</summary>
     public byte[]? Picture { get; private set; }
 
-    /// <summary>Goes up with every new picture, so the page knows to load it again.</summary>
+    /// <summary>Another one for every picture, so the page knows to load it again.</summary>
     public int Version { get; private set; }
 
     /// <summary>Composes the part of the wallpaper behind this area. Returns true if it changed.</summary>
@@ -35,7 +36,7 @@ public sealed class WallpaperService
         quality.Param[0] = new EncoderParameter(Encoder.Quality, 93L);
         picture.Save(buffer, ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid), quality);
         Picture = buffer.ToArray();
-        Version++;
+        Version = ++_versions;
         return true;
     }
 

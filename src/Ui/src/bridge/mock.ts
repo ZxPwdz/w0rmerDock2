@@ -3,6 +3,7 @@
 import type { Config } from '../model/config';
 import type { Calls, Events, Host, LibraryIcon } from './host';
 import { createNotes, examples } from './mockNotes';
+import { createOpen, openExamples } from './mockOpen';
 
 const get = async <T,>(url: string): Promise<T> => (await fetch(url)).json();
 
@@ -14,6 +15,9 @@ config.hoverLight ??= 'look';
 config.animations ??= 1;
 config.autoHide ??= false;
 config.showRunning ??= true;
+config.divider ??= 'look';
+config.open ??= { apps: [], others: false };
+config.top ??= { on: false, theme: '', autoHide: false, narrow: false, apps: [], others: true };
 config.searchHotkey ??= 'Ctrl+Alt+D';
 config.notesHotkey ??= 'Ctrl+Alt+N';
 config.desk ??= [];
@@ -26,7 +30,7 @@ if (query.has('info')) config.showSystemInfo = true;
 
 const page = /(\w+)\.html$/.exec(location.pathname)?.[1] ?? 'index';
 
-/** The part of the wallpaper that lies behind the window, which is the dock's unless the page is that of the desktop panels. The program cuts it out in the same way. */
+/** The part of the wallpaper that lies behind the window: the dock's is at its edge, that of the bar at the top always at the upper one. The program cuts it out in the same way. */
 async function wallpaperBehind(): Promise<string | undefined> {
   const image = new Image();
   image.src = 'wallpaper';
@@ -35,13 +39,13 @@ async function wallpaperBehind(): Promise<string | undefined> {
   const scale = Math.max(1, width / image.naturalWidth, height / image.naturalHeight);
   const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
   const cut = new OffscreenCanvas(width, height);
-  cut.getContext('2d')!.drawImage(image, (width - w) / 2, page === 'desk' ? (height - h) / 2 : config.edge === 'top' ? 0 : height - h, w, h);
+  cut.getContext('2d')!.drawImage(image, (width - w) / 2, page === 'desk' ? (height - h) / 2 : page === 'top' || config.edge === 'top' ? 0 : height - h, w, h);
   return URL.createObjectURL(await cut.convertToBlob());
 }
 
-// The dock's window is see-through; here the page has to paint what is behind it.
+// Most of the windows are see-through; here the page has to paint what is behind them.
 const wallpaper = page === 'notes' ? undefined : await wallpaperBehind();
-if (page === 'index' || page === 'desk') document.documentElement.style.background = wallpaper ? `url(${wallpaper})` : '#23262d';
+if (['index', 'desk', 'top'].includes(page)) document.documentElement.style.background = wallpaper ? `url(${wallpaper})` : '#23262d';
 
 const listeners = new Map<string, ((data: never) => void)[]>();
 const other = new BroadcastChannel('w0rmerdock');
@@ -61,11 +65,12 @@ const freeId = (name: string) => {
 };
 
 const notes = createNotes(query.has('plain') ? {} : examples, () => queueMicrotask(() => emit('notes', undefined)));
+const open = createOpen(query.has('open') ? openExamples() : [], (now) => tell('open', now, true));
 
 const answers: { [M in keyof Calls]?: (args: Exclude<Calls[M][0], void>) => Calls[M][1] | Promise<Calls[M][1]> } = {
   'init': () => ({
     config, themes: themes as never, missing: [], hotkeysTaken: [], autostart: false, paused: false,
-    running: [], folders: [], hours24: true, notice: query.get('notice') ?? undefined,
+    running: [], open: open.now(), folders: [], hours24: true, notice: query.get('notice') ?? undefined,
   }),
   'config.save': ({ patch }) => { Object.assign(config, patch); tell('config', { ...config }); },
   'icon.use': ({ path }) => ({ file: `library ${path}`, shape: 'free', pixels: 256 }), // the dev server knows this name
@@ -93,6 +98,7 @@ const answers: { [M in keyof Calls]?: (args: Exclude<Calls[M][0], void>) => Call
   'app.autostart': ({ on }) => tell('state', { autostart: on }, true),
   'studio.open': () => void window.open('studio.html'),
   ...notes.answers,
+  ...open.answers,
 };
 
 const calls: [method: string, args: unknown][] = [];

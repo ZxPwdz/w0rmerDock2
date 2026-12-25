@@ -16,11 +16,13 @@ interface Props {
   className?: string;
   /** How tall it can get, for a card that grows while it is open: the window has the room from the start. */
   tallest?: number;
+  /** Told where it is, without its shadow. */
+  onPlaced?: (at: Rect) => void;
   children: ReactNode;
 }
 
 /** A card that opens next to something on the dock and stays on screen, whatever its size. */
-export function Floating({ anchor, edge, gap, className = '', tallest = 0, children }: Props) {
+export function Floating({ anchor, edge, gap, className = '', tallest = 0, onPlaced, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const room = useRoom();
@@ -38,6 +40,7 @@ export function Floating({ anchor, edge, gap, className = '', tallest = 0, child
   const at = size && placeNear(anchor, size, edge, room, gap);
   const above = !at || at.y < anchor.y, spare = at ? Math.max(0, tallest - size.height) : 0;
   useArea(at && expand({ x: at.x, y: above ? at.y - spare : at.y, width: size.width, height: size.height + spare }, SHADOW));
+  useLayoutEffect(() => { if (at) onPlaced?.({ ...at, ...size }); }, [at?.x, at?.y, size]);
   return (
     <motion.div ref={box} className={`floating card ${className}`}
       style={{

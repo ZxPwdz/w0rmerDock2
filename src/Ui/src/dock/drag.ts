@@ -5,6 +5,7 @@ import { getState, saveItems, wornBy } from '../model/store';
 import { remove } from './actions';
 import type { BarEngine } from './engine';
 import { contains, expand, goesIntoFolders, measure, type Geometry, type Point } from './geometry';
+import { guestsOf } from './guests';
 import { targetOnBar } from './layout';
 import { currentRoom } from './room';
 import { showToast, ui, type Over, type Ui } from './ui';
@@ -13,7 +14,7 @@ const START = 6; // pixels before a press counts as a drag
 const MERGE_AFTER = 280; // milliseconds over the middle of an icon before a drop makes a folder
 const OPEN_AFTER = 650; // and over a folder before it opens
 
-const now = (): Geometry => measure(getState().config, wornBy(getState()), ui.get(), currentRoom());
+const now = (): Geometry => measure(getState().config, wornBy(getState()), ui.get(), currentRoom(), guestsOf(getState()));
 
 /** Moves icons with the mouse, and makes room for files coming in from other programs. */
 export class DragControl {

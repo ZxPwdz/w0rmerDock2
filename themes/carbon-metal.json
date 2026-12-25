@@ -31,5 +31,6 @@
   "plateColor": "#2b2d31",
   "plateRadius": 0.14,
   "plateEdge": 0,
-  "gloss": 0.7
+  "gloss": 0.7,
+  "divider": "groove"
 }

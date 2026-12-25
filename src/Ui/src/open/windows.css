@@ -1,0 +1,21 @@
+/* A card with the windows of one program. It is a menu whose entries have an X. */
+
+.menu.windows { width: 300px; }
+.one-window { position: relative; display: flex; border-radius: 6px; }
+.one-window:hover { background: color-mix(in srgb, var(--accent) 16%, rgb(255 255 255 / .05)); }
+.one-window[data-front]::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.one-window[data-front] span { font-weight: 600; }
+.one-window[data-away] span { opacity: .6; }
+.one-window[data-calls] span { color: #ffc46b; }
+.one-window .close { flex: none; justify-content: center; width: 32px; padding: 0; opacity: .5; }
+.one-window .close:hover { background: #b3261e; opacity: 1; }
+.one-window svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }

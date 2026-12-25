@@ -45,9 +45,42 @@ describe('what stands where', () => {
     expect(ids(g.slots)).toBe('afc');
   });
 
+  it('holds a gap as narrow as the divider that is dragged', () => {
+    const divider: Item = { id: 'd', kind: 'divider', name: '' }, mixed = { ...config, items: [app('a'), divider, app('b')] };
+    const g = measure(mixed, defaults, { folder: null, drag: { item: divider, over: { kind: 'bar', gap: 2 } } }, room);
+    expect(ids(g.slots)).toBe('ab_');
+    expect(g.bar.places.map((p) => p.width)).toEqual([52, 52, 13]);
+    expect(g.bar.bar).toEqual(measure(mixed, defaults, { folder: null, drag: null }, room).bar.bar);
+  });
+
   it('opens a gap for files from another program', () => {
     const g = measure(config, defaults, { folder: null, drag: { item: null, over: { kind: 'bar', gap: 4 } } }, room);
     expect(ids(g.slots)).toBe('abfc_');
+  });
+});
+
+describe('programs behind the icons', () => {
+  const guests = [{ id: 'open one', kind: 'open', name: 'one' }, { id: 'open two', kind: 'open', name: 'two' }] satisfies Item[], divider: Item = { id: 'd', kind: 'divider', name: '' };
+  const at = (items: Item[], drag: Parameters<typeof measure>[2]['drag'] = null) => measure({ ...config, items }, defaults, { folder: null, drag }, room, guests);
+  const kinds = (g: ReturnType<typeof at>) => g.slots.map((s) => (s ? { app: 'a', folder: 'f', divider: '|', open: 'o', widget: 'w' }[s.kind] : '_')).join('');
+
+  it('stand apart, and none of them counts as the own ones', () => {
+    const g = at([app('a'), app('b')]);
+    expect([kinds(g), g.bar.own]).toEqual(['aa|oo', 2]);
+    expect(measure({ ...config, items: [app('a')] }, defaults, { folder: null, drag: null }, room).slots).toHaveLength(1);
+  });
+
+  it('need no divider where one stands already, or where there is nothing to stand apart from', () => {
+    expect(kinds(at([app('a'), divider]))).toBe('a|oo');
+    expect(kinds(at([]))).toBe('oo');
+  });
+
+  it('stay behind the gap for whatever is dragged', () => {
+    const a = app('a'), items = [a, app('b'), divider];
+    expect(kinds(at(items, { item: a, over: { kind: 'bar', gap: 2 } }))).toBe('a|_|oo');
+    expect(kinds(at(items, { item: divider, over: { kind: 'bar', gap: 2 } }))).toBe('aa_oo'); // the divider will be there itself
+    expect(kinds(at(items, { item: divider, over: { kind: 'away' } }))).toBe('aa|oo');
+    expect(at([], { item: null, over: { kind: 'bar', gap: 0 } }).bar.own).toBe(1);
   });
 });
 

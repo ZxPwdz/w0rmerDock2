@@ -1,48 +1,61 @@
 // One open note: its name, what is written in it, and the buttons that format it.
-import { Editor, getSchema } from '@tiptap/core';
+import { Editor } from '@tiptap/core';
 import { Placeholder } from '@tiptap/extensions';
 import { Slice, type Node } from '@tiptap/pm/model';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Selection } from '@tiptap/pm/state';
+import { memo, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { host } from '../bridge/host';
 import { known, looksLikeCode, looksLikeMarkdown } from '../markdown/code';
-import { parse, serialize } from '../markdown/document';
+import { faithful, parse, serialize } from '../markdown/document';
 import { pictureIn } from '../markdown/html';
 import { Image, kit } from '../markdown/schema';
 import { CodeBlock } from './codeBlock';
-import { attach, get, moveNote, nameFrom, nameTab, openNote, save, say, textOf, touched, use, type Tab } from './notes';
+import { moved } from './find';
+import { FindBar, finder } from './FindBar';
+import { attach, get, moveNote, nameFrom, nameTab, openNote, reason, save, say, textOf, touched, use, type Tab } from './notes';
 
 const OUTSIDE = 'outside'; // marks a change nobody typed here
 
 function follow(href: string, folder: string) {
   if (/^(https?|mailto):/i.test(href)) return void host.call('link.open', { url: href });
-  const path = [...(folder ? folder.split('/') : []), ...decodeURI(href).split('#')[0].split('/')].reduce<string[]>((all, part) =>
+  let to = href;
+  try { to = decodeURI(href); } catch { /* a "%" that is part of the name */ }
+  const path = [...(folder ? folder.split('/') : []), ...to.split('#')[0].split('/')].reduce<string[]>((all, part) =>
     part === '..' ? all.slice(0, -1) : part === '.' || !part ? all : [...all, part], []).join('/');
   const note = get().library.notes.find((n) => n.id === path || n.id === `${path}.md`);
   if (note) void openNote(note.id);
   else say(`There is no note “${href}”.`);
 }
 
-const base64 = (file: Blob) => new Promise<string>((done) => {
+const base64 = (file: Blob) => new Promise<string>((done, failed) => {
   const reader = new FileReader();
   reader.onload = () => done(String(reader.result).split(',')[1]);
+  reader.onerror = () => failed(reader.error);
   reader.readAsDataURL(file);
 });
-const isPicture = (file: File) => /^image\/(png|jpeg|gif|webp)$/.test(file.type);
+const picturesIn = (data: DataTransfer | null) => [...(data?.files ?? [])].filter((f) => /^image\/(png|jpeg|gif|webp)$/.test(f.type));
 
-async function addPicture(editor: Editor, file: File, at?: number) {
-  try {
-    const src = await host.call('notes.picture', { data: await base64(file), type: file.type });
-    editor.chain().focus().insertContentAt(at ?? editor.state.selection.from, { type: 'image', attrs: { src, alt: '' } }).run();
-  } catch (e) { say(`The picture could not be added: ${e instanceof Error ? e.message : e}`); }
+async function addPictures(editor: Editor, files: File[], at?: number) {
+  for (const file of files) {
+    try {
+      const src = await host.call('notes.picture', { data: await base64(file), type: file.type }), { state, view } = editor, { tr } = state;
+      const place = at === undefined ? state.selection.$to : state.doc.resolve(Math.min(at, state.doc.content.size));
+      const code = place.parent.type.spec.code, after = code ? place.after() : place.pos; // there is no room for a picture in code
+      view.dispatch(tr.replaceRangeWith(after, after, state.schema.nodes.image.create({ src, alt: '' })).scrollIntoView());
+      if (code || at !== undefined) at = tr.mapping.map(after);
+    } catch (e) { return say(`The picture could not be added: ${reason(e)}.`); }
+  }
+  editor.view.focus();
 }
 
 /** Code becomes a code block and Markdown what it stands for, wherever they were copied. Anything else is left to the editor. */
 function paste(editor: Editor, data: DataTransfer): boolean {
   const text = data.getData('text/plain').replaceAll('\r\n', '\n'), html = data.getData('text/html'), studio = data.getData('vscode-editor-data');
-  const picture = [...data.files].find(isPicture);
-  if (picture && !text) { void addPicture(editor, picture); return true; }
+  const pictures = picturesIn(data);
+  if (pictures.length && !text) { void addPictures(editor, pictures); return true; }
   const { state, view, schema } = editor;
-  if (!text.trim() || state.selection.$from.parent.type.spec.code) return false;
+  if (!text.trim() || state.selection.$from.parent.type.spec.code || editor.isActive('table')) return false; // a cell only holds lines of text
   const written = /<(p|h\d|li|table)\b/i.test(html);
   if (text.includes('\n') && !written && (studio || looksLikeCode(text))) {
     let language: string | null = null;
@@ -56,24 +69,22 @@ function paste(editor: Editor, data: DataTransfer): boolean {
   return true;
 }
 
-function make(element: HTMLElement, tab: () => Tab): Editor {
-  const extensions = [
-    ...kit({ codeBlock: CodeBlock, image: Image.configure({ find: (src: string) => pictureIn(tab().folder)(src) }) }),
-    Placeholder.configure({ placeholder: 'Write something…' }),
-  ];
-  let plain = false; // Ctrl+Shift+V
-  const editor = new Editor({
-    element, extensions,
-    content: parse(textOf(tab().key), getSchema(extensions)).toJSON(),
+function make(element: HTMLElement, text: string, tab: () => Tab): Editor {
+  const editor: Editor = new Editor({
+    element,
+    extensions: [
+      ...kit({ codeBlock: CodeBlock, image: Image.configure({ find: (src: string) => pictureIn(tab().folder)(src) }) }),
+      Placeholder.configure({ placeholder: 'Write something…' }),
+    ],
+    // The document itself: anything else would only be read once more, and shown as an empty note if that went wrong.
+    onBeforeCreate: ({ editor }) => { editor.options.content = parse(text, editor.schema) as never; },
     editorProps: {
       attributes: { class: 'md writing', spellcheck: 'true' },
-      handleKeyDown: (_, e) => { plain = e.shiftKey; return false; },
-      handlePaste: (_, e) => !plain && !!e.clipboardData && paste(editor, e.clipboardData),
-      handleDrop: (view, e, _slice, moved) => {
-        const picture = !moved && [...(e.dataTransfer?.files ?? [])].find(isPicture);
-        if (!picture) return false;
-        void addPicture(editor, picture, view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos);
-        return true;
+      handlePaste: (_, e, _slice, plain) => !plain && !!e.clipboardData && paste(editor, e.clipboardData),
+      handleDrop: (view, e, _slice, within) => {
+        const pictures = within ? [] : picturesIn(e.dataTransfer);
+        if (pictures.length) void addPictures(editor, pictures, view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos);
+        return pictures.length > 0;
       },
       handleClick: (_, _pos, e) => {
         const link = e.ctrlKey && (e.target as HTMLElement).closest('a');
@@ -104,64 +115,129 @@ function replace(editor: Editor, text: string, outside: boolean) {
   view.dispatch(outside ? tr.setMeta(OUTSIDE, true).setMeta('addToHistory', false) : tr);
 }
 
-export function NoteEditor({ tab, shown }: { tab: Tab; shown: boolean }) {
-  const box = useRef<HTMLDivElement>(null), title = useRef<HTMLInputElement>(null), now = useRef(tab), written = useRef<string | null>(null);
-  const [editor, setEditor] = useState<Editor | null>(null);
-  const [source, setSource] = useState<string | null>(null);
-  now.current = tab;
+/** Whether the text before the cursor is all in the first line that says something. */
+const isFirstLine = (before: string) => !before.trimStart().includes('\n');
+
+export const NoteEditor = memo(function NoteEditor({ tab, shown }: { tab: Tab; shown: boolean }) {
+  const page = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), latest = useRef(tab), written = useRef<string | null>(null), write = useRef<(doc: Node) => string>(serialize);
+  const [editor, setEditor] = useState<Editor | null>(null), [area, setArea] = useState<HTMLTextAreaElement | null>(null);
+  /** The Markdown itself, while that is shown. "written" always is the same, without waiting for the next time it is drawn. */
+  const [source, setSource] = useState<string | null>(null), [typed, setTyped] = useState<string | null>(null);
+  const asSource = source !== null;
+  latest.current = tab;
+  const setWritten = (text: string | null) => { written.current = text; setSource(text); };
 
   useEffect(() => {
-    const made = make(box.current!, () => now.current);
-    attach(now.current.key, {
-      read: () => written.current ?? serialize(made.state.doc),
-      show: (text) => { if (written.current !== null) setSource((written.current = text)); replace(made, text, true); },
-      onFirstLine: () => made.isFocused && made.state.selection.$from.index(0) === 0,
+    const { key } = latest.current, text = textOf(key);
+    let made: Editor | undefined;
+    try {
+      made = make(box.current!, text, () => latest.current);
+      write.current = faithful(text, made.state.doc);
+      setEditor(made);
+    } catch { setWritten(text); } // it can still be read and changed as it is written
+    const field = () => page.current?.querySelector('textarea');
+    attach(key, {
+      read: () => written.current ?? write.current(made!.state.doc),
+      show: (now) => {
+        const before = written.current, [from, to] = [field()?.selectionStart ?? 0, field()?.selectionEnd ?? 0];
+        if (made) {
+          replace(made, now, true);
+          write.current = faithful(now, made.state.doc);
+        }
+        if (before === null) return;
+        flushSync(() => setWritten(now));
+        field()?.setSelectionRange(moved(from, before, now), moved(to, before, now));
+      },
+      onFirstLine: () => {
+        const area = field();
+        if (area) return document.activeElement === area && isFirstLine(area.value.slice(0, area.selectionStart));
+        return !!made?.view.hasFocus() && made.state.selection.from < 400 && isFirstLine(made.state.doc.textBetween(0, made.state.selection.from, '\n', ' '));
+      },
     });
-    setEditor(made);
-    return () => { attach(now.current.key, undefined); made.destroy(); };
+    return () => { attach(key, undefined); made?.destroy(); };
   }, []);
 
-  useEffect(() => { if (shown && editor) editor.commands.focus(); }, [shown, editor]);
+  /** Gives the cursor to the note: where it was, or at one of its ends. */
+  const focus = (at?: 'start' | 'end') => {
+    if (area) {
+      area.focus({ preventScroll: true });
+      if (at) area.setSelectionRange(...(at === 'start' ? [0, 0] as const : [area.value.length, area.value.length] as const));
+    } else if (editor) {
+      const { state, view } = editor;
+      if (at) view.dispatch(state.tr.setSelection(at === 'start' ? Selection.atStart(state.doc) : Selection.atEnd(state.doc)).scrollIntoView());
+      view.focus();
+    }
+  };
+  // Whoever comes from the search gets the bar for that instead.
+  useEffect(() => { if (shown && !tab.sought) focus(); }, [shown, editor, area]);
 
   const swap = () => {
     if (!editor) return;
-    if (source === null) setSource((written.current = serialize(editor.state.doc)));
-    else { written.current = null; setSource(null); replace(editor, source, false); editor.commands.focus(); }
+    if (!asSource) return setWritten(write.current(editor.state.doc));
+    try { replace(editor, source, false); }
+    catch { return say('This note can only be shown as it is written.'); }
+    write.current = faithful(source, editor.state.doc);
+    setWritten(null);
   };
 
   const suggestion = useWords(editor, source);
   return (
     <div className="note" hidden={!shown}>
-      {editor && <Toolbar editor={editor} source={source !== null} swap={swap} />}
-      <div className="page" onMouseDown={(e) => { if (e.target === e.currentTarget && source === null) { e.preventDefault(); editor?.commands.focus('end'); } }}>
-        <input ref={title} key={`${tab.named}${tab.name}`} className="note-title" aria-label="Name of the note" spellCheck={false} maxLength={80}
-          defaultValue={tab.named ? tab.name : ''} placeholder={suggestion.name || 'New note'}
-          onBlur={(e) => void nameTab(tab.key, e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); editor?.commands.focus('start'); } }} />
-        <div ref={box} hidden={source !== null} />
-        {source !== null && <textarea className="source" aria-label="Markdown" autoFocus spellCheck={false} value={source}
-          onChange={(e) => { setSource((written.current = e.target.value)); touched(tab.key); }} onBlur={() => void save(tab.key)} />}
+      {editor ? <Toolbar editor={editor} source={asSource} swap={swap} /> : asSource && <p className="tools">This note can only be shown as it is written.</p>}
+      <div className="page" ref={page}
+        onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); focus('end'); } }}
+        onDrop={(e) => { const pictures = picturesIn(e.dataTransfer); if (editor && !asSource && pictures.length && !e.isDefaultPrevented()) { e.preventDefault(); void addPictures(editor, pictures); } }}
+        onKeyDown={(e) => { if (e.key === 'Escape') finder.current?.close(); }}>
+        <input className="note-title" aria-label="Name of the note" spellCheck={false} maxLength={80} value={typed ?? (tab.named ? tab.name : '')} placeholder={suggestion.name || 'New note'}
+          onChange={(e) => setTyped(e.target.value)}
+          onBlur={() => { if (typed !== null) nameTab(tab.key, typed); setTyped(null); }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') flushSync(() => setTyped(null)); // as it was
+            else if (e.key !== 'Enter' && e.key !== 'ArrowDown') return;
+            e.preventDefault();
+            focus('start');
+          }} />
+        <div ref={box} hidden={asSource} />
+        {asSource && <div className="source-box"><textarea ref={setArea} className="source" aria-label="Markdown" spellCheck={false} value={source}
+          onChange={(e) => { setWritten(e.target.value); touched(tab.key); }} onBlur={() => void save(tab.key)} /></div>}
       </div>
+      {(editor || asSource) && <FindBar tab={tab} shown={shown} editor={editor} source={source} area={area} page={page} />}
       <footer className="status">
-        <span data-state={tab.state}>{tab.state === 'saved' ? (tab.id ? 'Saved' : 'Empty') : tab.state === 'typing' ? 'Saving…' : 'Not saved'}</span>
+        <span data-state={tab.gone ? 'failed' : tab.state}>{tab.state === 'typing' ? 'Saving…' : tab.state === 'failed' ? 'Not saved' : tab.gone ? 'Its file is gone' : tab.id ? 'Saved' : 'Empty'}</span>
         <span>{suggestion.words} {suggestion.words === 1 ? 'word' : 'words'}</span>
         <FolderPick tab={tab} />
       </footer>
     </div>
   );
+});
+
+const wordsIn = (text: string) => text.match(/[\p{L}\p{N}][\p{L}\p{N}'’.-]*/gu)?.length ?? 0;
+const textIn = (node: Node) => node.textBetween(0, node.content.size, '\n', (part) => (part.type.name === 'hardBreak' ? '\n' : ' '));
+/** Most of a long note is as it was, so only what is new is counted. */
+const counted = new WeakMap<Node, number>();
+
+function describe(doc: Node) {
+  let words = 0, start = '';
+  doc.forEach((node) => {
+    let here = counted.get(node);
+    if (here === undefined) counted.set(node, here = wordsIn(textIn(node)));
+    words += here;
+    if (start.length < 1000) start += `${textIn(node)}\n`;
+  });
+  return { words, name: nameFrom(start) };
 }
 
 /** How much is in the note, and what it would be called. Counted when the typing stops for a moment. */
 function useWords(editor: Editor | null, source: string | null) {
   const [found, setFound] = useState({ words: 0, name: '' });
   useEffect(() => {
+    if (source !== null) {
+      const timer = setTimeout(() => setFound({ words: wordsIn(source), name: nameFrom(source) }), 250);
+      return () => clearTimeout(timer);
+    }
     if (!editor) return;
     let timer = 0;
-    const count = () => {
-      const text = source ?? editor.state.doc.textBetween(0, editor.state.doc.content.size, '\n', ' ');
-      setFound({ words: text.match(/[\p{L}\p{N}][\p{L}\p{N}'’.-]*/gu)?.length ?? 0, name: nameFrom(text) });
-    };
-    const soon = () => { clearTimeout(timer); timer = window.setTimeout(count, 250); };
+    const count = () => setFound(describe(editor.state.doc)), soon = () => { clearTimeout(timer); timer = window.setTimeout(count, 250); };
     count();
     editor.on('update', soon);
     return () => { clearTimeout(timer); editor.off('update', soon); };

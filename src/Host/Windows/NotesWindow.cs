@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
 using W0rmerDock.Native;
@@ -13,14 +14,25 @@ public sealed record WindowPlace(int X, int Y, int Width, int Height, bool Maxim
 /// </summary>
 public sealed class NotesWindow : PageWindow
 {
-    private readonly System.Windows.Forms.Timer _patience = new() { Interval = 1500 };
+    private readonly System.Windows.Forms.Timer _patience = new();
+    private bool _asked;
+    private bool _shuttingDown;
     private bool _mayClose;
 
-    public NotesWindow(Icon? icon) : base("Notes", icon, new Size(520, 380)) =>
-        _patience.Tick += (_, _) => CloseNow(); // the page does not answer
+    public NotesWindow(Icon? icon) : base("Notes", icon, new Size(520, 380)) => _patience.Tick += (_, _) => LosePatience();
 
-    /// <summary>Somebody wants to close it. The page gets to save first, and then "CloseNow" is up to it.</summary>
+    /// <summary>
+    /// Somebody wants to close it, but the page gets to save first. It answers with "Saved" or "Stay". As long as nobody
+    /// listens there is nothing to save, and the window just closes.
+    /// </summary>
     public event Action? Leaving;
+
+    /// <summary>
+    /// How many milliseconds the page has for its answer: while the window can still be seen, then without it, and when
+    /// Windows shuts down, which gives a program about five seconds.
+    /// </summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal (int Shown, int Hidden, int ShuttingDown) Patience { get; init; } = (1500, 15_000, 4000);
 
     /// <summary>Maximised, pinned, or neither any more.</summary>
     public event Action? StateChanged;
@@ -112,18 +124,88 @@ public sealed class NotesWindow : PageWindow
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (!_mayClose && e.CloseReason == CloseReason.UserClosing && Leaving is not null)
+        if (!_mayClose && Leaving is not null)
         {
-            e.Cancel = true;
-            _patience.Start();
-            Leaving();
+            if (e.CloseReason == CloseReason.WindowsShutDown)
+            {
+                WaitForThePage();
+            }
+            else
+            {
+                e.Cancel = true;
+                if (!_asked) Ask();
+            }
         }
 
         base.OnFormClosing(e);
     }
 
-    /// <summary>The page could not save, and closing would lose what was written.</summary>
-    public void Stay() => _patience.Stop();
+    private void Ask()
+    {
+        _asked = true;
+        _patience.Interval = Patience.Shown;
+        _patience.Start();
+        Leaving!();
+    }
+
+    /// <summary>
+    /// The page may be waiting for a drive that has to wake up. The window is not in anybody's way meanwhile, and closes for
+    /// good once there is no more hope for an answer.
+    /// </summary>
+    private void LosePatience()
+    {
+        if (!Visible)
+        {
+            CloseNow();
+            return;
+        }
+
+        Hide();
+        _patience.Interval = Patience.Hidden;
+    }
+
+    /// <summary>
+    /// The web engine is still there while Windows asks whether it may shut down, but no longer when it does. What the page
+    /// has not saved until then is lost, so Windows gets its answer a little later. It always is that nothing stands in the way.
+    /// </summary>
+    private void WaitForThePage()
+    {
+        var (end, wasClosing) = (Environment.TickCount64 + Patience.ShuttingDown, _asked);
+        _patience.Stop();
+        _asked = _shuttingDown = true;
+        Leaving!();
+        while (_asked && Environment.TickCount64 < end)
+        {
+            Application.DoEvents(); // the page's calls and its answer are messages
+            Thread.Sleep(5);
+        }
+
+        _asked = _shuttingDown = false;
+        if (wasClosing && !Visible) BeginInvoke(CloseNow); // in case Windows does not shut down after all
+    }
+
+    /// <summary>The page has saved everything.</summary>
+    public void Saved()
+    {
+        if (!_asked) return; // somebody wanted the window back in the meantime
+        _asked = false;
+        if (!_shuttingDown) CloseNow();
+    }
+
+    /// <summary>It does not close after all: the page could not save, and what was written would be lost.</summary>
+    public void Stay()
+    {
+        _asked = false;
+        _patience.Stop();
+        if (!Visible) Show();
+    }
+
+    /// <summary>Whoever asks for the notes while they are closing wants to go on writing.</summary>
+    public override void ComeForward()
+    {
+        Stay();
+        base.ComeForward();
+    }
 
     public void CloseNow()
     {

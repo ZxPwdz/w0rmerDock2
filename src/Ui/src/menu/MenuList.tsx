@@ -15,6 +15,8 @@ export type Entry = 'line' | { title: string; special?: boolean } | {
   danger?: boolean;
   strong?: boolean;
   look?: Theme;
+  /** The address of a small picture in front of it. */
+  picture?: string;
   onEnter?: () => void;
 };
 
@@ -27,22 +29,23 @@ const Swatch = ({ look }: { look: Theme }) => (
 
 /** What a menu offers, page by page. Where it opens and what it looks like around it is up to whoever shows it, in something with the class "menu". */
 export function MenuList({ entries, close, onLeave }: { entries: Entry[]; close: () => void; onLeave?: () => void }) {
-  const [page, setPage] = useState<{ title: string; entries: () => Entry[] } | null>(null);
+  const [pages, setPages] = useState<{ title: string; entries: () => Entry[] }[]>([]), page = pages.at(-1);
   const [, again] = useReducer((n: number) => n + 1, 0);
   return (
     <>
-      {page && <button className="menu-back" onClick={() => setPage(null)}><Arrow back />{page.title}</button>}
-      <div className="menu-list" key={page?.title} onPointerLeave={onLeave}>
+      {page && <button className="menu-back" onClick={() => setPages(pages.slice(0, -1))}><Arrow back />{page.title}</button>}
+      <div className="menu-list" key={pages.map((p) => p.title).join()} onPointerLeave={onLeave}>
         {(page?.entries() ?? entries).map((entry, i) => entry === 'line' ? <hr key={i} /> : 'title' in entry ? <h5 key={i} data-special={entry.special || undefined}>{entry.title}</h5> : (
           <button key={i} className={`${entry.danger ? 'danger' : ''} ${entry.strong ? 'strong' : ''}`}
             onPointerEnter={entry.onEnter}
             onClick={() => {
-              if (entry.more) return setPage({ title: entry.label, entries: entry.more });
+              if (entry.more) return setPages([...pages, { title: entry.label, entries: entry.more }]);
               if (!entry.stay) close();
               entry.act?.();
               again();
             }}>
             {entry.look && <Swatch look={entry.look} />}
+            {entry.picture && <img src={entry.picture} alt="" draggable={false} />}
             <span>{entry.label}</span>
             {entry.hint && <kbd>{entry.hint}</kbd>}
             {entry.checked && <Tick />}

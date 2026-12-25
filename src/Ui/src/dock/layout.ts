@@ -1,5 +1,5 @@
 // Where everything on the bar goes. Pure functions: positions in, positions out.
-import type { Config } from '../model/config';
+import type { Config, Item } from '../model/config';
 import type { Theme } from '../theme/theme';
 
 export interface Rect { x: number; y: number; width: number; height: number }
@@ -14,6 +14,10 @@ export interface BarLayout {
   /** Centre line of the icons. */
   middle: number;
   count: number;
+  /** Where everything stands: the middle of each thing, and its width without the space beside it. */
+  places: { x: number; width: number }[];
+  /** The first so many are the user's own. What stands behind them comes and goes by itself. */
+  own: number;
 }
 
 /** The icon size the looks were designed for. All of a look grows and shrinks with the icons, down to its glow. */
@@ -25,6 +29,11 @@ export const LARGEST = 96;
 export const scaleOf = (size: number) => size / DESIGN_SIZE;
 /** An empty dock has room for a hint instead of icons, and is never shorter than this. */
 const HINT = 236, SHORTEST = 330;
+/** A divider only takes this share of the width of an icon. */
+const DIVIDER = 0.25;
+export const shareOf = (item: Item | null | undefined) => (item?.kind === 'divider' ? DIVIDER : 1);
+/** In whole pixels, or a thin line would be soft. */
+export const widthOf = (share: number, size: number) => Math.round(share * size);
 
 /** v1 drew its skins 113 pixels tall behind 52 pixel icons, and that much wider than the row of icons. */
 export const SKIN_HEIGHT = 113 / DESIGN_SIZE;
@@ -36,8 +45,12 @@ const MARGIN = 8;
 type Look = Pick<Theme, 'padX' | 'padY' | 'skin'>;
 type Setup = Pick<Config, 'plateSize' | 'gap' | 'edge' | 'edgeMargin'>;
 
-/** "room.side" is how far the look shines past the ends of a bar of normal size. */
-export function layoutBar(count: number, setup: Setup, look: Look, room: { width: number; height: number; side: number }): BarLayout {
+/**
+ * "shares" says how wide each thing on the bar is, compared to an icon. "room.side" is how far the look shines past the
+ * ends of a bar of normal size.
+ */
+export function layoutBar(shares: number[], setup: Setup, look: Look, room: { width: number; height: number; side: number }, own = shares.length): BarLayout {
+  const count = shares.length;
   const padding = (size: number) => {
     const k = scaleOf(size);
     return look.skin
@@ -45,7 +58,9 @@ export function layoutBar(count: number, setup: Setup, look: Look, room: { width
       : { x: look.padX * k, y: look.padY * k };
   };
   const gapOf = (size: number) => setup.gap * scaleOf(size);
-  const rowOf = (size: number) => count * size + Math.max(0, count - 1) * gapOf(size);
+  const widthsAt = (size: number) => shares.map((share) => widthOf(share, size));
+  const together = (widths: number[]) => widths.reduce((sum, width) => sum + width, 0);
+  const rowOf = (size: number) => together(widthsAt(size)) + Math.max(0, count - 1) * gapOf(size);
 
   // More icons than fit: everything shrinks together, gaps, padding and glow included.
   const wanted = rowOf(setup.plateSize) + 2 * padding(setup.plateSize).x, glow = room.side * scaleOf(setup.plateSize);
@@ -58,16 +73,28 @@ export function layoutBar(count: number, setup: Setup, look: Look, room: { width
   const height = Math.round(size + 2 * pad.y);
   const x = Math.round((room.width - width) / 2);
   const y = setup.edge === 'top' ? setup.edgeMargin : room.height - setup.edgeMargin - height;
-  return { size, pitch: size + gapOf(size), bar: { x, y, width, height }, middle: y + height / 2, count };
+
+  // As if all were icons, and then closer to the middle by the room that the narrow ones leave.
+  const pitch = size + gapOf(size), widths = widthsAt(size);
+  let closer = (count * size - together(widths)) / 2;
+  const places = widths.map((wide, i) => {
+    const spare = (size - wide) / 2, at = x + width / 2 + (i - (count - 1) / 2) * pitch + closer - spare;
+    closer -= 2 * spare;
+    return { x: at, width: wide };
+  });
+  return { size, pitch, bar: { x, y, width, height }, middle: y + height / 2, count, places, own };
 }
 
-/** Centre of a slot while nothing is hovered. */
-export const slotX = (l: BarLayout, index: number) => l.bar.x + l.bar.width / 2 + (index - (l.count - 1) / 2) * l.pitch;
+/** Centre of a place while nothing is hovered, or the left end of the bar for something that has none. */
+export const slotX = (l: BarLayout, index: number) => l.places[index]?.x ?? l.bar.x;
 
-/** The slot under x, or -1 beyond the first and last icon. */
+/** Half of what belongs to a place: itself, and the space halfway to its neighbours. */
+const halfOf = (l: BarLayout, { width }: BarLayout['places'][number]) => (width + l.pitch - l.size) / 2;
+
+/** The place under x, or -1 beyond the first and the last. */
 export function slotAt(l: BarLayout, x: number): number {
-  const index = Math.round((x - slotX(l, 0)) / l.pitch) || 0; // never -0
-  return index >= 0 && index < l.count && Math.abs(x - slotX(l, index)) <= l.pitch / 2 ? index : -1;
+  if (!l.count || x < l.places[0].x - halfOf(l, l.places[0])) return -1;
+  return l.places.findIndex((place) => x <= place.x + halfOf(l, place));
 }
 
 // ---- the wave -------------------------------------------------------------------------------------------------------
@@ -143,21 +170,21 @@ const LEEWAY = { x: 46, y: 60 };
  * "layout" is the bar without the dragged icon but with room for it, so it has one slot more than there are other
  * icons; "gap" says which slot that is right now. The gap only moves when the mouse passes an icon's outer quarter.
  * That leaves the middle of each icon reachable for making folders, instead of icons fleeing from the mouse. Folders
- * cannot go into anything, so with "merge" off only the gaps count.
+ * cannot go into anything, so with "merge" off only the gaps count. Behind the user's own icons there are none: over
+ * what stands there it is the end of their own.
  */
 export function targetOnBar(l: BarLayout, gap: number | null, mouse: { x: number; y: number }, merge = true): BarTarget {
   const { bar } = l;
   if (mouse.x < bar.x - LEEWAY.x || mouse.x > bar.x + bar.width + LEEWAY.x
     || mouse.y < bar.y - LEEWAY.y || mouse.y > bar.y + bar.height + LEEWAY.y) return { kind: 'away' };
 
-  const others = gap === null ? l.count : l.count - 1;
-  const slot = Math.round((mouse.x - slotX(l, 0)) / l.pitch);
-  if (slot < 0) return { kind: 'gap', index: 0 };
-  if (slot >= l.count) return { kind: 'gap', index: others };
+  const others = gap === null ? l.own : l.own - 1, slot = slotAt(l, mouse.x);
+  if (slot < 0) return { kind: 'gap', index: mouse.x < bar.x + bar.width / 2 ? 0 : others };
+  if (slot >= l.own) return { kind: 'gap', index: others };
   if (slot === gap) return { kind: 'gap', index: gap };
 
   const index = gap !== null && slot > gap ? slot - 1 : slot; // which of the other icons this is
-  const off = (mouse.x - slotX(l, slot)) / l.pitch;
+  const off = (mouse.x - slotX(l, slot)) / (2 * halfOf(l, l.places[slot]));
   if (merge && Math.abs(off) <= 0.26) return { kind: 'onto', index };
   return { kind: 'gap', index: off < 0 ? index : index + 1 };
 }

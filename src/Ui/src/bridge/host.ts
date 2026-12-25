@@ -2,6 +2,30 @@
 import type { Config, IconShape, Item } from '../model/config';
 import type { Theme } from '../theme/theme';
 
+/** A window, as the taskbar would show it. */
+export interface OpenWindow {
+  id: number;
+  title: string;
+  /** The one in use. */
+  front?: boolean;
+  /** Minimised. */
+  away?: boolean;
+  /** Something has happened in it that wants to be seen. */
+  calls?: boolean;
+}
+/** A program with at least one window. */
+export interface OpenApp {
+  /** The name of its program file, such as "brave.exe", or the id of an app from the Store. It is the same tomorrow. */
+  id: string;
+  name: string;
+  /** The address of its icon. */
+  picture: string;
+  /** In the order in which they were opened. */
+  windows: OpenWindow[];
+  /** The ids of the icons on the docks that stand for it, those in folders included. */
+  items: string[];
+}
+
 export interface Snapshot {
   config: Config;
   themes: Partial<Theme>[];
@@ -11,6 +35,8 @@ export interface Snapshot {
   paused: boolean;
   /** Ids of the apps that have a window open. */
   running: string[];
+  /** What is open, in the order in which it was opened. Kept up to date only while something shows it, see "open.list". */
+  open: OpenApp[];
   /** Ids of those that are a Windows folder. */
   folders: string[];
   /** Whether Windows writes 14:05 rather than 2:05 PM. */
@@ -52,6 +78,16 @@ export interface Calls {
   /** Opens an app, or brings it to the front if it is open already. "another" always opens it. */
   'item.open': [{ id: string; admin?: boolean; another?: boolean }, string | undefined];
   'item.reveal': [{ id: string }, void];
+  /** Everything that is open at this moment, whether or not anything shows it. */
+  'open.list': [void, OpenApp[]];
+  /** Does what the taskbar does: brings a window to the front, or puts it away if it is there already. */
+  'open.show': [{ window: number }, void];
+  /** Asks windows to close, as their own X does. The answer is what went wrong. */
+  'open.close': [{ windows: number[] }, string | undefined];
+  /** Starts the program once more. */
+  'open.another': [{ app: string }, string | undefined];
+  /** An icon that stands for the program, to keep on the dock. */
+  'open.keep': [{ app: string }, Item | undefined];
   'pick.apps': [void, Item[]];
   'pick.folder': [void, Item | undefined];
   /** What is in the Start menu: the ordinary programs or, a second later, those from the Store. The other two only take what was listed. */
@@ -135,6 +171,8 @@ export interface Events {
   themes: Partial<Theme>[];
   preview: Theme | null | undefined;
   state: Partial<Pick<Snapshot, 'missing' | 'hotkeysTaken' | 'autostart' | 'paused' | 'running' | 'folders'>>;
+  /** Something was opened or closed, came to the front or has another title. Only while something shows it. */
+  open: OpenApp[];
   wallpaper: string | undefined;
   system: SystemReading | undefined;
   drag: { phase: 'enter' | 'over' | 'leave' | 'drop'; x: number; y: number };

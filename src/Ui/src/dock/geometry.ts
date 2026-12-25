@@ -3,7 +3,8 @@
 import { layoutPanel, type PanelLayout } from '../folders/panelLayout';
 import { opensPanel, type Config, type Edge, type Item } from '../model/config';
 import { reach, type Theme } from '../theme/theme';
-import { layoutBar, slotX, type BarLayout, type Rect } from './layout';
+import { BEHIND } from './guests';
+import { layoutBar, shareOf, slotX, type BarLayout, type Rect } from './layout';
 import type { Ui } from './ui';
 
 export interface Room { width: number; height: number }
@@ -24,10 +25,13 @@ const withGap = (list: Item[], drag: Ui['drag'], gap: number | null): (Item | nu
   return gap === null ? rest : [...rest.slice(0, gap), null, ...rest.slice(gap)];
 };
 
-export function measure(config: Config, theme: Theme, view: Pick<Ui, 'folder' | 'drag'> & Partial<Pick<Ui, 'live'>>, room: Room): Geometry {
+/** "guests" are the programs that stand behind the user's own icons while they are open, see guests.ts. */
+export function measure(config: Config, theme: Theme, view: Pick<Ui, 'folder' | 'drag'> & Partial<Pick<Ui, 'live'>>, room: Room, guests: Item[] = []): Geometry {
   const { drag } = view, over = drag?.over;
-  const slots = withGap(config.items, drag, over?.kind === 'bar' || over?.kind === 'onto' ? over.gap : null);
-  const bar = layoutBar(slots.length, config, theme, { ...room, side: reach(theme).side });
+  const own = withGap(config.items, drag, over?.kind === 'bar' || over?.kind === 'onto' ? over.gap : null);
+  const apart = guests.length > 0 && own.length > 0 && (own.at(-1) ?? drag?.item)?.kind !== 'divider';
+  const slots = [...own, ...(apart ? [BEHIND] : []), ...guests];
+  const bar = layoutBar(slots.map((s) => shareOf(s ?? drag?.item)), config, theme, { ...room, side: reach(theme).side }, own.length);
   const folder = config.items.find((i) => opensPanel(i) && i.id === view.folder) ?? null;
   if (!folder) return { bar, slots, folder, panel: null, cells: [] };
 
