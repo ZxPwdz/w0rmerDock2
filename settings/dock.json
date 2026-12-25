@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "theme": "cursex-crimson",
+  "theme": "shade-gpt",
   "edge": "bottom",
   "edgeMargin": 40,
   "layer": "desktop",
@@ -8,11 +8,30 @@
   "gap": 10,
   "hover": "pop",
   "hoverScale": 1.2,
-  "hoverLight": "ring",
+  "hoverLight": "glitch",
+  "divider": "groove",
   "showNames": true,
   "showSystemInfo": false,
   "autoHide": false,
   "showRunning": true,
+  "open": {
+    "apps": [
+      {
+        "id": "brave.exe",
+        "name": "Brave Browser",
+        "show": true
+      }
+    ],
+    "others": true
+  },
+  "top": {
+    "on": false,
+    "theme": "",
+    "autoHide": false,
+    "narrow": false,
+    "apps": [],
+    "others": true
+  },
   "searchHotkey": "Ctrl+Alt+D",
   "notesHotkey": "Ctrl+Alt+N",
   "animations": 0.6,
@@ -131,6 +150,11 @@
       "target": "shortcuts\\MobaXterm_Personal_26.0.exe - Shortcut.lnk",
       "icon": "mobaxterm-personal-26-0-exe-shortcut-91986a50.png",
       "iconShape": "round"
+    },
+    {
+      "id": "c5cd192ac5",
+      "kind": "divider",
+      "name": ""
     },
     {
       "id": "146c000943",
