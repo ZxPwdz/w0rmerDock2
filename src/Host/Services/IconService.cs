@@ -80,7 +80,7 @@ public sealed class IconService(AppPaths paths)
         using (trimmed.Image)
         {
             using var buffer = new MemoryStream();
-            trimmed.Image.Save(buffer, ImageFormat.Png);
+            trimmed.Image.SaveAsPng(buffer);
             var bytes = buffer.ToArray();
             // The name changes with the content, so the page may cache it forever.
             var file = $"{Slug(name)}-{Convert.ToHexStringLower(SHA256.HashData(bytes))[..8]}.png";
@@ -241,7 +241,7 @@ public sealed class IconService(AppPaths paths)
                 using (trimmed.Image)
                 {
                     using var buffer = new MemoryStream();
-                    trimmed.Image.Save(buffer, ImageFormat.Png);
+                    trimmed.Image.SaveAsPng(buffer);
                     return buffer.ToArray();
                 }
             });
@@ -296,7 +296,7 @@ public sealed class IconService(AppPaths paths)
             var scale = Math.Min(1.0, (double)size / Math.Max(source.Width, source.Height));
             using var small = new Bitmap(source, Math.Max(1, (int)(source.Width * scale)), Math.Max(1, (int)(source.Height * scale)));
             using var buffer = new MemoryStream();
-            small.Save(buffer, ImageFormat.Png);
+            small.SaveAsPng(buffer);
             var bytes = buffer.ToArray();
             try { System.IO.File.WriteAllBytes(cached, bytes); }
             catch (IOException) { /* being written by another request for the same icon */ }
