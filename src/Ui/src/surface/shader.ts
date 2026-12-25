@@ -8,6 +8,8 @@
 // The names in capitals are filled in per look, see "parts" in renderer.ts: a look's program only holds what that look
 // uses. One program with everything in it would take a graphics chip six seconds to prepare, and slow down every frame.
 
+import { spearBody, spearLight, spearShape } from './spear';
+
 export const vertex = `#version 300 es
 in vec2 corner;
 void main() { gl_Position = vec4(corner, 0., 1.); }
@@ -78,11 +80,26 @@ float clouds(vec2 p, int layers) {
   return sum;
 }
 
+// ---- painting -------------------------------------------------------------------------------------------------------
+
+vec4 sum = vec4(0.); // what has been painted so far, colour already multiplied by alpha
+
+void paint(vec3 c, float a) { sum = vec4(c * a, a) + sum * (1. - a); }
+
+/** Light adds up on whatever is there, and is still visible where there is nothing. */
+void shine(vec3 c, float a) { sum = vec4(sum.rgb + c * a, sum.a + clamp(a, 0., 1.) * (1. - sum.a)); }
+
 // ---- the shape ------------------------------------------------------------------------------------------------------
+
+#if ENDS == 7
+${spearShape}
+#endif
 
 float edge(vec2 p) {
   float r = min(uRadius, min(uBody.z, uBody.w));
-#if SHAPE == 2 // corners cut off at 45 degrees
+#if ENDS == 7
+  return spear(p * DRAWN, vec4(0.)) / DRAWN;
+#elif SHAPE == 2 // corners cut off at 45 degrees
   p = abs(p) - uBody.zw;
   p = p.y > p.x ? p.yx : p;
   p.y += r;
@@ -140,13 +157,6 @@ vec3 accentAt(vec2 uv) {
 }
 
 vec3 vivid(vec3 c, float amount) { return mix(vec3(dot(c, vec3(.299, .587, .114))), c, amount); }
-
-vec4 sum = vec4(0.); // what has been painted so far, colour already multiplied by alpha
-
-void paint(vec3 c, float a) { sum = vec4(c * a, a) + sum * (1. - a); }
-
-/** Light adds up on whatever is there, and is still visible where there is nothing. */
-void shine(vec3 c, float a) { sum = vec4(sum.rgb + c * a, sum.a + clamp(a, 0., 1.) * (1. - sum.a)); }
 
 // ---- materials ------------------------------------------------------------------------------------------------------
 
@@ -499,7 +509,9 @@ void main() {
 #endif
 
     // ---- metal ends ----
-#if ENDS >= 1 && ENDS <= 4
+#if ENDS == 7
+${spearBody}
+#elif ENDS >= 1 && ENDS <= 4
     float metal = metalAt(p);
     if (metal < 8.) {
       const vec2 dx = vec2(.5, 0.), dy = vec2(0., .5), above = vec2(-.37, -.93); // where the light comes from
@@ -581,6 +593,9 @@ void main() {
   }
 
   // ---- light along the edges ----
+#if ENDS == 7
+${spearLight}
+#else
   float up = max(-normal.y, 0.), down = max(normal.y, 0.);
   float edgeLight = uLightTop * up * up + uLightBottom * down * down;
   shine(hot, inside * band(depth, -2., 1.15) * min(1.4, open_ * edgeLight * (middleX + follow * 1.4)));
@@ -590,7 +605,8 @@ void main() {
   const float sideDepth = -2.;
 #endif
   shine(hot, inside * band(depth, sideDepth, max(sideDepth, 0.) + 1.15) * open_ * uLightSides * normal.x * normal.x * middleY);
-#if PULSE
+#endif
+#if PULSE && ENDS != 7
   shine(hot, inside * band(depth, -2., 1.8) * open_ * flat_ * min(wave, 1.));
 #endif
 #if SCAN && PATTERN != 5
@@ -638,7 +654,7 @@ void main() {
 #endif
   }
 #endif
-#if GUIDE
+#if GUIDE && ENDS != 7
   lamp(p, accentAt(vec2(uSpot.x / (2. * uBody.z) + .5, .5)), uSpot.x, 22. + 3. * uSpot.y, 1., uGuide * (.8 + .4 * uSpot.y));
 #endif
 #if ELECTRIC

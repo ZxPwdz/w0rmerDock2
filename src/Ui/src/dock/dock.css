@@ -153,6 +153,46 @@ html, body, #root { overflow: hidden; }
   pointer-events: none;
 }
 .label[data-shown] { opacity: 1; }
+.label span { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+/* A card that points to its icon. */
+.label[data-bubble] {
+  --line: color-mix(in srgb, var(--accent) 86%, #fff);
+  padding: 4px 13px 5px;
+  overflow: visible;
+  border: 1.5px solid var(--line);
+  border-radius: 9px;
+  corner-shape: round;
+  background: linear-gradient(#161618, #070708);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--accent) 72%, transparent), inset 0 0 9px color-mix(in srgb, var(--accent) 20%, transparent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.label[data-bubble]::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--tail, 50%) - 1.5px);
+  bottom: -9.5px;
+  width: 16px;
+  height: 9.5px;
+  translate: -50% 0;
+  background: #070708;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.label[data-bubble]::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--tail, 50%) - 1.5px);
+  bottom: -12px;
+  width: 20px;
+  height: 10.6px;
+  translate: -50% 0;
+  background: var(--line);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.dock[data-edge="top"] .label[data-bubble]::after { top: -9.5px; bottom: auto; scale: 1 -1; }
+.dock[data-edge="top"] .label[data-bubble]::before { top: -12px; bottom: auto; scale: 1 -1; }
 .label[data-warn] { border-color: #ff6b5e; background: #3a100c; color: #ffd9d4; }
 
 .system {

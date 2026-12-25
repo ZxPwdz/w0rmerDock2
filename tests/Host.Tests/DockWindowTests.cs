@@ -29,7 +29,9 @@ public sealed class DockWindowTests
     [Fact]
     public void The_page_hears_the_mouse_wheel_and_whether_Ctrl_is_held() => WithDock(async (dock, _) =>
     {
-        await dock.Page!.ExecuteScriptAsync("heard = []; addEventListener('wheel', (e) => heard.push(`${e.ctrlKey ? 'Ctrl ' : ''}${e.deltaY < 0 ? 'up' : 'down'}`))");
+        await dock.Page!.ExecuteScriptAsync("heard = []; addEventListener('wheel', (e) => heard.push(`${e.ctrlKey ? 'Ctrl ' : ''}${e.deltaY < 0 ? 'up' : 'down'}`)); drawn = 0; requestAnimationFrame(function next() { drawn++; requestAnimationFrame(next); })");
+        // The web engine throws away what arrives before the page was first drawn, as nobody can have meant it.
+        for (var i = 0; i < 100 && int.Parse(await dock.Page.ExecuteScriptAsync("drawn")) < 3; i++) await Task.Delay(50);
         var at = dock.PointToScreen(new Point(60, 40));
         var heard = "[]";
         foreach (var (turn, keys) in new[] { (120, 8), (-120, 8), (-120, 0) }) // 8: Ctrl

@@ -11,6 +11,8 @@ export interface BarLayout {
   pitch: number;
   /** The body of the bar while nothing is hovered. */
   bar: Rect;
+  /** How much of its left end belongs to a logo, so that nothing else goes there. */
+  lead: number;
   /** Centre line of the icons. */
   middle: number;
   count: number;
@@ -42,20 +44,26 @@ export const SKIN_EXTRA_WIDTH = 75 / DESIGN_SIZE;
 /** Never closer to the sides of the screen than this. */
 const MARGIN = 8;
 
-type Look = Pick<Theme, 'padX' | 'padY' | 'skin'>;
+type Look = Pick<Theme, 'padX' | 'padY' | 'skin' | 'logoRoom'>;
 type Setup = Pick<Config, 'plateSize' | 'gap' | 'edge' | 'edgeMargin'>;
 
-/**
- * "shares" says how wide each thing on the bar is, compared to an icon. "room.side" is how far the look shines past the
- * ends of a bar of normal size.
- */
-export function layoutBar(shares: number[], setup: Setup, look: Look, room: { width: number; height: number; side: number }, own = shares.length): BarLayout {
+interface BarRoom {
+  width: number;
+  height: number;
+  /** How far the look shines past the ends of a bar of normal size. */
+  side: number;
+  /** How far its logo sticks out of the bar towards the edge of the screen, which must not cut it off. */
+  sticksOut?: number;
+}
+
+/** "shares" says how wide each thing on the bar is, compared to an icon. */
+export function layoutBar(shares: number[], setup: Setup, look: Look, room: BarRoom, own = shares.length): BarLayout {
   const count = shares.length;
   const padding = (size: number) => {
     const k = scaleOf(size);
     return look.skin
-      ? { x: (SKIN_EXTRA_WIDTH * size) / 2, y: ((SKIN_HEIGHT - 1) * size) / 2 }
-      : { x: look.padX * k, y: look.padY * k };
+      ? { x: (SKIN_EXTRA_WIDTH * size) / 2, y: ((SKIN_HEIGHT - 1) * size) / 2, lead: 0 }
+      : { x: look.padX * k, y: look.padY * k, lead: look.logoRoom * k };
   };
   const gapOf = (size: number) => setup.gap * scaleOf(size);
   const widthsAt = (size: number) => shares.map((share) => widthOf(share, size));
@@ -63,26 +71,27 @@ export function layoutBar(shares: number[], setup: Setup, look: Look, room: { wi
   const rowOf = (size: number) => together(widthsAt(size)) + Math.max(0, count - 1) * gapOf(size);
 
   // More icons than fit: everything shrinks together, gaps, padding and glow included.
-  const wanted = rowOf(setup.plateSize) + 2 * padding(setup.plateSize).x, glow = room.side * scaleOf(setup.plateSize);
+  const usual = padding(setup.plateSize), wanted = rowOf(setup.plateSize) + 2 * usual.x + usual.lead, glow = room.side * scaleOf(setup.plateSize);
   const fits = Math.min(room.width / (wanted + 2 * glow), (room.width - 2 * MARGIN) / wanted);
   const shrink = Math.min(1, Math.max(SMALLEST / setup.plateSize, fits));
   const size = shrink === 1 ? setup.plateSize : Math.floor(setup.plateSize * shrink);
 
-  const pad = padding(size);
-  const width = Math.round(count ? rowOf(size) + 2 * pad.x : Math.max(SHORTEST, HINT + 2 * pad.x));
+  const pad = padding(size), lead = Math.round(pad.lead);
+  const width = Math.round(count ? rowOf(size) + 2 * pad.x : Math.max(SHORTEST, HINT + 2 * pad.x)) + lead;
   const height = Math.round(size + 2 * pad.y);
   const x = Math.round((room.width - width) / 2);
-  const y = setup.edge === 'top' ? setup.edgeMargin : room.height - setup.edgeMargin - height;
+  const margin = Math.max(setup.edgeMargin, Math.ceil((room.sticksOut ?? 0) * scaleOf(size)));
+  const y = setup.edge === 'top' ? margin : room.height - margin - height;
 
   // As if all were icons, and then closer to the middle by the room that the narrow ones leave.
-  const pitch = size + gapOf(size), widths = widthsAt(size);
+  const pitch = size + gapOf(size), widths = widthsAt(size), centre = x + (width + lead) / 2;
   let closer = (count * size - together(widths)) / 2;
   const places = widths.map((wide, i) => {
-    const spare = (size - wide) / 2, at = x + width / 2 + (i - (count - 1) / 2) * pitch + closer - spare;
+    const spare = (size - wide) / 2, at = centre + (i - (count - 1) / 2) * pitch + closer - spare;
     closer -= 2 * spare;
     return { x: at, width: wide };
   });
-  return { size, pitch, bar: { x, y, width, height }, middle: y + height / 2, count, places, own };
+  return { size, pitch, bar: { x, y, width, height }, lead, middle: y + height / 2, count, places, own };
 }
 
 /** Centre of a place while nothing is hovered, or the left end of the bar for something that has none. */
@@ -179,7 +188,7 @@ export function targetOnBar(l: BarLayout, gap: number | null, mouse: { x: number
     || mouse.y < bar.y - LEEWAY.y || mouse.y > bar.y + bar.height + LEEWAY.y) return { kind: 'away' };
 
   const others = gap === null ? l.own : l.own - 1, slot = slotAt(l, mouse.x);
-  if (slot < 0) return { kind: 'gap', index: mouse.x < bar.x + bar.width / 2 ? 0 : others };
+  if (slot < 0) return { kind: 'gap', index: mouse.x < bar.x + (bar.width + l.lead) / 2 ? 0 : others };
   if (slot >= l.own) return { kind: 'gap', index: others };
   if (slot === gap) return { kind: 'gap', index: gap };
 

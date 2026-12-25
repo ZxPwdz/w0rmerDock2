@@ -30,9 +30,11 @@ interface Props {
   open: boolean;
   /** Has a window open, or holds an app that has. */
   running: boolean;
+  /** Being started, inside a portal. */
+  launched: boolean;
 }
 
-export const Tile = memo(function Tile({ item, theme, width, size, edge, place, engine, missing, held, entering, ready, open, running }: Props) {
+export const Tile = memo(function Tile({ item, theme, width, size, edge, place, engine, missing, held, entering, ready, open, running, launched }: Props) {
   const lit = ui.use((s) => s.hovered === item.id);
   const [state, windows] = useStore((s) => (item.kind === 'open' ? marksOf(s.open, item.id) : ' 0')).split(' ');
   const attach = useCallback((element: HTMLElement | null) => engine.attach(item.id, element), [engine, item.id]);
@@ -42,8 +44,8 @@ export const Tile = memo(function Tile({ item, theme, width, size, edge, place, 
     </div>
   );
   return (
-    <div ref={attach} className="tile" style={{ width, height: size, ...(edge && { '--edge': edge }) } as CSSProperties} data-id={item.id} data-lit={lit || undefined}
-      data-held={held || undefined} data-entering={entering || undefined} data-ready={ready || undefined} data-open={open || undefined} data-running={running || item.kind === 'open' || undefined} data-state={state || undefined} data-missing={missing || undefined}>
+    <div ref={attach} className="tile" style={{ width, height: size, ...(edge && { '--edge': edge }) } as CSSProperties} data-id={item.id} data-lit={(lit && !launched) || undefined}
+      data-held={held || undefined} data-entering={entering || undefined} data-ready={ready || undefined} data-open={open || undefined} data-running={running || item.kind === 'open' || undefined} data-state={state || undefined} data-missing={missing || undefined} data-launched={launched || undefined}>
       <Light kind={theme.hoverLight} />
       <div className="tile-face"><ItemIcon theme={theme} item={item} /></div>
       {Number(windows) > 1 && <b className="tile-count">{windows}</b>}

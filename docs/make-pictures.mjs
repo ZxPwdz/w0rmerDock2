@@ -173,8 +173,9 @@ async function onDesktop(browser, shot, { width, height, top = 30 }, dock) {
 const pictures = {
   /** The top of the page: the dock goes through its looks while the mouse glides over it. */
   async hero(browser) {
-    const height = 440, sharp = 1.5, looks = ['classic-red', 'neon-hud-overdrive', 'solar-flare', 'aurora', 'cursex-crimson', 'matrix-terminal', 'liquid-glass-ice'];
-    const FRAME = 50, EACH = 40, FADE = 8, total = looks.length * EACH;
+    // The pointer is on the right for two looks and then on the left for two: ShadeGPT has its logo on the left.
+    const height = 440, sharp = 1.5, looks = ['shade-gpt', 'neon-hud-overdrive', 'classic-red', 'aurora', 'solar-flare', 'matrix-terminal', 'cursex-crimson', 'liquid-glass-ice'];
+    const FRAME = 50, EACH = 36, FADE = 8, total = looks.length * EACH;
     const band = { x: 0, y: 232, width: WIDTH, height: 192 }; // all that moves while a look is on
     const whole = { x: 0, y: 0, width: WIDTH, height };
 
@@ -231,10 +232,50 @@ const pictures = {
     save('hero', animatedWebp(WIDTH * sharp, height * sharp, film));
   },
 
-  /** Every look that comes with the dock, at the size it has on the desktop, and one skin made in Photoshop. */
+  /** ShadeGPT is at its best while something happens: the light follows the mouse, and then an app is started. */
+  async shade(browser) {
+    const id = 'shade-gpt', height = 210, sharp = 1.5, FRAME = 50, plateSize = 48;
+    const page = await open(browser, WIDTH, height, '', sharp), tall = plateSize * (1 + (2 * look(id).padY) / 52);
+    await desktop(page, id);
+    await icons(page, ['This PC', 'Brave', 'Discord', 'Steam', 'Premiere', 'Visual Studio Code', 'Notepad++', 'Everything'], { theme: id, plateSize, edgeMargin: Math.round((height - tall) / 2) });
+    await page.eval(`
+      document.body.insertAdjacentHTML('beforeend', \`<svg id="pointer" width="20" height="30" viewBox="0 0 12 18" style="position: fixed; left: 0; top: 0; z-index: 99; opacity: 0; pointer-events: none;
+        filter: drop-shadow(0 2px 3px rgb(0 0 0 / .5))"><path d="${POINTER}" fill="#fff" stroke="#111" stroke-width=".9"/></svg>\`);
+      return 1`);
+    await ready(page);
+    const places = await page.eval(`return [...document.querySelectorAll('.tile .plate')].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }).sort((a, b) => a.x - b.x)`);
+    const point = async (x, y, shown) => {
+      await page.eval(`Object.assign(document.getElementById('pointer').style, { transform: 'translate(${x}px, ${y}px)', opacity: ${shown} }); return 1`);
+      if (shown > 0.5) await page.move(x, y); else await page.leave();
+    };
+    // Where the pointer is from frame to frame. It comes in from below, goes along the icons, starts one, and leaves again.
+    const [from, to] = [places[6], places[3]], ease = (k) => k * k * (3 - 2 * k), START = 62, COUNT = 112;
+    const path = (i) => {
+      if (i < 6 || i >= 104) return [from.x + 60, height - 8, 0];
+      if (i < 14) { const k = ease((i - 6) / 8); return [from.x + 60 * (1 - k), height - 8 + (from.y + 8 - height + 8) * k, Math.min(1, (i - 5) / 4)]; }
+      if (i < 50) { const k = ease((i - 14) / 36); return [from.x + (to.x + 5 - from.x) * k, from.y + 8, 1]; }
+      if (i < 90) return [to.x + 5, to.y + 8, 1];
+      const k = ease((i - 90) / 14);
+      return [to.x + 5 + 70 * k, to.y + 8 + (height - 8 - to.y - 8) * k, 1 - Math.max(0, (k - 0.6) / 0.4)];
+    };
+    const whole = { x: 0, y: 0, width: WIDTH, height }, band = { x: 0, y: 16, width: WIDTH, height: 180 }, film = []; // the corners are round
+    await page.eval('holdClock(); await passTime(1000); return 1');
+    for (let i = 0; i < COUNT; i++) {
+      await point(...path(i));
+      if (i === START) { await page.down(); await page.up(); }
+      await page.eval(`await passTime(${FRAME}); return 1`);
+      const clip = i ? band : whole;
+      const data = Buffer.from((await page.send('Page.captureScreenshot', { format: 'webp', quality: 80, clip: { ...clip, scale: 1 } })).data, 'base64');
+      if (i > 1 && film.at(-1).data.equals(data)) film.at(-1).duration += FRAME;
+      else film.push({ x: clip.x * sharp, y: clip.y * sharp, width: clip.width * sharp, height: clip.height * sharp, duration: FRAME, data });
+    }
+    save(`look-${id}`, animatedWebp(WIDTH * sharp, height * sharp, film));
+  },
+
+  /** Every other look that comes with the dock, at the size it has on the desktop, and one skin made in Photoshop. */
   async looks(browser) {
     const height = 190, skin = 'v1-dock-jay-pink', page = await open(browser, 500, height);
-    const looks = await page.eval(`return hostThemes.filter((t) => t.builtIn || t.id === '${skin}').map((t) => ({ padY: 23, ...t }))`);
+    const looks = await page.eval(`return hostThemes.filter((t) => (t.builtIn && t.id !== 'shade-gpt') || t.id === '${skin}').map((t) => ({ padY: 23, ...t }))`);
     for (const { id, padY, group } of looks) {
       // Much of what makes a special look happens at its ends, so those get more room. Some have a row of the page to themselves.
       const [width, apps] = ['neon-hud-overdrive', 'cursex-crimson', skin].includes(id) ? [WIDTH, TEN] : group === 'special' ? [630, SIX.slice(0, 5)] : [500, SIX];
@@ -246,14 +287,14 @@ const pictures = {
     }
   },
 
-  /** What an icon can do under the mouse: six lights and five movements, side by side. */
+  /** What an icon can do under the mouse: seven lights and five movements, side by side. */
   async hover(browser) {
     const sharp = 1.5, FRAME = 50, COUNT = 52, height = 392, top = 46;
-    // Each light in the look that comes with it.
-    const lights = [['glow', 'Brave', 'titanium'], ['ring', 'Discord', 'aurora'], ['beam', 'Steam', 'steam-inspired'],
+    // Each light in the look that comes with it, but for the rim: ShadeGPT is too wide for this.
+    const lights = [['glow', 'Brave', 'titanium'], ['ring', 'Discord', 'aurora'], ['rim', 'Notepad++', 'classic-red'], ['beam', 'Steam', 'steam-inspired'],
       ['shine', 'Premiere', 'liquid-glass-ice'], ['sparks', 'Visual Studio Code', 'cursex-crimson'], ['glitch', 'Everything', 'matrix-terminal']];
     const cells = [
-      ...lights.map(([hoverLight, app, theme], i) => ({ name: hoverLight, x: 24 + i * 160.4, y: top, width: 150, height: 130, apps: [lights.at(i - 1)[1], app, lights[(i + 1) % 6][1]], set: { theme, hover: 'none', plateSize: 64 } })),
+      ...lights.map(([hoverLight, app, theme], i) => ({ name: hoverLight, x: 24 + i * 137.5, y: top, width: 127, height: 130, apps: [lights.at(i - 1)[1], app, lights[(i + 1) % lights.length][1]], set: { theme, hoverLight, hover: 'none', plateSize: 64 } })),
       ...['pop', 'wave', 'lift', 'tilt', 'jelly'].map((hover, i) => ({ name: hover, x: 24 + i * 192.5, y: 226, width: 182, height: 130, apps: ['Brave', 'Discord', 'Steam'],
         set: { theme: 'steam-inspired', hover, hoverLight: 'none', hoverScale: 1.35, plateSize: 44, gap: 8 } })),
     ];

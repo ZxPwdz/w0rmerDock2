@@ -150,8 +150,8 @@ test('one slider turns down the animations of the whole dock, whatever its look'
 test('the special styles are a section of their own, and a copy of one is among yours', async () => {
   const section = (name) => page.eval(`[...document.querySelectorAll('.looks section')].filter((s) => s.querySelector('h4').textContent === '${name}').flatMap((s) => [...s.querySelectorAll('.look > span')].map((e) => e.textContent))`);
   const special = await section('Special styles');
-  assert.equal(special.length, 10);
-  assert.deepEqual(special.slice(0, 2), ['Neon HUD // Overdrive', 'Neon HUD']);
+  assert.equal(special.length, 11);
+  assert.deepEqual(special.slice(0, 3), ['ShadeGPT', 'Neon HUD // Overdrive', 'Neon HUD']);
   assert.ok((await section('More looks')).includes('Classic Red'));
   assert.deepEqual((await section('More looks')).filter((name) => special.includes(name)), []);
   await click('.look', 'Titanium');

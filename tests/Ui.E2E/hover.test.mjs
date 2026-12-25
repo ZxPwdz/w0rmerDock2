@@ -176,8 +176,8 @@ test('the special styles stand apart at the top of the list, and can be tried on
   await menu('Looks');
   const list = await groups();
   assert.deepEqual(Object.keys(list).slice(0, 2), ['Special styles', 'More looks']);
-  assert.equal(list['Special styles'].length, 10);
-  assert.deepEqual(list['Special styles'].slice(0, 2), ['Neon HUD // Overdrive', 'Neon HUD']);
+  assert.equal(list['Special styles'].length, 11);
+  assert.deepEqual(list['Special styles'].slice(0, 3), ['ShadeGPT', 'Neon HUD // Overdrive', 'Neon HUD']);
   assert.ok(list['More looks'].includes('Classic Red') && !list['More looks'].some((name) => list['Special styles'].includes(name)));
 
   const at = await dock.page.eval(`const r = [...document.querySelectorAll('.menu-list button')].find((b) => b.textContent === 'Titanium').getBoundingClientRect(); return { x: r.x + 30, y: r.y + 10 }`);

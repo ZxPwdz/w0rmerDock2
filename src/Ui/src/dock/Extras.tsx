@@ -29,10 +29,10 @@ function useNameOf(item: Item | null | undefined): string {
 }
 
 /** The name of the icon under the mouse. While dragging: what letting go would do. */
-export function Label({ engine }: { engine: BarEngine }) {
+export function Label({ engine, bubble }: { engine: BarEngine; bubble: boolean }) {
   const element = useRef<HTMLDivElement>(null);
   const over = ui.use((s) => s.drag?.item && s.drag.over);
-  const hovered = ui.use((s) => (s.hovered === s.folder ? null : s.hovered));
+  const hovered = ui.use((s) => (s.hovered === s.folder || s.hovered === s.launch?.id ? null : s.hovered));
   const names = useStore((s) => s.config.showNames);
   const items = useStore((s) => s.config.items), guests = useStore(guestsOf);
 
@@ -50,9 +50,9 @@ export function Label({ engine }: { engine: BarEngine }) {
   useLayoutEffect(() => {
     engine.attachLabel(element.current);
     return () => engine.attachLabel(null);
-  }, [engine, last.current]);
+  }, [engine, last.current, bubble]);
 
-  return <div ref={element} className="label card" data-shown={!!text || undefined} data-warn={over?.kind === 'away' || undefined}>{last.current}</div>;
+  return <div ref={element} className="label card" data-shown={!!text || undefined} data-warn={over?.kind === 'away' || undefined} data-bubble={bubble || undefined}><span>{last.current}</span></div>;
 }
 
 const ABOVE_NAMES = 44;

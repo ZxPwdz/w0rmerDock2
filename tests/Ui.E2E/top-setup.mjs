@@ -41,7 +41,7 @@ export function useTop() {
       for (const end = performance.now() + 15000; same < 5 && performance.now() < end;) {
         await new Promise(requestAnimationFrame);
         const now = look();
-        same = now === before && settled() && !document.querySelector('.bar[data-waiting]') ? same + 1 : 0;
+        same = now === before && settled() && !document.querySelector('.bar:is([data-waiting], [data-behind])') ? same + 1 : 0;
         before = now;
       }
       return 1`),

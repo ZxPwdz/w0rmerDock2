@@ -24,10 +24,13 @@ put little panels on the desktop.
 
 ## Special styles
 
-Ten showpieces at the top of the list. Light runs around their edges, lamps follow the mouse, and a click sends a wave
+Eleven showpieces at the top of the list. Light runs around their edges, lamps follow the mouse, and a click sends a wave
 of light along the whole bar. Right-click the dock, choose *Looks*, and point at a name to try it on.
 
 <table>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/pictures/look-shade-gpt.webp" width="100%" alt="ShadeGPT: a blade of black steel with a hooded face at its left end. Red light follows the mouse, and a ring of light opens around the app that is started"><br><b>ShadeGPT</b><br><sub>A blade of black steel. Start an app, and a ring of light opens around it</sub></td>
+  </tr>
   <tr>
     <td colspan="2" align="center"><img src="docs/pictures/look-neon-hud-overdrive.webp" width="100%" alt="Neon HUD // Overdrive"><br><b>Neon HUD // Overdrive</b><br><sub>Neon HUD with all its lights turned up</sub></td>
   </tr>
@@ -81,10 +84,10 @@ screen, so the bar stays sharp at any length and any size.
 
 ## Hover, size and motion
 
-<img src="docs/pictures/hover.webp" width="100%" alt="Six lights for the icon under the mouse: glow, ring, beam, shine, sparks and glitch. Five movements: pop, wave, lift, tilt and jelly">
+<img src="docs/pictures/hover.webp" width="100%" alt="Seven lights for the icon under the mouse: glow, ring, rim, beam, shine, sparks and glitch. Five movements: pop, wave, lift, tilt and jelly">
 
 The icon under the mouse can light up and move. Every look brings the light that suits it, and *Hover effects* in the
-right-click menu lets you use any other instead, with any movement.
+right-click menu lets you use any other instead, with any movement. Back to the look's own: *As in the look*.
 
 <img src="docs/pictures/sizes.webp" width="100%" alt="The same dock in three sizes, one below the other">
 
@@ -233,8 +236,9 @@ take its frame away, so that only the text stands on your wallpaper, lock all pa
 <img src="docs/pictures/studio.webp" width="100%" alt="Style Studio with a green look called Toxic, and the dock below wearing it">
 
 Right-click the bar and choose *Style Studio*. Pick a look, drag a slider, and the dock changes as you go: colours, glow,
-breathing, frame, materials, plates, gloss and moving effects. Every step can be undone, and a finished look can be
-exported as one file and shared.
+breathing, frame, materials, plates, gloss and moving effects. The ring that opens around an app when it starts, names
+that point to their icon and room for a wide logo are settings like any other, so every look can have them. Every step
+can be undone, and a finished look can be exported as one file and shared.
 
 ## Drawn, not painted
 
@@ -389,9 +393,9 @@ like.
 
 - The dock lies on the desktop, behind other windows, and stays there during <kbd>Win</kbd> + <kbd>D</kbd>. It comes to
   the front while a folder or menu is open. *Position*, *Always on top* changes that. A dock that hides is always on top.
-- A still look uses no graphics power and next to no processor time. On an Intel HD 520, a lively one takes about 4 % of
-  the processor and 5 % of the graphics chip, and Overdrive twice as much of the processor. Turned down to *Calm*, it
-  needs about half.
+- A still look, such as ShadeGPT, uses no graphics power and next to no processor time. On an Intel HD 520, a lively one
+  takes about 4 % of the processor and 5 % of the graphics chip, and Overdrive twice as much of the processor. Turned
+  down to *Calm*, it needs about half.
 - Nothing here keeps checking for news. Windows tells the dock when a window opens or a file arrives. Four widgets
   together take less than 1 % of the processor, and while the dock is hidden or covered, everything rests. Panels rest
   while nobody can see them. Six panels and the bar at the top together take about 1 % of one processor core.

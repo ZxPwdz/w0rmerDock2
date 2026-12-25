@@ -1,6 +1,8 @@
 using Microsoft.Win32;
 using System.IO.Compression;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using W0rmerDock.Models;
 using W0rmerDock.Services;
 
@@ -44,6 +46,24 @@ public sealed class StoreTests : IDisposable
         Assert.Equal("older", after.Current.Theme);
         Assert.False(after.IsFirstRun);
         Assert.Contains("half a fi", File.ReadAllText(Assert.Single(Directory.GetFiles(_box.Paths.Data, "*.damaged-*"))));
+    }
+
+    /// <summary>What the page offers and the program does not know would be refused, and the click on it lost.</summary>
+    [Fact]
+    public void Every_light_that_a_look_can_have_can_be_chosen_for_all_looks()
+    {
+        var page = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Here())!, @"..\..\src\Ui\src\theme\theme.ts"));
+        var lights = Regex.Matches(Regex.Match(page, "export type HoverLight = ([^;]+);").Groups[1].Value, "'(\\w+)'").Select(m => m.Groups[1].Value).ToList();
+        Assert.Contains("rim", lights);
+
+        var store = new ConfigStore(_box.Paths);
+        foreach (var light in lights.Append("look"))
+        {
+            store.Merge(new JsonObject { ["hoverLight"] = light });
+            Assert.Equal(light, store.Current.HoverLight.ToString(), ignoreCase: true);
+        }
+
+        static string Here([CallerFilePath] string file = "") => file;
     }
 
     [Fact]

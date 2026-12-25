@@ -51,6 +51,25 @@
   animation: turn calc(1.6s / var(--speed)) linear infinite;
 }
 
+/* ---- a red-hot rim, hottest where it touches the bar ---- */
+
+.light-rim {
+  z-index: 1;
+  box-shadow:
+    0 0 0 1.3px color-mix(in srgb, var(--edge) 54%, #fff), 0 0 0 2.7px var(--edge),
+    0 0 7px 3.5px var(--edge), 0 0 18px 5px color-mix(in srgb, var(--edge) 60%, transparent), inset 0 0 5px color-mix(in srgb, var(--edge) 45%, transparent);
+}
+.light-rim::after {
+  content: '';
+  left: 14%;
+  right: 14%;
+  bottom: -3.5px;
+  height: 4px;
+  border-radius: 0;
+  background: radial-gradient(closest-side, #fff, color-mix(in srgb, var(--edge) 40%, #fff) 45%, transparent);
+}
+.dock[data-edge="top"] .light-rim::after { top: -3.5px; bottom: auto; }
+
 /* ---- a spotlight from the edge of the bar ---- */
 
 .light-beam {

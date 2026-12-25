@@ -32,7 +32,9 @@ async function connect(address) {
     if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) problems.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
     listeners.forEach((l) => l(m));
   };
-  const send = (method, params = {}) => new Promise((r, j) => { const id = next++; waiting.set(id, { r, j }); socket.send(JSON.stringify({ id, method, params })); });
+  // What closes a page or the browser may take the connection with it before its answer gets here.
+  socket.onclose = () => waiting.forEach((w) => w.closes && w.r());
+  const send = (method, params = {}) => new Promise((r, j) => { const id = next++; waiting.set(id, { r, j, closes: method.endsWith('.close') }); socket.send(JSON.stringify({ id, method, params })); });
   await Promise.all([send('Page.enable'), send('Runtime.enable')]);
 
   let at = { x: 0, y: 0 }, held = 0;

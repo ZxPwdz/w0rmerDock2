@@ -45,7 +45,7 @@ export function Top() {
 
   // ---- the frame, and ink that can be read on it ------------------------------------------------------------------------
 
-  const [ground, setGround] = useState<number>(), dark = useRef(false);
+  const [ground, setGround] = useState<number>(), [painted, setPainted] = useState(look), dark = useRef(false);
   dark.current = isBright(look, ground ?? 0, dark.current);
 
   // ---- out of the way until it is needed --------------------------------------------------------------------------------
@@ -56,7 +56,8 @@ export function Top() {
 
   // ---- where the window has to exist ------------------------------------------------------------------------------------
 
-  const { side } = reach(look, SCALE), line = { x: Math.round((room.width - LINE.width) / 2), y: 0, ...LINE };
+  // While the graphics card prepares another look, the one before it is still there, and its light needs its room.
+  const side = Math.max(reach(look, SCALE).side, reach(painted, SCALE).side), line = { x: Math.round((room.width - LINE.width) / 2), y: 0, ...LINE };
   // From the very edge of the screen, so that throwing the mouse up there hits a button.
   const strip = useBoth({ x: body.x - side, y: 0, width: body.width + 2 * side, height: GAP + HEIGHT + GAP });
   useLayoutEffect(() => setBar(gone ? line : body), [gone, body, room.width]);
@@ -98,8 +99,8 @@ export function Top() {
     <div className="top dock" style={themeStyle(theme)} data-calm={calm || undefined} // "dock" is where autohide.ts looks for the mouse
       onPointerMove={point} onPointerLeave={() => point(null)} onPointerDown={press} onContextMenu={showMenu}>
       {config.autoHide && <i className="edge-line" data-shown={away || undefined} style={{ left: line.x, width: line.width }} />}
-      <div className="bar" style={inkOn(look, dark.current)} data-bright={dark.current || undefined} data-waiting={ground === undefined || undefined} data-away={away || undefined} data-gone={gone || undefined}>
-        <Ground look={look} body={body} onReady={setGround} />
+      <div className="bar" style={inkOn(look, dark.current)} data-bright={dark.current || undefined} data-waiting={ground === undefined || undefined} data-behind={painted !== look || undefined} data-away={away || undefined} data-gone={gone || undefined}>
+        <Ground look={look} body={body} onReady={(brightness) => { setGround(brightness); setPainted(look); }} />
         <i className="lamp" data-shown={front >= 0 || undefined} style={lampAt(buttons[front])} />
         <AnimatePresence initial={false}>
           {windows.map(({ app, window }, i) => <WindowButton key={window.id} app={app} window={window} {...buttons[i]} />)}

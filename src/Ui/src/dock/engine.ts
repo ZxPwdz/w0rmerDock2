@@ -19,7 +19,7 @@ const newTile = (x: number, y: number, pop: number, slot: number, share = 1): Ti
 interface Setup { layout: BarLayout; hover: HoverMode; scale: number; edge: Edge }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const LABEL_DISTANCE = 10;
+const LABEL_DISTANCE = 10, BUBBLE_DISTANCE = 14;
 /** The most an icon turns towards the mouse, in degrees. */
 const TURN = 24;
 /** How high an icon lifts off, as a share of what it would grow by. */
@@ -217,8 +217,9 @@ export class BarEngine {
     if (!this.label || !tile || !this.setup) return;
     const { layout, edge } = this.setup, { x, y, scale } = this.place(id, tile), half = (layout.size * scale) / 2;
     const { element, width } = this.label;
-    const left = Math.max(6, Math.min(x - width / 2, innerWidth - width - 6));
-    const top = edge === 'bottom' ? `calc(${(y - half - LABEL_DISTANCE).toFixed(1)}px - 100%)` : `${(y + half + LABEL_DISTANCE).toFixed(1)}px`;
+    const left = Math.max(6, Math.min(x - width / 2, innerWidth - width - 6)), away = element.dataset.bubble ? BUBBLE_DISTANCE : LABEL_DISTANCE;
+    const top = edge === 'bottom' ? `calc(${(y - half - away).toFixed(1)}px - 100%)` : `${(y + half + away).toFixed(1)}px`;
     element.style.transform = `translate(${left.toFixed(1)}px, ${top})`;
+    if (element.dataset.bubble) element.style.setProperty('--tail', `${Math.max(16, Math.min(x - left, width - 16)).toFixed(1)}px`); // where it points
   }
 }

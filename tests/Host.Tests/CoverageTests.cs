@@ -11,6 +11,7 @@ public sealed class CoverageTests
         using var dock = new Form();
         _ = dock.Handle;
         using var coverage = new CoverageWatcher(dock);
+        Report(coverage, 1); // on, whatever the real screen is while the tests run
         var changes = new List<bool>();
         coverage.Changed += () => changes.Add(coverage.Hidden);
 

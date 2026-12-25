@@ -3,19 +3,22 @@
 import type { CSSProperties } from 'react';
 import { scaleOf } from '../dock/layout';
 import type { Theme } from '../theme/theme';
+import { Shade } from './Shade';
 import './surface.css';
 
 /** Space between the end of the bar, the logo and the first icon. */
 const BESIDE = { left: 27, right: 18 };
 
-export function Front({ theme, size, height }: { theme: Theme; size: number; height: number }) {
+/** "launch" changes each time an app is started. */
+export function Front({ theme, size, height, launch }: { theme: Theme; size: number; height: number; launch?: number }) {
   if (theme.skin) return null;
-  const k = scaleOf(size), room = theme.padX - BESIDE.left - BESIDE.right;
+  const k = scaleOf(size), room = theme.logoRoom + theme.padX - BESIDE.left - BESIDE.right;
   const box: CSSProperties = { left: BESIDE.left * k, width: room * k, top: 0, height };
   return (
     <>
       {theme.tag && <div className="tag" style={{ left: 30 * k, scale: k }}>{theme.tag}</div>}
-      {theme.logo && room >= 16 && <div className="logo" style={box}><Logo theme={theme} /></div>}
+      {theme.logo === '@shadegpt' ? <Shade theme={theme} height={height} launch={launch} />
+        : theme.logo && room >= 16 && <div className="logo" style={box}><Logo theme={theme} /></div>}
     </>
   );
 }

@@ -53,7 +53,7 @@ for (const [what, open] of Object.entries(oneAfterAnother)) {
 // The bars with the least space around their icons, where light reaches out furthest.
 for (const edge of ['bottom', 'top']) {
   test(`the light on an icon stays inside, at the ${edge}`, async () => {
-    for (const hoverLight of ['glow', 'ring', 'beam', 'shine', 'sparks', 'glitch']) {
+    for (const hoverLight of ['glow', 'ring', 'rim', 'beam', 'shine', 'sparks', 'glitch']) {
       await setUp({ edge, theme: 'aurora', hover: 'lift', hoverScale: 1.5, hoverLight });
       const { x, y } = await centre('beta');
       await dock.page.move(x, y);

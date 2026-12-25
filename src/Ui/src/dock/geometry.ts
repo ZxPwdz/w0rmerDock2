@@ -2,9 +2,9 @@
 // code aims with it, so the two can never disagree.
 import { layoutPanel, type PanelLayout } from '../folders/panelLayout';
 import { opensPanel, type Config, type Edge, type Item } from '../model/config';
-import { reach, type Theme } from '../theme/theme';
+import { crest, reach, type Theme } from '../theme/theme';
 import { BEHIND } from './guests';
-import { layoutBar, shareOf, slotX, type BarLayout, type Rect } from './layout';
+import { DESIGN_SIZE, layoutBar, shareOf, slotX, type BarLayout, type Rect } from './layout';
 import type { Ui } from './ui';
 
 export interface Room { width: number; height: number }
@@ -20,6 +20,13 @@ export interface Geometry {
   cells: (Item | null)[];
 }
 
+/** How far the logo of a look sticks out of a bar of normal size, towards the edge of the screen. */
+export function sticksOut(theme: Theme, edge: Edge): number {
+  const logo = crest(theme);
+  if (!logo) return 0;
+  return Math.max(0, edge === 'top' ? -logo.y : logo.y + logo.height - (DESIGN_SIZE + 2 * theme.padY));
+}
+
 const withGap = (list: Item[], drag: Ui['drag'], gap: number | null): (Item | null)[] => {
   const rest = drag?.item ? list.filter((i) => i.id !== drag.item!.id) : list;
   return gap === null ? rest : [...rest.slice(0, gap), null, ...rest.slice(gap)];
@@ -31,7 +38,7 @@ export function measure(config: Config, theme: Theme, view: Pick<Ui, 'folder' | 
   const own = withGap(config.items, drag, over?.kind === 'bar' || over?.kind === 'onto' ? over.gap : null);
   const apart = guests.length > 0 && own.length > 0 && (own.at(-1) ?? drag?.item)?.kind !== 'divider';
   const slots = [...own, ...(apart ? [BEHIND] : []), ...guests];
-  const bar = layoutBar(slots.map((s) => shareOf(s ?? drag?.item)), config, theme, { ...room, side: reach(theme).side }, own.length);
+  const bar = layoutBar(slots.map((s) => shareOf(s ?? drag?.item)), config, theme, { ...room, side: reach(theme).side, sticksOut: sticksOut(theme, config.edge) }, own.length);
   const folder = config.items.find((i) => opensPanel(i) && i.id === view.folder) ?? null;
   if (!folder) return { bar, slots, folder, panel: null, cells: [] };
 

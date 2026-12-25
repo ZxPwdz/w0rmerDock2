@@ -1,22 +1,23 @@
 // A look is a flat list of settings. A theme file only holds what differs from these defaults, and Style Studio builds
 // its controls from the sections below, so adding a setting here is all it takes to make it adjustable.
+import { DESIGN_SIZE } from '../dock/layout';
 
 export type Shape = 'round' | 'squircle' | 'cut';
 export type Material = 'solid' | 'glass' | 'carbon' | 'metal';
 export type Pattern = 'none' | 'grid' | 'hex' | 'lines' | 'dots' | 'screen';
 /** What the two ends of the bar are made of. */
-export type Ends = 'none' | 'armour' | 'steel' | 'blade' | 'casing' | 'corners' | 'terminal';
+export type Ends = 'none' | 'armour' | 'steel' | 'blade' | 'casing' | 'corners' | 'terminal' | 'spear';
 /** A small drawing beside the icons. */
 export type Mark = 'none' | 'slashes' | 'dots' | 'prompt' | 'meter';
-export type PlateStyle = 'classic' | 'glass' | 'outline' | 'metal' | 'socket' | 'crystal' | 'screen' | 'none' | 'picture';
-export type HoverLight = 'none' | 'glow' | 'ring' | 'beam' | 'shine' | 'sparks' | 'glitch';
+export type PlateStyle = 'classic' | 'glass' | 'outline' | 'metal' | 'socket' | 'bezel' | 'crystal' | 'screen' | 'none' | 'picture';
+export type HoverLight = 'none' | 'glow' | 'ring' | 'rim' | 'beam' | 'shine' | 'sparks' | 'glitch';
 /** What stands between two groups of icons. */
 export type Divider = 'light' | 'groove' | 'dots' | 'slashes' | 'space';
 /** The same in words. */
 export const dividers: [Divider, string][] = [['light', 'Light'], ['groove', 'Groove'], ['dots', 'Dots'], ['slashes', 'Slashes'], ['space', 'Only a space']];
 /** What lights up on the icon under the mouse, in words. */
 export const hoverLights: [HoverLight, string][] = [
-  ['none', 'None'], ['glow', 'Glow'], ['ring', 'Neon ring'], ['beam', 'Spotlight'], ['shine', 'Shine'], ['sparks', 'Sparks'], ['glitch', 'Glitch'],
+  ['none', 'None'], ['glow', 'Glow'], ['ring', 'Neon ring'], ['rim', 'Hot rim'], ['beam', 'Spotlight'], ['shine', 'Shine'], ['sparks', 'Sparks'], ['glitch', 'Glitch'],
 ];
 
 export interface Theme {
@@ -73,8 +74,10 @@ export interface Theme {
   ends: Ends;
   markLeft: Mark;
   markRight: Mark;
-  /** A picture at the left end: one that comes with the dock ("@cursex"), or a file of yours. */
+  /** A picture at the left end: one that comes with the dock ("@cursex", "@shadegpt"), or a file of yours. */
   logo: string;
+  /** More space at the left end than at the right, for a logo that is wider than the ends. */
+  logoRoom: number;
   strips: number;
 
   brackets: number;
@@ -93,6 +96,8 @@ export interface Theme {
   hoverStrength: number;
   guide: number;
   pulse: number;
+  /** A ring of light that opens around an app when it is started. */
+  portal: number;
 
   plate: PlateStyle;
   plateColor: string;
@@ -113,6 +118,8 @@ export interface Theme {
 
   font: string;
   textColor: string;
+  /** Names of icons in a card that points to its icon, instead of a plain one. */
+  bubble: boolean;
 
   /** File name of a Photoshop skin. When set it replaces everything drawn live, apart from the plates. */
   skin: string;
@@ -171,6 +178,7 @@ export const defaults: Theme = {
   markLeft: 'none',
   markRight: 'none',
   logo: '',
+  logoRoom: 0,
   strips: 0,
 
   brackets: 0,
@@ -189,6 +197,7 @@ export const defaults: Theme = {
   hoverStrength: 1,
   guide: 0,
   pulse: 0,
+  portal: 0,
 
   plate: 'classic',
   plateColor: '#272727',
@@ -206,6 +215,7 @@ export const defaults: Theme = {
 
   font: 'Segoe UI',
   textColor: '#ffffff',
+  bubble: false,
 
   skin: '',
 };
@@ -241,7 +251,7 @@ export function calmed(t: Theme, intensity: number): Theme {
   return {
     ...t, speed: t.speed * (0.35 + 0.65 * intensity), cycle: intensity > 0 ? t.cycle : 0,
     breathe: t.breathe * intensity, runner: t.runner * intensity, scan: t.scan * intensity, electric: t.electric * intensity,
-    rain: t.rain * intensity, embers: t.embers * intensity, pulse: t.pulse * intensity,
+    rain: t.rain * intensity, embers: t.embers * intensity, pulse: t.pulse * intensity, portal: t.portal * intensity,
     energy: t.energy * soft, veils: t.veils * soft, hoverStrength: t.hoverStrength * soft,
   };
 }
@@ -258,8 +268,8 @@ export function panelLook(t: Theme): Theme {
   // A skin picture has the wrong proportions for a panel, so that one is drawn, in the skin's colours.
   if (t.skin) t = completeTheme({ id: t.id, accent: t.accent, accent2: t.accent2, accentFlow: t.accentFlow, focus: 0.5, innerEnds: 0, radius: 6 });
   return {
-    ...t, tag: '', logo: '', ends: t.ends === 'corners' || t.ends === 'terminal' ? t.ends : 'none', markLeft: 'none', markRight: 'none',
-    strips: 0, guide: 0, pulse: 0, embers: 0, scan: 0, sheen: 0, electric: 0, rain: 0, veils: t.veils * 0.35, energy: t.energy * 0.6,
+    ...t, tag: '', logo: '', logoRoom: 0, ends: t.ends === 'corners' || t.ends === 'terminal' ? t.ends : 'none', markLeft: 'none', markRight: 'none',
+    strips: 0, guide: 0, pulse: 0, portal: 0, embers: 0, scan: 0, sheen: 0, electric: 0, rain: 0, veils: t.veils * 0.35, energy: t.energy * 0.6,
     brackets: Math.min(t.brackets, 24), radius: Math.min(t.radius, 34),
     frame: Math.min(t.frame, 6), rivets: t.ends === 'none' ? t.rivets : 0,
     ...(t.ends === 'casing' && { frame: 6, frameTint: 0, bevel: 0.6 }), // or a screen would be just a green square
@@ -276,16 +286,33 @@ export function reach(t: Theme, scale = 1) {
     t.brackets > 0 ? 13 : 0,
     t.runner > 0 ? 14 : 0,
     t.scan > 0 ? 12 : 0,
-    t.ends === 'corners' || t.ends === 'terminal' ? 16 : 0,
+    t.ends === 'corners' || t.ends === 'terminal' || t.ends === 'spear' ? 16 : 0,
     1,
   );
+  const side = Math.max(around, t.ends === 'spear' ? 23 : 0); // its points are where its light and its shadow meet
   const top = Math.max(around, t.embers > 0 ? EMBER_RISE : 0, t.tag ? 12 : 0, t.strips > 0 ? LAMP : 0);
   const bottom = Math.max(around, t.shadow > 0 ? 28 : 0, t.strips > 0 || t.guide > 0 ? LAMP : 0, t.electric > 0 ? 14 : 0);
-  return { side: Math.ceil(around * scale), top: Math.ceil(top * scale), bottom: Math.ceil(bottom * scale) };
+  return { side: Math.ceil(side * scale), top: Math.ceil(top * scale), bottom: Math.ceil(bottom * scale) };
 }
 
 const LAMP = 20;
 export const EMBER_RISE = 46;
+
+/** The spear was drawn 109 pixels high, together with the emblem that belongs to it. How much larger it is here. */
+export const spearScale = (t: Theme, scale = 1) => ((DESIGN_SIZE + 2 * t.padY) / 109) * scale;
+
+/**
+ * A logo that is taller than the bar: where it is, measured from the bar's upper left corner. It has an area of its own, or
+ * the desktop beside it could not be clicked all along the bar.
+ */
+export function crest(t: Theme, scale = 1) {
+  if (t.skin || t.logo !== '@shadegpt' || t.logoRoom < EMBLEM_ROOM) return null;
+  const k = spearScale(t, scale);
+  return { x: Math.floor(34 * k), y: Math.floor(-44 * k), width: Math.ceil(182 * k), height: Math.ceil(187 * k) };
+}
+
+/** The ShadeGPT logo needs this much room for its emblem, and this much for its lettering as well. */
+export const EMBLEM_ROOM = 150, LETTERING_ROOM = 400;
 
 // ---- Style Studio ---------------------------------------------------------------------------------------------------
 
@@ -369,6 +396,7 @@ export const sections: Section[] = [
       amount('sheen', 'Light follows the mouse'),
       amount('guide', 'Lamp follows the icons', 'It waits in the middle and glides to the icon under the mouse'),
       amount('pulse', 'Wave of light on a click'),
+      amount('portal', 'Portal when an app starts', 'A ring of light opens around its icon'),
     ],
   },
   { title: 'Hover effects', side: 'right', when: (t) => !!t.skin, fields: [hoverLight, hoverStrength] },
@@ -417,7 +445,7 @@ export const sections: Section[] = [
     fields: [
       {
         key: 'plate', label: 'Style', kind: 'choice',
-        options: [['classic', 'Classic'], ['glass', 'Glass'], ['outline', 'Outline'], ['metal', 'Metal'], ['socket', 'Socket'], ['crystal', 'Crystal'], ['screen', 'Screen'],
+        options: [['classic', 'Classic'], ['glass', 'Glass'], ['outline', 'Outline'], ['metal', 'Metal'], ['socket', 'Socket'], ['bezel', 'Steel rim'], ['crystal', 'Crystal'], ['screen', 'Screen'],
           ['none', 'None'], ['picture', 'My own pictures']],
       },
       colour('plateColor', 'Colour'),
@@ -467,7 +495,7 @@ export const sections: Section[] = [
     fields: [
       {
         key: 'ends', label: 'Made of', kind: 'choice', hint: 'They fill the space at the ends, so give them some',
-        options: [['none', 'Nothing'], ['armour', 'Armour'], ['steel', 'Steel'], ['blade', 'Blade'], ['casing', 'Casing'], ['corners', 'Bright corners'], ['terminal', 'Terminal']],
+        options: [['none', 'Nothing'], ['armour', 'Armour'], ['steel', 'Steel'], ['blade', 'Blade'], ['casing', 'Casing'], ['corners', 'Bright corners'], ['terminal', 'Terminal'], ['spear', 'Spear']],
       },
       { key: 'markLeft', label: 'Drawing on the left', kind: 'choice', options: marks },
       { key: 'markRight', label: 'Drawing on the right', kind: 'choice', options: marks },
@@ -477,7 +505,10 @@ export const sections: Section[] = [
     title: 'Logo',
     side: 'left',
     when: live,
-    fields: [{ key: 'logo', label: 'At the left end', kind: 'picture' }],
+    fields: [
+      { key: 'logo', label: 'At the left end', kind: 'picture' },
+      pixels('logoRoom', 'More room for it', 0, 480),
+    ],
   },
   {
     title: 'Details',
@@ -498,6 +529,7 @@ export const sections: Section[] = [
     side: 'right',
     fields: [
       { key: 'font', label: 'Font', kind: 'choice', options: [['Segoe UI', 'Segoe UI'], ['Bahnschrift', 'Bahnschrift'], ['Consolas', 'Consolas'], ['Georgia', 'Georgia']] },
+      { key: 'bubble', label: 'Names point to their icon', kind: 'toggle' },
     ],
   },
 ];

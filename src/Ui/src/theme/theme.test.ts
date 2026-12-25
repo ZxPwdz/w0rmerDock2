@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parts, themeUniforms } from '../surface/renderer';
 import { fragment } from '../surface/shader';
-import { calmed, completeTheme, lookGroups, panelLook, reach, sections, type Theme } from './theme';
+import { DESIGN_SIZE } from '../dock/layout';
+import { calmed, completeTheme, crest, lookGroups, panelLook, reach, sections, type Theme } from './theme';
 
 type LookFile = Partial<Theme> & { order: number };
 const files = Object.values(import.meta.glob<LookFile>('../../../../themes/*.json', { eager: true, import: 'default' })).sort((a, b) => a.order - b.order);
@@ -10,7 +11,7 @@ const fields = new Map(sections.flatMap((s) => s.fields).map((f) => [f.key as st
 describe('the looks that come with the dock', () => {
   it('have a section for the special ones', () => {
     expect(files.filter((f) => f.group === 'special').map((f) => f.name)).toEqual([
-      'Neon HUD // Overdrive', 'Neon HUD', 'Steam Inspired', 'CurseX // Crimson', 'Liquid Glass // Ice', 'Matrix Terminal', 'Titanium', 'Aurora', 'Retro CRT', 'Solar Flare',
+      'ShadeGPT', 'Neon HUD // Overdrive', 'Neon HUD', 'Steam Inspired', 'CurseX // Crimson', 'Liquid Glass // Ice', 'Matrix Terminal', 'Titanium', 'Aurora', 'Retro CRT', 'Solar Flare',
     ]);
   });
 
@@ -42,7 +43,7 @@ describe('the list of looks', () => {
   const builtIn = files.map((look) => completeTheme({ ...look, builtIn: true })), mine = completeTheme({ name: 'Mine' });
 
   it('starts with the showpieces and ends with your own', () => {
-    expect(titles([mine, ...builtIn])).toEqual([['Special styles', 10], ['More looks', 8], ['Yours', 1]]);
+    expect(titles([mine, ...builtIn])).toEqual([['Special styles', 11], ['More looks', 8], ['Yours', 1]]);
   });
 
   it('has no title without looks under it', () => {
@@ -51,7 +52,7 @@ describe('the list of looks', () => {
 });
 
 describe('animations turned down', () => {
-  const lights = ['breathe', 'runner', 'scan', 'electric', 'rain', 'embers', 'pulse'] as const, looks = files.map(completeTheme);
+  const lights = ['breathe', 'runner', 'scan', 'electric', 'rain', 'embers', 'pulse', 'portal'] as const, looks = files.map(completeTheme);
   const moving = [...lights, 'energy', 'veils', 'cycle', 'speed', 'hoverStrength'] as const;
 
   it('are as the look was made at full intensity', () => {
@@ -83,8 +84,8 @@ describe('animations turned down', () => {
 describe('a look elsewhere than on the bar', () => {
   it('gives a folder nothing that only suits a long bar', () => {
     for (const look of files.map(completeTheme)) {
-      const { tag, logo, markLeft, markRight, strips, guide } = panelLook(look);
-      expect([tag, logo, markLeft, markRight, strips, guide]).toEqual(['', '', 'none', 'none', 0, 0]);
+      const { tag, logo, logoRoom, markLeft, markRight, strips, guide, portal } = panelLook(look);
+      expect([tag, logo, logoRoom, markLeft, markRight, strips, guide, portal]).toEqual(['', '', 0, 'none', 'none', 0, 0, 0]);
     }
   });
 
@@ -93,5 +94,22 @@ describe('a look elsewhere than on the bar', () => {
       const whole = reach(look), half = reach(look, 0.5);
       for (const side of ['side', 'top', 'bottom'] as const) expect(Math.abs(half[side] - whole[side] / 2)).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe('a logo that is taller than the bar', () => {
+  const looks = files.map(completeTheme), shade = looks.find((look) => look.name === 'ShadeGPT')!;
+
+  it('has an area of its own, which grows with the icons', () => {
+    const whole = crest(shade)!, half = crest(shade, 0.5)!;
+    expect(whole.y).toBeLessThan(0);
+    expect(whole.y + whole.height).toBeGreaterThan(DESIGN_SIZE + 2 * shade.padY);
+    expect(whole.x + whole.width).toBeLessThan(shade.padX + shade.logoRoom);
+    for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(half[key] - whole[key] / 2)).toBeLessThanOrEqual(1);
+  });
+
+  it('is only there with the room for it, and without a skin picture', () => {
+    for (const change of [{ logoRoom: 100 }, { skin: 'mine.png' }, { logo: '' }, { logo: 'mine.png' }]) expect(crest({ ...shade, ...change })).toBeNull();
+    expect(looks.filter((look) => crest(look))).toEqual([shade]);
   });
 });

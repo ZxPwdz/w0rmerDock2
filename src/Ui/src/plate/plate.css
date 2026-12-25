@@ -170,6 +170,29 @@
 }
 .plate-socket .plate-gloss { opacity: var(--gloss); background: linear-gradient(to bottom, rgb(255 255 255 / .22), rgb(255 255 255 / .03) 42%, transparent 43%); }
 
+/* ---- bezel: black glass in a thin rim of steel, which catches the light at its corners ---- */
+
+.plate-bezel .plate-back {
+  background:
+    linear-gradient(to bottom, rgb(255 255 255 / .15), rgb(255 255 255 / .03) 26%, transparent 46% 74%, rgb(255 255 255 / .07)),
+    var(--plate);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / .8), 0 2px 7px 1px rgb(0 0 0 / .75);
+}
+.plate-bezel .plate-back::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: max(1px, 2.6%);
+  border-radius: inherit;
+  corner-shape: inherit;
+  background:
+    radial-gradient(40% 34% at 12% 8%, rgb(255 255 255 / .5), transparent), radial-gradient(40% 34% at 88% 8%, rgb(255 255 255 / .42), transparent),
+    radial-gradient(34% 26% at 12% 95%, rgb(255 255 255 / .28), transparent), radial-gradient(34% 26% at 88% 95%, rgb(255 255 255 / .28), transparent),
+    linear-gradient(to bottom, #98989c, #55555a 22%, #434347 72%, #7d787a);
+  mask: linear-gradient(#000, #000) content-box exclude, linear-gradient(#000, #000);
+}
+.plate-bezel .plate-gloss { opacity: var(--gloss); background: linear-gradient(to bottom, rgb(255 255 255 / .2), rgb(255 255 255 / .04) 40%, transparent 41%); }
+
 /* ---- crystal: clear, with a bright rim ---- */
 
 .plate-crystal .plate-back {

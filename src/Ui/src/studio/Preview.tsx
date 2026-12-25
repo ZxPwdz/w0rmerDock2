@@ -37,8 +37,8 @@ function usePreviewItems(count: number, dividers: boolean): Item[] {
 /** Where the bar goes in the middle of a preview, and how many icons fit on it. */
 function usePreview(theme: Theme, width: number, height: number, { plateSize, gap }: { plateSize: number; gap: number }, most = 99) {
   const k = scaleOf(plateSize), margin = Math.max(18, reach(theme, k).side + 4);
-  const fitting = Math.floor((width - 2 * margin - (2 * theme.padX - gap) * k) / (plateSize + gap * k));
-  const items = usePreviewItems(Math.max(1, Math.min(most, fitting)), most > 9);
+  const fitting = Math.floor((width - 2 * margin - (theme.logoRoom + 2 * theme.padX - gap) * k) / (plateSize + gap * k));
+  const items = usePreviewItems(Math.max(theme.logoRoom ? 4 : 1, Math.min(most, fitting)), most > 9); // beside a wide logo, a few smaller ones
   const layout = layoutBar(items.map(shareOf), { plateSize, gap, edge: 'top', edgeMargin: 0 }, theme, { width, height, side: margin / k });
   const bar: Rect = { ...layout.bar, y: Math.round((height - layout.bar.height) / 2) };
   return { items, layout, bar };

@@ -1,4 +1,4 @@
-import type { Theme } from '../theme/theme';
+import { crest, type Theme } from '../theme/theme';
 import { fragment, vertex } from './shader';
 
 /** Where the body lies on its canvas, in CSS pixels. */
@@ -28,7 +28,7 @@ const order = {
   shape: ['round', 'squircle', 'cut'],
   material: ['solid', 'glass', 'carbon', 'metal'],
   pattern: ['none', 'grid', 'hex', 'lines', 'dots', 'screen'],
-  ends: ['none', 'armour', 'steel', 'blade', 'casing', 'corners', 'terminal'],
+  ends: ['none', 'armour', 'steel', 'blade', 'casing', 'corners', 'terminal', 'spear'],
   mark: ['none', 'slashes', 'dots', 'prompt', 'meter'],
 } as const;
 
@@ -39,7 +39,7 @@ export function rgb(hex: string): [number, number, number] {
 
 /** The parts of the shader a look is made of. Its program holds nothing else. */
 export function parts(t: Theme): Record<string, number> {
-  const ends = order.ends.indexOf(t.ends), metalEnds = ends >= 1 && ends <= 4;
+  const ends = order.ends.indexOf(t.ends), metalEnds = ends >= 1 && ends <= 4, spear = t.ends === 'spear'; // that has its own frame
   return {
     SHAPE: order.shape.indexOf(t.shape),
     MATERIAL: order.material.indexOf(t.material),
@@ -48,7 +48,8 @@ export function parts(t: Theme): Record<string, number> {
     MARK_LEFT: order.mark.indexOf(t.markLeft),
     MARK_RIGHT: order.mark.indexOf(t.markRight),
     SHADOW: +(t.shadow > 0), GLOW: +(t.glow > 0 && t.glowStrength > 0), INNER: +(t.innerGlow > 0),
-    FRAME: +(t.frame > 0), BRUSHED: +(t.brushed > 0 && (t.frame > 0 || metalEnds)), RIVETS: +(t.rivets > 0),
+    CREST: +(spear && crest(t) !== null),
+    FRAME: +(t.frame > 0 && !spear), BRUSHED: +(t.brushed > 0 && ((t.frame > 0 && !spear) || metalEnds)), RIVETS: +(t.rivets > 0),
     BRACKETS: +(t.brackets > 0), STRIPS: +(t.strips > 0), GUIDE: +(t.guide > 0), PULSE: +(t.pulse > 0),
     CYCLE: +(t.cycle > 0), RUNNER: +(t.runner > 0), SCAN: +(t.scan > 0),
     PLASMA: +(t.energy > 0), SPARKS: +(t.embers > 0), VEILS: +(t.veils > 0), ELECTRIC: +(t.electric > 0), RAIN: +(t.rain > 0),

@@ -20,6 +20,7 @@ export const moods = {
   'retro-crt': { sky: ['#040604', '#111b10', '#39562c', '#c4e87c'], sun: '#fbffd2', far: '#3c5a34', near: '#050805', stars: 0.8 },
   'solar-flare': { sky: ['#0a0402', '#2e1005', '#963a08', '#ffb23a'], sun: '#fff0b4', far: '#8a3a0e', near: '#0a0402', stars: 0.8 },
   'neon-hud-overdrive': { sky: ['#04040f', '#0b1240', '#4b1a86', '#ff3cc8'], sun: '#9ff6ff', far: '#2c2a86', near: '#04050f', stars: 1 },
+  'shade-gpt': { sky: ['#030204', '#10060a', '#3a0b12', '#b3201c'], sun: '#ff8a70', far: '#4a1117', near: '#040204', stars: 1 },
   toxic: { sky: ['#030705', '#08210f', '#17602a', '#8dff5a'], sun: '#eaffc8', far: '#1f6a35', near: '#030805', stars: 1 },
   'blue-pink': { sky: ['#040716', '#111452', '#5a249a', '#ff6ec0'], sun: '#ffc6e8', far: '#3f2a94', near: '#050614', stars: 1 },
 };

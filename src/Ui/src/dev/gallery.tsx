@@ -1,5 +1,5 @@
 // Every look at real size over the wallpaper, with real icons. For development only: npm run dev, then /gallery.html
-// ?only=<id>,<id> shows some looks, ?special only the special ones, ?icons=<n> fewer icons.
+// ?only=<id>,<id> shows some looks, ?special only the special ones, ?icons=<n> fewer icons, ?gap=<n> the space between them.
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Config } from '../model/config';
@@ -9,15 +9,15 @@ import type { Wallpaper } from '../surface/renderer';
 import { SurfaceView } from '../surface/view';
 import { completeTheme, type Theme } from '../theme/theme';
 
-const query = new URLSearchParams(location.search);
+const query = new URLSearchParams(location.search), gap = Number(query.get('gap') ?? 10);
 const STRIP = 200;
 
 function Row({ theme, config, wall }: { theme: Theme; config: Config; wall: Wallpaper }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<SurfaceView>(null);
   const icons = config.items.slice(0, Number(query.get('icons') ?? 22));
-  const size = 52, gap = 10;
-  const width = icons.length * (size + gap) - gap + 2 * theme.padX, height = size + 2 * theme.padY;
+  const size = 52;
+  const first = theme.logoRoom + theme.padX, width = first + icons.length * (size + gap) - gap + theme.padX, height = size + 2 * theme.padY;
   const x = Math.round((1920 - width) / 2), y = Math.round((STRIP - height) / 2);
 
   useEffect(() => {
@@ -43,8 +43,8 @@ function Row({ theme, config, wall }: { theme: Theme; config: Config; wall: Wall
       <div className="front" style={{ transform: `translate(${x}px, ${y}px)` }}><Front theme={theme} size={size} height={height} /></div>
       {icons.map((item, i) => (
         <div key={item.id} style={{
-          position: 'absolute', left: x + theme.padX + i * (size + gap), top: y + theme.padY, width: size, height: size,
-          '--edge': edgeAt(theme, (theme.padX + i * (size + gap) + size / 2) / width) ?? theme.accent,
+          position: 'absolute', left: x + first + i * (size + gap), top: y + theme.padY, width: size, height: size,
+          '--edge': edgeAt(theme, (first + i * (size + gap) + size / 2) / width) ?? theme.accent,
         } as React.CSSProperties}>
           <Plate theme={theme} icon={item.icon} shape={item.iconShape} />
         </div>

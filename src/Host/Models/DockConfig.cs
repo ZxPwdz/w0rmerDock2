@@ -10,7 +10,7 @@ public enum DockEdge { Bottom, Top }
 public enum HoverMode { Pop, Wave, Lift, Tilt, Jelly, None }
 
 /// <summary>What lights up on the icon under the mouse. "Look" leaves it to the look.</summary>
-public enum HoverLight { Look, None, Glow, Ring, Beam, Shine, Sparks, Glitch }
+public enum HoverLight { Look, None, Glow, Ring, Rim, Beam, Shine, Sparks, Glitch }
 
 /// <summary>
 /// Everything the dock remembers, saved as data\dock.json. The page has the same shape in src/Ui/src/model/config.ts.

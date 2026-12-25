@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { layoutBar, pull, shareOf, slotAt, slotX, spring, targetOnBar, wave, waveGrowth } from './layout';
 
 const setup = { plateSize: 52, gap: 10, edge: 'bottom', edgeMargin: 40 } as const;
-const look = { padX: 37, padY: 23, skin: '' };
+const look = { padX: 37, padY: 23, skin: '', logoRoom: 0 };
 const room = { width: 1920, height: 680, side: 8 };
 const icons = (count: number) => Array<number>(count).fill(1);
 const bar = (count: number, change = {}) => layoutBar(icons(count), { ...setup, ...change }, look, room);
@@ -57,6 +57,43 @@ describe('layout', () => {
     for (let i = 0; i < 5; i++) for (const off of [-30, 0, 30]) expect(slotAt(l, slotX(l, i) + off)).toBe(i);
     expect(slotAt(l, slotX(l, 0) - 32)).toBe(-1);
     expect(slotAt(l, slotX(l, 4) + 32)).toBe(-1);
+  });
+});
+
+describe('room for a logo at the left end', () => {
+  const withLogo = (count: number, change = {}) => layoutBar(icons(count), { ...setup, ...change }, { ...look, logoRoom: 400 }, room);
+
+  it('makes the bar that much longer, and the icons keep to the rest of it', () => {
+    const l = withLogo(8), without = bar(8);
+    expect([l.lead, l.bar.width, l.pitch]).toEqual([400, without.bar.width + 400, without.pitch]);
+    expect([l.places[0].x - 26 - l.bar.x, l.bar.x + l.bar.width - l.places[7].x - 26]).toEqual([437, 37]);
+  });
+
+  it('shrinks along with the icons, and stays on the screen with them', () => {
+    const l = withLogo(40);
+    expect(l.size).toBeLessThan(52);
+    expect(l.lead).toBe(Math.round((400 * l.size) / 52));
+    expect(l.bar.width).toBeLessThanOrEqual(1920 - 16);
+  });
+
+  it('leaves the hint on an empty dock its place beside the logo', () => expect(withLogo(0).bar.width).toBe(730));
+
+  it('is no place for icons: what is dropped there comes first', () => {
+    const l = withLogo(5);
+    expect(slotAt(l, l.bar.x + 200)).toBe(-1);
+    expect(targetOnBar(l, null, { x: l.bar.x + 200, y: l.middle })).toEqual({ kind: 'gap', index: 0 });
+  });
+
+  it('is not needed by a skin picture', () => {
+    expect(layoutBar(icons(5), setup, { ...look, skin: 'mine.png', logoRoom: 400 }, room)).toEqual(layoutBar(icons(5), setup, { ...look, skin: 'mine.png' }, room));
+  });
+
+  it('keeps a logo that sticks out of the bar on the screen, however close to the edge the bar was wished', () => {
+    const away = (edge: 'top' | 'bottom', edgeMargin: number) => {
+      const { y, height } = layoutBar(icons(5), { ...setup, edge, edgeMargin }, look, { ...room, sticksOut: 30 }).bar;
+      return edge === 'top' ? y : room.height - y - height;
+    };
+    expect([away('top', 0), away('bottom', 0), away('top', 40), away('bottom', 40)]).toEqual([30, 30, 40, 40]);
   });
 });
 

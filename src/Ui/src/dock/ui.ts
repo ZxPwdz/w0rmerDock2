@@ -46,12 +46,14 @@ export interface Ui {
   leaving: { item: Item; from: Rect; to?: { x: number; y: number } } | null;
   /** Where the mouse let go of an icon that now sits in the open folder. */
   landed: { id: string; x: number; y: number } | null;
+  /** An app that is being started right now, in a look that opens a portal around it: the middle and the size of its icon. */
+  launch: { id: string; key: number; at: { x: number; y: number; size: number } } | null;
   /** The mouse is at the dock, or was a moment ago. See autohide.ts. */
   near: boolean;
 }
 
 export const ui = createStore<Ui>({
-  hovered: null, folder: null, live: null, naming: false, menu: null, popover: null, toast: null, drag: null, leaving: null, landed: null, near: true,
+  hovered: null, folder: null, live: null, naming: false, menu: null, popover: null, toast: null, drag: null, leaving: null, landed: null, launch: null, near: true,
 });
 
 export const closeEverything = () => ui.set({ folder: null, naming: false, menu: null, popover: null, ...(ui.get().toast?.raise && { toast: null }) });

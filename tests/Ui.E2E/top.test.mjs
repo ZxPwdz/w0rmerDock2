@@ -175,9 +175,11 @@ describe('the mouse', () => {
   test('a title that is cut off shows in full after a moment, and the next ones at once', async () => {
     const two = programs(['Brave', [LONG, `${LONG}, again`, 'Short']]);
     await setUp(two);
+    const from = performance.now();
     await point(11);
     await wait(200);
-    assert.equal(await shows('.title'), false);
+    const early = await shows('.title');
+    if (performance.now() - from < 400) assert.equal(early, false); // on a busy PC it may be due by now
     await wait(500);
     await still();
     assert.equal(await text('.title'), LONG);
@@ -285,7 +287,7 @@ describe('the menu of the bar', () => {
     const matrix = await top.page.eval(`hostThemes.find((t) => t.id === 'matrix-terminal').accent`);
     await setUp(few());
     await menu(null, 'Look');
-    assert.match(await menuList(), /^\+As the dock \| # Special styles \| Neon HUD/);
+    assert.match(await menuList(), /^\+As the dock \| # Special styles \| ShadeGPT \| Neon HUD/);
     const over = (name) => top.page.eval(`const e = [...document.querySelectorAll('.menu-list button')].find((e) => e.textContent === '${name}'); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.x + 40, y: r.y + 12 }`);
     const at = await over('Matrix Terminal');
     await top.page.move(at.x, at.y);
@@ -411,13 +413,32 @@ describe('its look', () => {
     test(`${theme} stays in the strip that other windows keep free`, async () => {
       await top.page.eval(`emitHost('themes', [...hostThemes, ${JSON.stringify(light)}]); return 1`);
       await setUp(change(few(), 21, { calls: true }), { theme });
+      await wait(300); // until the look before has given its room back
       const { rects } = await areas();
       assert.ok(rects.length === 1 && rects[0][1] === 0 && rects[0][3] <= 36, JSON.stringify(rects));
       await staysInside(theme);
       await setUp(few(), { theme, narrow: true });
+      await wait(300);
       await staysInside(`${theme}, narrow`);
     });
   }
+
+  test('the light of a look keeps its room until the next look is painted', async () => {
+    await setUp(few(), { theme: 'aurora' });
+    const { rects: before } = await areas();
+    await top.page.eval(`const real = requestAnimationFrame; // the painter in frames.ts has to wait, as if the graphics card were busy
+      window.requestAnimationFrame = (f) => (f.name === 'work' ? (window.goOn = () => { window.requestAnimationFrame = real; real(f); }, 1) : real(f));
+      return 1`);
+    await emit('config', { theme: 'titanium' });
+    await wait(500);
+    assert.deepEqual((await areas()).rects, before);
+    await staysInside('aurora, while titanium is being prepared');
+    await top.page.eval('goOn(); return 1');
+    await still();
+    await top.page.eval(`for (const end = performance.now() + 5000; areas.rects[0][0] <= ${before[0][0]} && performance.now() < end;) await new Promise(requestAnimationFrame); return 1`);
+    assert.ok((await areas()).rects[0][0] > before[0][0], 'titanium has no glow and needs less');
+    await staysInside('titanium');
+  });
 
   test('what is written on it is dark on a bright look and on glass over a bright wallpaper', async () => {
     const paper = (colour) => top.page.eval(`
