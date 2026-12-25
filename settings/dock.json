@@ -4,7 +4,7 @@
   "edge": "bottom",
   "edgeMargin": 40,
   "layer": "desktop",
-  "plateSize": 46,
+  "plateSize": 40,
   "gap": 10,
   "hover": "pop",
   "hoverScale": 1.2,
@@ -14,6 +14,7 @@
   "autoHide": false,
   "showRunning": true,
   "searchHotkey": "Ctrl+Alt+D",
+  "notesHotkey": "Ctrl+Alt+N",
   "animations": 0.6,
   "iconFolders": [
     "C:\\w0rmerdock_2\\Resources"
@@ -130,6 +131,14 @@
       "target": "shortcuts\\MobaXterm_Personal_26.0.exe - Shortcut.lnk",
       "icon": "mobaxterm-personal-26-0-exe-shortcut-91986a50.png",
       "iconShape": "round"
+    },
+    {
+      "id": "146c000943",
+      "kind": "widget",
+      "name": "Memory",
+      "widget": "memory"
     }
-  ]
+  ],
+  "desk": [],
+  "deskLocked": false
 }
