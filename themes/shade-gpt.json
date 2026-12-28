@@ -1,7 +1,7 @@
 {
   "id": "shade-gpt",
   "name": "ShadeGPT",
-  "order": 0,
+  "order": 6,
   "group": "special",
   "accent": "#ff1a14",
   "shape": "cut",

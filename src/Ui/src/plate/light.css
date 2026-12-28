@@ -26,6 +26,20 @@
 .light::before, .light::after { position: absolute; border-radius: inherit; corner-shape: inherit; }
 :is(.dock, .stage)[data-calm] .light::before, :is(.dock, .stage)[data-calm] .light::after { animation: none !important; }
 
+/* An instrument is round, and larger than its place on the bar. */
+:is([data-gauge="ring"], [data-gauge="halo"], [data-gauge="housing"]) > .light:not(.light-beam) {
+  --plate-radius: 50%;
+  --plate-corner: round;
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  height: 124%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+}
+[data-gauge="halo"] > .light:not(.light-beam) { height: 153%; }
+[data-gauge="housing"] > .light:not(.light-beam) { height: 160%; }
+
 /* ---- a soft light behind the plate ---- */
 
 .light-glow {

@@ -1,4 +1,4 @@
-import { crest, type Theme } from '../theme/theme';
+import { crest, isFramed, type Theme } from '../theme/theme';
 import { fragment, vertex } from './shader';
 
 /** Where the body lies on its canvas, in CSS pixels. */
@@ -28,7 +28,7 @@ const order = {
   shape: ['round', 'squircle', 'cut'],
   material: ['solid', 'glass', 'carbon', 'metal'],
   pattern: ['none', 'grid', 'hex', 'lines', 'dots', 'screen'],
-  ends: ['none', 'armour', 'steel', 'blade', 'casing', 'corners', 'terminal', 'spear'],
+  ends: ['none', 'armour', 'steel', 'blade', 'casing', 'corners', 'terminal', 'spear', 'arrow', 'lens', 'core', 'beat', 'crown'],
   mark: ['none', 'slashes', 'dots', 'prompt', 'meter'],
 } as const;
 
@@ -39,7 +39,7 @@ export function rgb(hex: string): [number, number, number] {
 
 /** The parts of the shader a look is made of. Its program holds nothing else. */
 export function parts(t: Theme): Record<string, number> {
-  const ends = order.ends.indexOf(t.ends), metalEnds = ends >= 1 && ends <= 4, spear = t.ends === 'spear'; // that has its own frame
+  const ends = order.ends.indexOf(t.ends), metalEnds = ends >= 1 && ends <= 4, framed = isFramed(t);
   return {
     SHAPE: order.shape.indexOf(t.shape),
     MATERIAL: order.material.indexOf(t.material),
@@ -47,9 +47,9 @@ export function parts(t: Theme): Record<string, number> {
     ENDS: ends,
     MARK_LEFT: order.mark.indexOf(t.markLeft),
     MARK_RIGHT: order.mark.indexOf(t.markRight),
-    SHADOW: +(t.shadow > 0), GLOW: +(t.glow > 0 && t.glowStrength > 0), INNER: +(t.innerGlow > 0),
-    CREST: +(spear && crest(t) !== null),
-    FRAME: +(t.frame > 0 && !spear), BRUSHED: +(t.brushed > 0 && ((t.frame > 0 && !spear) || metalEnds)), RIVETS: +(t.rivets > 0),
+    SHADOW: +(t.shadow > 0), GLOW: +(t.glow > 0 && t.glowStrength > 0 && !framed), INNER: +(t.innerGlow > 0),
+    CREST: +(framed && crest(t) !== null), ROOM: +(framed && t.logoRoom >= 60),
+    FRAME: +(t.frame > 0 && !framed), BRUSHED: +(t.brushed > 0 && ((t.frame > 0 && !framed) || metalEnds)), RIVETS: +(t.rivets > 0),
     BRACKETS: +(t.brackets > 0), STRIPS: +(t.strips > 0), GUIDE: +(t.guide > 0), PULSE: +(t.pulse > 0),
     CYCLE: +(t.cycle > 0), RUNNER: +(t.runner > 0), SCAN: +(t.scan > 0),
     PLASMA: +(t.energy > 0), SPARKS: +(t.embers > 0), VEILS: +(t.veils > 0), ELECTRIC: +(t.electric > 0), RAIN: +(t.rain > 0),
@@ -68,6 +68,7 @@ export function themeUniforms(t: Theme): Record<string, number | number[]> {
     uFrame: t.frame, uFrameTop: rgb(t.frameTop), uFrameBottom: rgb(t.frameBottom),
     uFrameTint: t.frameTint, uBevel: t.bevel, uBrushed: t.brushed, uRivets: t.rivets,
     uEnd: Math.max(48, t.padX), // the ends fill the space beside the icons
+    uRoom: t.logoRoom + t.padX,
     uLightTop: t.lightTop, uLightBottom: t.lightBottom, uLightSides: t.lightSides, uFocus: t.focus, uSheen: t.sheen,
     uGlow: t.glow, uGlowStrength: t.glowStrength, uInnerGlow: t.innerGlow, uInnerEnds: t.innerEnds,
     uBreathe: t.breathe,

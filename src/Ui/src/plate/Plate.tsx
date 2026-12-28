@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { IconShape } from '../model/config';
 import { rgb } from '../surface/renderer';
-import type { Theme } from '../theme/theme';
+import { isFramed, type Theme } from '../theme/theme';
 import './plate.css';
 
 const brightness = (hex: string) => {
@@ -68,6 +68,7 @@ export function themeStyle(t: Theme): CSSProperties {
     '--light': t.hoverStrength,
     '--speed': t.speed,
     '--icon-filter': tint(t.accent, t.iconTint),
+    ...(isFramed(t) && t.ends !== 'spear' && { '--badge': t.accent, '--badge-text': brightness(t.accent) > 0.6 ? '#121212' : '#fff' }),
     '--plate-back': picture(t.plateBack),
     '--plate-front': picture(t.plateFront),
   } as CSSProperties;

@@ -1,4 +1,5 @@
 // Takes the pictures in the README again, from the dock's own pages: node docs/make-pictures.mjs [name...]
+// With the ids of looks among the names, "looks" only takes those.
 // Uses the icons of the dock in dist\w0rmerDock2, or of the one in settings when nothing is built yet. The notes in them
 // are the examples of the stand-in for the program (mockNotes.ts), never anybody's own.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -97,6 +98,18 @@ const mix = (mixer, width, height, quality, images, code) => mixer.eval(`
   ${code}
   return new Uint8Array(await (await canvas.convertToBlob({ type: 'image/webp', quality: ${quality} })).arrayBuffer()).toBase64()`).then((d) => Buffer.from(d, 'base64'));
 
+/** The CurseX family is shown with a gauge and an open program, because both look different there. Cyber Pulse needs room for its bars. */
+const FAMILY = { 'cursex-neon-hud': 7, 'cursex-dark-glass': 7, 'cursex-metal-core': 7, 'cursex-cyber-pulse': 6, 'cursex-elite': 7 };
+const curseX = async (page, id, more = {}, apps = FAMILY[id]) => {
+  const names = ['This PC', 'Brave', 'Discord', 'Steam', 'Premiere', 'Visual Studio Code', 'Notepad++', 'Everything'].slice(0, apps);
+  await icons(page, names, { theme: id, open: { apps: [], others: true }, ...more });
+  await page.eval(`
+    emitHost('config', { items: [...hostConfig.items, ...${JSON.stringify([divider('one'), widget('memory')])}] });
+    emitHost('system', ${JSON.stringify({ ...readings, memory: 85, memoryUsed: 13.6 * 2 ** 30 })});
+    return 1`);
+  await windows(page, [['x32dbg', 'x32dbg', { title: 'One', front: true }, 'Two']]);
+};
+
 const POINTER = 'M.6.9v13.6l3.2-3 2 4.9 2.3-1-2-4.7h4.4z';
 
 const SIX = ['Brave', 'Discord', 'Steam', 'Premiere', 'Visual Studio Code', 'Everything'];
@@ -168,19 +181,58 @@ async function onDesktop(browser, shot, { width, height, top = 30 }, dock) {
   return Buffer.from(data, 'base64');
 }
 
+/** A look at work: the pointer comes in from below, goes along the icons, starts one, and leaves again. "fill" puts the icons on the bar. */
+async function film(browser, id, height, quality, fill) {
+  const sharp = 1.5, FRAME = 50, page = await open(browser, WIDTH, height, '', sharp);
+  await desktop(page, id);
+  await fill(page);
+  await page.eval(`
+    document.body.insertAdjacentHTML('beforeend', \`<svg id="pointer" width="20" height="30" viewBox="0 0 12 18" style="position: fixed; left: 0; top: 0; z-index: 99; opacity: 0; pointer-events: none;
+      filter: drop-shadow(0 2px 3px rgb(0 0 0 / .5))"><path d="${POINTER}" fill="#fff" stroke="#111" stroke-width=".9"/></svg>\`);
+    return 1`);
+  await ready(page);
+  const places = await page.eval(`return [...document.querySelectorAll('.tile .plate')].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }).sort((a, b) => a.x - b.x)`);
+  const point = async (x, y, shown) => {
+    await page.eval(`Object.assign(document.getElementById('pointer').style, { transform: 'translate(${x}px, ${y}px)', opacity: ${shown} }); return 1`);
+    if (shown > 0.5) await page.move(x, y); else await page.leave();
+  };
+  // Where the pointer is from frame to frame. It comes in from below, goes along the icons, starts one, and leaves again.
+  const [from, to] = [places[6], places[3]], ease = (k) => k * k * (3 - 2 * k), START = 62, COUNT = 112;
+  const path = (i) => {
+    if (i < 6 || i >= 104) return [from.x + 60, height - 8, 0];
+    if (i < 14) { const k = ease((i - 6) / 8); return [from.x + 60 * (1 - k), height - 8 + (from.y + 8 - height + 8) * k, Math.min(1, (i - 5) / 4)]; }
+    if (i < 50) { const k = ease((i - 14) / 36); return [from.x + (to.x + 5 - from.x) * k, from.y + 8, 1]; }
+    if (i < 90) return [to.x + 5, to.y + 8, 1];
+    const k = ease((i - 90) / 14);
+    return [to.x + 5 + 70 * k, to.y + 8 + (height - 8 - to.y - 8) * k, 1 - Math.max(0, (k - 0.6) / 0.4)];
+  };
+  const whole = { x: 0, y: 0, width: WIDTH, height }, band = { x: 0, y: 16, width: WIDTH, height: 180 }, frames = []; // the corners are round
+  await page.eval('holdClock(); await passTime(1000); return 1');
+  for (let i = 0; i < COUNT; i++) {
+    await point(...path(i));
+    if (i === START) { await page.down(); await page.up(); }
+    await page.eval(`await passTime(${FRAME}); return 1`);
+    const clip = i ? band : whole;
+    const data = Buffer.from((await page.send('Page.captureScreenshot', { format: 'webp', quality, clip: { ...clip, scale: 1 } })).data, 'base64');
+    if (i > 1 && frames.at(-1).data.equals(data)) frames.at(-1).duration += FRAME;
+    else frames.push({ x: clip.x * sharp, y: clip.y * sharp, width: clip.width * sharp, height: clip.height * sharp, duration: FRAME, data });
+  }
+  save(`look-${id}`, animatedWebp(WIDTH * sharp, height * sharp, frames));
+}
+
 // ---- the pictures -------------------------------------------------------------------------------------------------------
 
 const pictures = {
   /** The top of the page: the dock goes through its looks while the mouse glides over it. */
   async hero(browser) {
-    // The pointer is on the right for two looks and then on the left for two: ShadeGPT has its logo on the left.
-    const height = 440, sharp = 1.5, looks = ['shade-gpt', 'neon-hud-overdrive', 'classic-red', 'aurora', 'solar-flare', 'matrix-terminal', 'cursex-crimson', 'liquid-glass-ice'];
+    // The pointer is on the right for two looks and then on the left for two: those with a logo have it on the left.
+    const height = 440, sharp = 1.5, looks = ['cursex-elite', 'shade-gpt', 'aurora', 'solar-flare', 'cursex-metal-core', 'cursex-cyber-pulse', 'classic-red', 'liquid-glass-ice'];
     const FRAME = 50, EACH = 36, FADE = 8, total = looks.length * EACH;
-    const band = { x: 0, y: 232, width: WIDTH, height: 192 }; // all that moves while a look is on
+    const band = { x: 0, y: 226, width: WIDTH, height: 198 }; // all that moves while a look is on
     const whole = { x: 0, y: 0, width: WIDTH, height };
 
     const record = async (id, k) => {
-      const page = await open(browser, WIDTH, height, '', sharp), { name, accent = '#ff0000', padY = 23 } = look(id);
+      const page = await open(browser, WIDTH, height, '', sharp), { name, accent = '#ff0000', padY = 23, logoRoom = 0 } = look(id);
       await page.eval(`
         document.head.insertAdjacentHTML('beforeend', \`<style>
           #title { position: fixed; inset: 58px 0 auto; text-align: center; color: #fff; font-family: Bahnschrift; pointer-events: none }
@@ -198,8 +250,11 @@ const pictures = {
         };
         return 1`);
       await desktop(page, id);
-      await icons(page, ['This PC', 'Brave', 'Discord', ['Games', 'Steam', 'Discord'], 'Steam', 'Premiere', ['Workshop', 'Visual Studio Code', 'Notepad++', 'x32dbg', 'MobaXterm'],
-        'Visual Studio Code', 'Everything', 'MobaXterm'], { theme: id, hover: 'wave', hoverScale: 1.45, showNames: false, edgeMargin: 74 - padY });
+      // Beside a wide logo there is room for fewer, or the wave would push the ends of the bar out of the picture.
+      const wide = logoRoom > 200, workshop = ['Workshop', 'Visual Studio Code', 'Notepad++', 'x32dbg', 'MobaXterm'];
+      await icons(page, wide ? ['This PC', 'Brave', 'Discord', 'Steam', 'Premiere', workshop, 'Visual Studio Code', 'Everything']
+        : ['This PC', 'Brave', 'Discord', ['Games', 'Steam', 'Discord'], 'Steam', 'Premiere', workshop, 'Visual Studio Code', 'Everything', 'MobaXterm'],
+        { theme: id, plateSize: logoRoom > 400 ? 46 : 52, hover: 'wave', hoverScale: 1.45, showNames: false, edgeMargin: 74 - padY });
       await ready(page);
       const first = k * EACH - FADE / 2, count = EACH + FADE, frames = [];
       await page.eval(`holdClock(); for (let i = 24; i > 0; i--) await glide(${first} - i); return 1`);
@@ -232,56 +287,66 @@ const pictures = {
     save('hero', animatedWebp(WIDTH * sharp, height * sharp, film));
   },
 
-  /** ShadeGPT is at its best while something happens: the light follows the mouse, and then an app is started. */
+  /** These two are at their best while something happens: the light follows the mouse, and then an app is started. */
   async shade(browser) {
-    const id = 'shade-gpt', height = 210, sharp = 1.5, FRAME = 50, plateSize = 48;
-    const page = await open(browser, WIDTH, height, '', sharp), tall = plateSize * (1 + (2 * look(id).padY) / 52);
-    await desktop(page, id);
-    await icons(page, ['This PC', 'Brave', 'Discord', 'Steam', 'Premiere', 'Visual Studio Code', 'Notepad++', 'Everything'], { theme: id, plateSize, edgeMargin: Math.round((height - tall) / 2) });
-    await page.eval(`
-      document.body.insertAdjacentHTML('beforeend', \`<svg id="pointer" width="20" height="30" viewBox="0 0 12 18" style="position: fixed; left: 0; top: 0; z-index: 99; opacity: 0; pointer-events: none;
-        filter: drop-shadow(0 2px 3px rgb(0 0 0 / .5))"><path d="${POINTER}" fill="#fff" stroke="#111" stroke-width=".9"/></svg>\`);
-      return 1`);
-    await ready(page);
-    const places = await page.eval(`return [...document.querySelectorAll('.tile .plate')].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }).sort((a, b) => a.x - b.x)`);
-    const point = async (x, y, shown) => {
-      await page.eval(`Object.assign(document.getElementById('pointer').style, { transform: 'translate(${x}px, ${y}px)', opacity: ${shown} }); return 1`);
-      if (shown > 0.5) await page.move(x, y); else await page.leave();
-    };
-    // Where the pointer is from frame to frame. It comes in from below, goes along the icons, starts one, and leaves again.
-    const [from, to] = [places[6], places[3]], ease = (k) => k * k * (3 - 2 * k), START = 62, COUNT = 112;
-    const path = (i) => {
-      if (i < 6 || i >= 104) return [from.x + 60, height - 8, 0];
-      if (i < 14) { const k = ease((i - 6) / 8); return [from.x + 60 * (1 - k), height - 8 + (from.y + 8 - height + 8) * k, Math.min(1, (i - 5) / 4)]; }
-      if (i < 50) { const k = ease((i - 14) / 36); return [from.x + (to.x + 5 - from.x) * k, from.y + 8, 1]; }
-      if (i < 90) return [to.x + 5, to.y + 8, 1];
-      const k = ease((i - 90) / 14);
-      return [to.x + 5 + 70 * k, to.y + 8 + (height - 8 - to.y - 8) * k, 1 - Math.max(0, (k - 0.6) / 0.4)];
-    };
-    const whole = { x: 0, y: 0, width: WIDTH, height }, band = { x: 0, y: 16, width: WIDTH, height: 180 }, film = []; // the corners are round
-    await page.eval('holdClock(); await passTime(1000); return 1');
-    for (let i = 0; i < COUNT; i++) {
-      await point(...path(i));
-      if (i === START) { await page.down(); await page.up(); }
-      await page.eval(`await passTime(${FRAME}); return 1`);
-      const clip = i ? band : whole;
-      const data = Buffer.from((await page.send('Page.captureScreenshot', { format: 'webp', quality: 80, clip: { ...clip, scale: 1 } })).data, 'base64');
-      if (i > 1 && film.at(-1).data.equals(data)) film.at(-1).duration += FRAME;
-      else film.push({ x: clip.x * sharp, y: clip.y * sharp, width: clip.width * sharp, height: clip.height * sharp, duration: FRAME, data });
+    const height = 210, plateSize = 48, tall = plateSize * (1 + (2 * look('shade-gpt').padY) / 52);
+    await film(browser, 'shade-gpt', height, 80, (page) =>
+      icons(page, ['This PC', 'Brave', 'Discord', 'Steam', 'Premiere', 'Visual Studio Code', 'Notepad++', 'Everything'], { theme: 'shade-gpt', plateSize, edgeMargin: Math.round((height - tall) / 2) }));
+  },
+  async pulse(browser) {
+    await film(browser, 'cursex-cyber-pulse', 210, 74, (page) => curseX(page, 'cursex-cyber-pulse', { edgeMargin: 42 }));
+  },
+
+  /** The CurseX family on one poster. */
+  async family(browser) {
+    const wide = 826, tall = 136, plateSize = 43, page = await open(browser, wide, tall);
+    const family = [['neon-hud', 'Neon HUD', 'Futuristic'], ['dark-glass', 'Dark Glass', 'Clean &amp; modern'], ['metal-core', 'Metal Core', 'Bold &amp; strong'], ['cyber-pulse', 'Cyber Pulse', 'Animated'], ['elite', 'Elite', 'Premium']];
+    await page.eval(`document.getElementById('desktop').remove(); return 1`);
+    const rows = [];
+    for (const [name, title, text] of family) {
+      await curseX(page, `cursex-${name}`, { plateSize, edgeMargin: name === 'cyber-pulse' ? 16 : 30 });
+      await ready(page, 700);
+      const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+      rows.push(`<div class="row"><p><b>${title}</b>${text}</p><img src="data:image/png;base64,${data}"></div>`);
     }
-    save(`look-${id}`, animatedWebp(WIDTH * sharp, height * sharp, film));
+    const logo = await page.eval(`return document.querySelector('.cursex').outerHTML`);
+    await page.send('Page.close');
+
+    const sheet = await open(browser, WIDTH, 838);
+    await sheet.eval(`
+      document.querySelector('.dock').remove();
+      document.getElementById('desktop').innerHTML = ${JSON.stringify(`<style>
+        #desktop { overflow: hidden; --accent: #ff1428; color: #fff; font-family: Bahnschrift, sans-serif; background:
+          radial-gradient(46% 24% at 50% 8%, rgb(255 20 40 / .34), transparent), radial-gradient(38% 30% at 0% 100%, rgb(255 20 40 / .2), transparent), radial-gradient(34% 34% at 100% 62%, rgb(255 20 40 / .16), transparent),
+          repeating-linear-gradient(103deg, rgb(255 255 255 / .016) 0 1px, transparent 1px 5px), linear-gradient(#0d0709, #060405) }
+        #desktop .cursex { position: absolute !important; left: 314px !important; top: 22px !important; width: 372px !important; height: 142px !important; filter: drop-shadow(0 0 22px rgb(255 20 40 / .5)) }
+        #desktop .behind .cursex { left: 560px !important; top: -190px !important; width: 1900px !important; height: 726px !important; opacity: .05; filter: none }
+        #desktop h2 { position: absolute; inset: 158px 0 auto; margin: 0; text-align: center; font-size: 15px; font-weight: 600; letter-spacing: .52em; text-indent: .52em; text-transform: uppercase; color: #d9d3d5 }
+        #desktop .row { position: absolute; left: 0; width: 100%; height: ${tall}px }
+        #desktop .row img { position: absolute; left: ${WIDTH - wide - 6}px; top: 0; width: ${wide}px }
+        #desktop .row p { position: absolute; left: 30px; top: 50%; translate: 0 -50%; margin: 0; padding-left: 12px; border-left: 3px solid var(--accent); font-size: 13px; line-height: 1.35; color: #a89fa2 }
+        #desktop .row b { display: block; font-size: 20px; line-height: 1.15; font-weight: 700; color: #fff; text-transform: uppercase; letter-spacing: .01em }</style>
+        <div class="behind">`)} + ${JSON.stringify(logo)} + '</div>' + ${JSON.stringify(logo)} + '<h2>Custom dock themes</h2>' + ${JSON.stringify(rows.join(''))};
+      document.querySelectorAll('#desktop .row').forEach((row, i) => { row.style.top = 192 + i * 125 + 'px'; });
+      await Promise.all([...document.querySelectorAll('#desktop img')].map((i) => i.decode()));
+      return 1`);
+    await wait(500);
+    save('cursex', await picture(sheet));
   },
 
   /** Every other look that comes with the dock, at the size it has on the desktop, and one skin made in Photoshop. */
   async looks(browser) {
     const height = 190, skin = 'v1-dock-jay-pink', page = await open(browser, 500, height);
-    const looks = await page.eval(`return hostThemes.filter((t) => (t.builtIn && t.id !== 'shade-gpt') || t.id === '${skin}').map((t) => ({ padY: 23, ...t }))`);
+    const looks = await page.eval(`return hostThemes.filter((t) => (t.builtIn && !['shade-gpt', 'cursex-cyber-pulse'].includes(t.id)) || t.id === '${skin}').map((t) => ({ padY: 23, ...t }))`);
     for (const { id, padY, group } of looks) {
+      if (only.length && !only.includes(id)) continue;
       // Much of what makes a special look happens at its ends, so those get more room. Some have a row of the page to themselves.
-      const [width, apps] = ['neon-hud-overdrive', 'cursex-crimson', skin].includes(id) ? [WIDTH, TEN] : group === 'special' ? [630, SIX.slice(0, 5)] : [500, SIX];
+      const [width, apps] = FAMILY[id] || ['neon-hud-overdrive', 'cursex-crimson', skin].includes(id) ? [WIDTH, TEN] : group === 'special' ? [630, SIX.slice(0, 5)] : [500, SIX];
       await page.size(width, height, SHARP);
       await desktop(page, moods[id] ? id : 'blue-pink');
-      await icons(page, apps, { theme: id, edgeMargin: Math.round((height - 52 - 2 * padY) / 2) });
+      const edgeMargin = Math.round((height - 52 - 2 * padY) / 2);
+      if (FAMILY[id]) await curseX(page, id, { edgeMargin });
+      else await icons(page, apps, { theme: id, edgeMargin, open: { apps: [], others: false } });
       await ready(page, 900);
       save(`look-${id === skin ? 'photoshop' : id}`, await picture(page));
     }
@@ -404,12 +469,13 @@ const pictures = {
     save('search', await picture(page));
   },
 
-  /** The widgets in the colours of four looks. */
+  /** The widgets in the colours of five looks. In the last one the gauges are more than icons. */
   async widgets(browser) {
-    const width = 500, height = 150, looks = ['neon-hud', 'liquid-glass-ice', 'titanium', 'cursex-crimson'], cells = [];
+    const width = 500, height = 150, looks = ['neon-hud', 'liquid-glass-ice', 'titanium', 'cursex-crimson', 'cursex-metal-core'], cells = [];
     const page = await open(browser, width, height);
     await page.eval(`document.getElementById('desktop').style.borderRadius = 0; emitHost('system', ${JSON.stringify(readings)}); return 1`);
     for (const id of looks) {
+      if (FAMILY[id]) await page.size(2 * width, height, SHARP);
       await desktop(page, id);
       await icons(page, [], { theme: id, edgeMargin: Math.round((height - 52 - 2 * (look(id).padY ?? 23)) / 2),
         items: [widget('clock'), widget('clock', 'hands'), widget('cpu'), widget('gpu'), widget('memory')] });
@@ -417,7 +483,7 @@ const pictures = {
       cells.push((await page.send('Page.captureScreenshot', { format: 'png' })).data);
     }
     const mixer = await browser.open('about:blank');
-    save('widgets', await mix(mixer, 2 * width * SHARP, 2 * height * SHARP, 0.93, cells, `
+    save('widgets', await mix(mixer, 2 * width * SHARP, 3 * height * SHARP, 0.93, cells, `
       c.beginPath(); c.roundRect(0, 0, canvas.width, canvas.height, ${16 * SHARP}); c.clip();
       images.forEach((picture, i) => c.drawImage(picture, (i % 2) * ${width * SHARP}, Math.floor(i / 2) * ${height * SHARP}));`));
   },
@@ -512,7 +578,7 @@ const pictures = {
     await icons(studio, TEN, { theme: 'toxic' });
     await studio.eval(`
       document.getElementById('desktop').style.display = 'none';
-      const some = ['cursex-crimson', 'matrix-terminal', 'aurora', 'classic-red'];
+      const some = ['cursex-metal-core', 'classic-red']; // as many as fit without scrolling
       emitHost('themes', [...hostThemes.filter((t) => some.includes(t.id)), ${themes}]);
       return 1`);
     await ready(studio);
@@ -686,7 +752,7 @@ const pictures = {
   },
 };
 
-const wanted = process.argv.slice(2);
+const asked = process.argv.slice(2), wanted = asked.filter((name) => name in pictures), only = asked.filter((name) => !(name in pictures));
 const [stopServer, browser] = await Promise.all([startServer(), startBrowser(WIDTH, 460)]);
 try {
   for (const [name, take] of Object.entries(pictures)) if (!wanted.length || wanted.includes(name)) await take(browser);

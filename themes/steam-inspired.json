@@ -1,7 +1,7 @@
 {
   "id": "steam-inspired",
   "name": "Steam Inspired",
-  "order": 3,
+  "order": 9,
   "group": "special",
   "accent": "#19b4ff",
   "shape": "cut",

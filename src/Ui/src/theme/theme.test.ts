@@ -9,9 +9,11 @@ const files = Object.values(import.meta.glob<LookFile>('../../../../themes/*.jso
 const fields = new Map(sections.flatMap((s) => s.fields).map((f) => [f.key as string, f]));
 
 describe('the looks that come with the dock', () => {
-  it('have a section for the special ones', () => {
+  it('have a section for the CurseX family and one for the special ones', () => {
+    expect(files.filter((f) => f.group === 'cursex').map((f) => f.name)).toEqual(
+      ['Neon HUD', 'Dark Glass', 'Metal Core', 'Cyber Pulse', 'Elite', 'Crimson'].map((name) => `CurseX // ${name}`));
     expect(files.filter((f) => f.group === 'special').map((f) => f.name)).toEqual([
-      'ShadeGPT', 'Neon HUD // Overdrive', 'Neon HUD', 'Steam Inspired', 'CurseX // Crimson', 'Liquid Glass // Ice', 'Matrix Terminal', 'Titanium', 'Aurora', 'Retro CRT', 'Solar Flare',
+      'ShadeGPT', 'Neon HUD // Overdrive', 'Neon HUD', 'Steam Inspired', 'Liquid Glass // Ice', 'Matrix Terminal', 'Titanium', 'Aurora', 'Retro CRT', 'Solar Flare',
     ]);
   });
 
@@ -42,8 +44,13 @@ describe('the list of looks', () => {
   const titles = (looks: Theme[]) => lookGroups(looks).map((group) => [group.title, group.looks.length]);
   const builtIn = files.map((look) => completeTheme({ ...look, builtIn: true })), mine = completeTheme({ name: 'Mine' });
 
-  it('starts with the showpieces and ends with your own', () => {
-    expect(titles([mine, ...builtIn])).toEqual([['Special styles', 11], ['More looks', 8], ['Yours', 1]]);
+  it('starts with the family and the showpieces, and ends with your own', () => {
+    expect(titles([mine, ...builtIn])).toEqual([['CurseX', 6], ['Special styles', 10], ['More looks', 8], ['Yours', 1]]);
+  });
+
+  it('has each look once, in an order of its own', () => {
+    expect(new Set(files.map((f) => f.order)).size).toBe(files.length);
+    expect(lookGroups(builtIn).flatMap((group) => group.looks.map((t) => t.id)).sort()).toEqual(builtIn.map((t) => t.id).sort());
   });
 
   it('has no title without looks under it', () => {

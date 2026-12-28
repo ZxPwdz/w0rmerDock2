@@ -1,5 +1,5 @@
 /* The bar itself, the name tag that sits on its top edge, and the logo at its left end. */
-.surface, .surface-plain, .front, .tag, .logo, .shade { position: absolute; pointer-events: none; }
+.surface, .surface-plain, .front, .tag, .logo, .shade, .cursex { position: absolute; pointer-events: none; }
 .surface-plain { background: var(--card); border: 1px solid var(--accent); }
 
 .front { left: 0; top: 0; }
@@ -21,6 +21,13 @@
 }
 @keyframes eyes { 12% { opacity: 1; } 40% { opacity: .75; } }
 .shade-word { font: 700 59.7px "Segoe UI", sans-serif; }
+
+.cursex { overflow: visible; }
+/* Its ring turns on by a quarter when an app is started, and the blades flash. */
+.cursex [data-live] .cursex-ring { animation: ring-on 1.1s cubic-bezier(.2, .9, .2, 1); }
+.cursex [data-live] .cursex-blades { animation: blades-flash 1.1s ease-out; }
+@keyframes ring-on { from { rotate: -90deg; } }
+@keyframes blades-flash { 0%, 100% { filter: none; } 14% { filter: brightness(1.9) saturate(.7) drop-shadow(0 0 22px var(--accent)); } }
 
 .tag {
   top: 0;

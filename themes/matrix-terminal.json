@@ -1,7 +1,7 @@
 {
   "id": "matrix-terminal",
   "name": "Matrix Terminal",
-  "order": 6,
+  "order": 11,
   "group": "special",
   "accent": "#29ff5e",
   "shape": "cut",

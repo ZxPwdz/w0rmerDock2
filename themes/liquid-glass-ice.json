@@ -1,7 +1,7 @@
 {
   "id": "liquid-glass-ice",
   "name": "Liquid Glass // Ice",
-  "order": 5,
+  "order": 10,
   "group": "special",
   "accent": "#8cc8ff",
   "accent2": "#b9e0ff",

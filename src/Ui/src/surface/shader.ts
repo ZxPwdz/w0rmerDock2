@@ -8,6 +8,7 @@
 // The names in capitals are filled in per look, see "parts" in renderer.ts: a look's program only holds what that look
 // uses. One program with everything in it would take a graphics chip six seconds to prepare, and slow down every frame.
 
+import { frameBodies, frameLights, frameShapes } from './frames';
 import { spearBody, spearLight, spearShape } from './spear';
 
 export const vertex = `#version 300 es
@@ -46,6 +47,7 @@ uniform float uGlow, uGlowStrength, uInnerGlow, uInnerEnds, uBreathe;
 uniform float uBrackets;
 uniform float uRunner, uScan, uEnergy, uEmbers, uVeils, uElectric, uRain;
 uniform float uEnd;        // length of the ends
+uniform float uRoom;       // everything to the left of the icons
 uniform float uStrips, uGuide, uPulseStrength;
 
 out vec4 result;
@@ -93,12 +95,16 @@ void shine(vec3 c, float a) { sum = vec4(sum.rgb + c * a, sum.a + clamp(a, 0., 1
 
 #if ENDS == 7
 ${spearShape}
+#elif ENDS >= 8
+${frameShapes}
 #endif
 
 float edge(vec2 p) {
   float r = min(uRadius, min(uBody.z, uBody.w));
 #if ENDS == 7
   return spear(p * DRAWN, vec4(0.)) / DRAWN;
+#elif ENDS >= 8
+  return frame(p * DRAWN) / DRAWN;
 #elif SHAPE == 2 // corners cut off at 45 degrees
   p = abs(p) - uBody.zw;
   p = p.y > p.x ? p.yx : p;
@@ -383,6 +389,25 @@ void main() {
 #else
   const float wave = 0.;
 #endif
+#if ENDS >= 8
+  vec2 q = p * DRAWN;
+#if ROOM
+  float room = uRoom * DRAWN;
+#else
+  const float room = 41.; // no logo, so the icons stand right behind the left end
+#endif
+  float far = uBody.z * DRAWN, T = q.y + 44., L = q.x + far, R = q.x - far, D = L - room, W = 2. * far - room;
+  vec2 l = vec2(L, T), r = vec2(R, T), m = vec2(D, T);
+  cut = inside;
+  grain = .84 + .3 * noise(vec2(q.x * .021, 3.)) + .1 * noise(vec2(q.x * .3, q.y * 1.7)) + .5 * follow;
+  live = swell * (1. + .8 * follow + 1.3 * wave);
+#if RUNNER
+  { // light travels along the upper edge one way, and back along the lower one
+    float to = (fract(uTime * .11) - .5) * (2. * far + 420.) * (T < 44. ? 1. : -1.);
+    live *= 1. - .22 * uRunner + uRunner * (1.1 * spot(q.x, to, 90.) + .4 * spot(q.x, to, 260.));
+  }
+#endif
+#endif
 
   // ---- around the body ----
 #if SHADOW
@@ -511,6 +536,8 @@ void main() {
     // ---- metal ends ----
 #if ENDS == 7
 ${spearBody}
+#elif ENDS >= 8
+${frameBodies}
 #elif ENDS >= 1 && ENDS <= 4
     float metal = metalAt(p);
     if (metal < 8.) {
@@ -595,6 +622,8 @@ ${spearBody}
   // ---- light along the edges ----
 #if ENDS == 7
 ${spearLight}
+#elif ENDS >= 8
+${frameLights}
 #else
   float up = max(-normal.y, 0.), down = max(normal.y, 0.);
   float edgeLight = uLightTop * up * up + uLightBottom * down * down;
@@ -606,7 +635,7 @@ ${spearLight}
 #endif
   shine(hot, inside * band(depth, sideDepth, max(sideDepth, 0.) + 1.15) * open_ * uLightSides * normal.x * normal.x * middleY);
 #endif
-#if PULSE && ENDS != 7
+#if PULSE && ENDS < 7
   shine(hot, inside * band(depth, -2., 1.8) * open_ * flat_ * min(wave, 1.));
 #endif
 #if SCAN && PATTERN != 5
@@ -654,7 +683,7 @@ ${spearLight}
 #endif
   }
 #endif
-#if GUIDE && ENDS != 7
+#if GUIDE && ENDS < 7
   lamp(p, accentAt(vec2(uSpot.x / (2. * uBody.z) + .5, .5)), uSpot.x, 22. + 3. * uSpot.y, 1., uGuide * (.8 + .4 * uSpot.y));
 #endif
 #if ELECTRIC
@@ -664,7 +693,7 @@ ${spearLight}
   }
 #endif
 
-#if RUNNER
+#if RUNNER && ENDS < 8
   {
     float whole = 4. * (uBody.z + uBody.w), here = outline(p);
     for (int i = 0; i < 2; i++) {

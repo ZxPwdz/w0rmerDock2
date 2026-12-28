@@ -175,8 +175,8 @@ test('the special styles stand apart at the top of the list, and can be tried on
   const accent = () => dock.page.eval(`getComputedStyle(document.querySelector('.dock')).getPropertyValue('--accent')`);
   await menu('Looks');
   const list = await groups();
-  assert.deepEqual(Object.keys(list).slice(0, 2), ['Special styles', 'More looks']);
-  assert.equal(list['Special styles'].length, 11);
+  assert.deepEqual(Object.keys(list).slice(0, 3), ['CurseX', 'Special styles', 'More looks']);
+  assert.deepEqual([list.CurseX.length, list['Special styles'].length], [6, 10]);
   assert.deepEqual(list['Special styles'].slice(0, 3), ['ShadeGPT', 'Neon HUD // Overdrive', 'Neon HUD']);
   assert.ok(list['More looks'].includes('Classic Red') && !list['More looks'].some((name) => list['Special styles'].includes(name)));
 

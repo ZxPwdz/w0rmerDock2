@@ -6,9 +6,14 @@ export type Shape = 'round' | 'squircle' | 'cut';
 export type Material = 'solid' | 'glass' | 'carbon' | 'metal';
 export type Pattern = 'none' | 'grid' | 'hex' | 'lines' | 'dots' | 'screen';
 /** What the two ends of the bar are made of. */
-export type Ends = 'none' | 'armour' | 'steel' | 'blade' | 'casing' | 'corners' | 'terminal' | 'spear';
+export type Ends = 'none' | 'armour' | 'steel' | 'blade' | 'casing' | 'corners' | 'terminal' | 'spear' | 'arrow' | 'lens' | 'core' | 'beat' | 'crown';
+/** Ends that are a frame around the whole bar as well, with an outline of their own. The last five are those of the CurseX looks. */
+const frames: readonly Ends[] = ['spear', 'arrow', 'lens', 'core', 'beat', 'crown'];
+export const isFramed = (t: Theme) => frames.includes(t.ends);
 /** A small drawing beside the icons. */
 export type Mark = 'none' | 'slashes' | 'dots' | 'prompt' | 'meter';
+/** What the gauges for processor, graphics and memory look like: on a plate like an icon, or as an instrument of their own that is wider. */
+export type GaugeStyle = 'plate' | 'ring' | 'halo' | 'housing';
 export type PlateStyle = 'classic' | 'glass' | 'outline' | 'metal' | 'socket' | 'bezel' | 'crystal' | 'screen' | 'none' | 'picture';
 export type HoverLight = 'none' | 'glow' | 'ring' | 'rim' | 'beam' | 'shine' | 'sparks' | 'glitch';
 /** What stands between two groups of icons. */
@@ -25,7 +30,7 @@ export interface Theme {
   name: string;
   builtIn?: boolean;
   /** Looks that come with the dock and are listed in a section of their own. */
-  group?: 'special';
+  group?: 'cursex' | 'special';
 
   accent: string;
   accent2: string;
@@ -74,7 +79,7 @@ export interface Theme {
   ends: Ends;
   markLeft: Mark;
   markRight: Mark;
-  /** A picture at the left end: one that comes with the dock ("@cursex", "@shadegpt"), or a file of yours. */
+  /** A picture at the left end: one that comes with the dock ("@curse-x", "@cursex", "@shadegpt"), or a file of yours. */
   logo: string;
   /** More space at the left end than at the right, for a logo that is wider than the ends. */
   logoRoom: number;
@@ -114,6 +119,7 @@ export interface Theme {
   fillTiles: boolean;
   plateBack: string;
   plateFront: string;
+  gauge: GaugeStyle;
   divider: Divider;
 
   font: string;
@@ -211,6 +217,7 @@ export const defaults: Theme = {
   fillTiles: false,
   plateBack: '',
   plateFront: '',
+  gauge: 'plate',
   divider: 'light',
 
   font: 'Segoe UI',
@@ -256,10 +263,11 @@ export function calmed(t: Theme, intensity: number): Theme {
   };
 }
 
-/** The list of looks, in the order people get to see it: the showpieces, the others, and the ones they made themselves. */
+/** The list of looks, in the order people get to see it: a family, the showpieces, the others, and the ones they made themselves. */
 export const lookGroups = (looks: Theme[]) => ([
+  { title: 'CurseX', special: true, looks: looks.filter((t) => t.group === 'cursex') },
   { title: 'Special styles', special: true, looks: looks.filter((t) => t.group === 'special') },
-  { title: 'More looks', special: false, looks: looks.filter((t) => t.builtIn && t.group !== 'special') },
+  { title: 'More looks', special: false, looks: looks.filter((t) => t.builtIn && !t.group) },
   { title: 'Yours', special: false, looks: looks.filter((t) => !t.builtIn) },
 ]).filter((group) => group.looks.length > 0);
 
@@ -268,11 +276,12 @@ export function panelLook(t: Theme): Theme {
   // A skin picture has the wrong proportions for a panel, so that one is drawn, in the skin's colours.
   if (t.skin) t = completeTheme({ id: t.id, accent: t.accent, accent2: t.accent2, accentFlow: t.accentFlow, focus: 0.5, innerEnds: 0, radius: 6 });
   return {
-    ...t, tag: '', logo: '', logoRoom: 0, ends: t.ends === 'corners' || t.ends === 'terminal' ? t.ends : 'none', markLeft: 'none', markRight: 'none',
+    ...t, tag: '', logo: '', logoRoom: 0, gauge: 'plate', ends: t.ends === 'corners' || t.ends === 'terminal' ? t.ends : 'none', markLeft: 'none', markRight: 'none',
     strips: 0, guide: 0, pulse: 0, portal: 0, embers: 0, scan: 0, sheen: 0, electric: 0, rain: 0, veils: t.veils * 0.35, energy: t.energy * 0.6,
     brackets: Math.min(t.brackets, 24), radius: Math.min(t.radius, 34),
     frame: Math.min(t.frame, 6), rivets: t.ends === 'none' ? t.rivets : 0,
     ...(t.ends === 'casing' && { frame: 6, frameTint: 0, bevel: 0.6 }), // or a screen would be just a green square
+    ...(isFramed(t) && t.ends !== 'spear' && { frame: 2, frameTop: '#a9a9b0', frameBottom: '#4a474c' }), // a thin rim, like that of the plates
   };
 }
 
@@ -286,20 +295,25 @@ export function reach(t: Theme, scale = 1) {
     t.brackets > 0 ? 13 : 0,
     t.runner > 0 ? 14 : 0,
     t.scan > 0 ? 12 : 0,
-    t.ends === 'corners' || t.ends === 'terminal' || t.ends === 'spear' ? 16 : 0,
+    t.ends === 'corners' || t.ends === 'terminal' || isFramed(t) ? 16 : 0,
     1,
   );
-  const side = Math.max(around, t.ends === 'spear' ? 23 : 0); // its points are where its light and its shadow meet
-  const top = Math.max(around, t.embers > 0 ? EMBER_RISE : 0, t.tag ? 12 : 0, t.strips > 0 ? LAMP : 0);
+  const side = Math.max(around, t.ends === 'beat' ? 28 : isFramed(t) ? 23 : 0); // its points are where its light and its shadow meet
+  const top = Math.max(around, t.embers > 0 ? EMBER_RISE : 0, t.tag ? 12 : 0, t.strips > 0 ? LAMP : 0, pulseRise(t));
   const bottom = Math.max(around, t.shadow > 0 ? 28 : 0, t.strips > 0 || t.guide > 0 ? LAMP : 0, t.electric > 0 ? 14 : 0);
   return { side: Math.ceil(side * scale), top: Math.ceil(top * scale), bottom: Math.ceil(bottom * scale) };
 }
 
 const LAMP = 20;
 export const EMBER_RISE = 46;
+/** How far the bars beside a look with a pulse rise above it, their light included. */
+export const pulseRise = (t: Theme) => (t.ends === 'beat' && !t.skin ? 42 * drawnScale(t) : 0);
 
 /** The spear was drawn 109 pixels high, together with the emblem that belongs to it. How much larger it is here. */
 export const spearScale = (t: Theme, scale = 1) => ((DESIGN_SIZE + 2 * t.padY) / 109) * scale;
+
+/** The CurseX frames were drawn 88 pixels high, and so was their logo. How much larger they are here. */
+export const drawnScale = (t: Theme, scale = 1) => ((DESIGN_SIZE + 2 * t.padY) / 88) * scale;
 
 /**
  * A logo that is taller than the bar: where it is, measured from the bar's upper left corner. It has an area of its own, or
@@ -457,6 +471,7 @@ export const sections: Section[] = [
       { key: 'iconSize', label: 'Icon size', kind: 'range', min: 0.5, max: 1.2, step: 0.01, unit: '%' },
       amount('iconTint', 'Icons in the accent colour'),
       { key: 'fillTiles', label: 'Square icons fill the plate', kind: 'toggle' },
+      { key: 'gauge', label: 'Gauges', kind: 'choice', hint: 'For the processor, the graphics card and the memory', options: [['plate', 'On a plate'], ['ring', 'Ring'], ['halo', 'Ring of light'], ['housing', 'In steel']] },
       { key: 'divider', label: 'Dividers between them', kind: 'choice', options: dividers },
     ],
   },
@@ -495,7 +510,8 @@ export const sections: Section[] = [
     fields: [
       {
         key: 'ends', label: 'Made of', kind: 'choice', hint: 'They fill the space at the ends, so give them some',
-        options: [['none', 'Nothing'], ['armour', 'Armour'], ['steel', 'Steel'], ['blade', 'Blade'], ['casing', 'Casing'], ['corners', 'Bright corners'], ['terminal', 'Terminal'], ['spear', 'Spear']],
+        options: [['none', 'Nothing'], ['armour', 'Armour'], ['steel', 'Steel'], ['blade', 'Blade'], ['casing', 'Casing'], ['corners', 'Bright corners'], ['terminal', 'Terminal'], ['spear', 'Spear'],
+          ['arrow', 'Arrow of light'], ['lens', 'Lens'], ['core', 'Bolted steel'], ['beat', 'Pulse bars'], ['crown', 'Silver points']],
       },
       { key: 'markLeft', label: 'Drawing on the left', kind: 'choice', options: marks },
       { key: 'markRight', label: 'Drawing on the right', kind: 'choice', options: marks },

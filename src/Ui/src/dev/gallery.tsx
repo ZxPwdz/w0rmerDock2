@@ -1,5 +1,5 @@
 // Every look at real size over the wallpaper, with real icons. For development only: npm run dev, then /gallery.html
-// ?only=<id>,<id> shows some looks, ?special only the special ones, ?icons=<n> fewer icons, ?gap=<n> the space between them.
+// ?only=<id>,<id> shows some looks, ?special or ?cursex only those of that group, ?icons=<n> fewer icons, ?gap=<n> the space between them.
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Config } from '../model/config';
@@ -65,7 +65,7 @@ function Gallery() {
     })();
   }, []);
   const only = query.get('only')?.split(',');
-  return data?.themes.filter((t) => !t.skin && (!only || only.includes(t.id)) && (!query.has('special') || t.group === 'special'))
+  return data?.themes.filter((t) => !t.skin && (!only || only.includes(t.id)) && (['special', 'cursex'].every((group) => !query.has(group) || t.group === group)))
     .map((t) => <Row key={t.id} theme={t} config={data.config} wall={data.wall} />);
 }
 

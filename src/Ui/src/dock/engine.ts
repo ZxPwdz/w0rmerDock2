@@ -1,6 +1,6 @@
 import type { Edge, HoverMode, Item } from '../model/config';
 import type { Point } from './geometry';
-import { pull, shareOf, slotX, spring, wave, widthOf, type BarLayout, type Rect, type Spring } from './layout';
+import { pull, slotX, spring, wave, widthOf, type BarLayout, type Rect, type Spring } from './layout';
 
 interface Tile {
   x: Spring; y: Spring; pop: Spring;
@@ -8,7 +8,7 @@ interface Tile {
   turn: Spring; nod: Spring;
   /** Squeezed flat (above 0) or tall (below 0). */
   squash: Spring;
-  /** How wide it is, compared to an icon. Whatever is narrower is part of the bar: it goes along, but never pops up. */
+  /** How wide it is, compared to an icon. Whatever is narrower is part of the bar: it goes along, but never pops up. What is wider is as much taller. */
   share: number;
   slot: number; written: string;
 }
@@ -55,9 +55,9 @@ export class BarEngine {
     for (const id of this.tiles.keys()) if (id !== held?.id && !items.some((i) => i?.id === id)) this.tiles.delete(id);
     items.forEach((item, slot) => {
       if (!item) return;
-      const tile = this.tiles.get(item.id);
-      if (tile) tile.slot = slot;
-      else this.tiles.set(item.id, newTile(slotX(layout, slot), 0, first ? 1 : 0.4, slot, shareOf(item)));
+      const tile = this.tiles.get(item.id), share = layout.places[slot].width / layout.size;
+      if (tile) Object.assign(tile, { slot, share });
+      else this.tiles.set(item.id, newTile(slotX(layout, slot), 0, first ? 1 : 0.4, slot, share));
     });
     if (first) {
       this.left.at = layout.bar.x;
@@ -84,7 +84,7 @@ export class BarEngine {
     if (!at && !this.hovered) return;
     if (at) this.mouse = at;
     const tile = hovered && hovered !== this.hovered ? this.tiles.get(hovered) : null;
-    if (tile?.share === 1 && this.setup?.hover === 'jelly' && !calm.matches) tile.squash.speed = -7 * Math.sqrt(this.setup.scale - 1);
+    if (tile && tile.share >= 1 && this.setup?.hover === 'jelly' && !calm.matches) tile.squash.speed = -7 * Math.sqrt(this.setup.scale - 1);
     this.hovered = hovered;
     this.wake();
   }
@@ -151,7 +151,7 @@ export class BarEngine {
     moving = move(this.right, bar.x + bar.width, 20, 0.15) || moving;
     moving = move(this.swell, hover === 'wave' && this.hovered ? 1 : 0, 17, 0, 0.004) || moving;
     for (const [id, tile] of this.tiles) {
-      const held = id === this.held?.id, hovered = !held && id === this.hovered && tile.share === 1;
+      const held = id === this.held?.id, hovered = !held && id === this.hovered && tile.share >= 1;
       const lifted = hovered && hover === 'lift' ? (edge === 'bottom' ? -LIFT : LIFT) * (scale - 1) * layout.size : 0;
       if (!held) {
         moving = move(tile.x, slotX(layout, tile.slot), 20, 0.15) || moving;
@@ -182,7 +182,7 @@ export class BarEngine {
   private place(id: string, tile: Tile) {
     const { layout, hover, edge } = this.setup!;
     if (hover !== 'wave' || id === this.held?.id) return { x: tile.x.at, y: layout.middle + tile.y.at, scale: tile.pop.at };
-    const w = wave(layout, this.mouse.x, this.extra()), scale = (tile.share === 1 ? w.scale(tile.x.at) : 1) * tile.pop.at;
+    const w = wave(layout, this.mouse.x, this.extra()), scale = (tile.share >= 1 ? w.scale(tile.x.at) : 1) * tile.pop.at;
     // Grow away from the edge of the screen, out of the bar.
     const lift = ((scale - 1) * layout.size) / 2;
     return { x: w.move(tile.x.at), y: layout.middle + tile.y.at + (edge === 'bottom' ? -lift : lift), scale };
@@ -215,7 +215,7 @@ export class BarEngine {
   private drawLabel() {
     const id = this.held?.id ?? this.hovered, tile = id && this.tiles.get(id);
     if (!this.label || !tile || !this.setup) return;
-    const { layout, edge } = this.setup, { x, y, scale } = this.place(id, tile), half = (layout.size * scale) / 2;
+    const { layout, edge } = this.setup, { x, y, scale } = this.place(id, tile), half = (layout.size * Math.max(1, tile.share) * scale) / 2;
     const { element, width } = this.label;
     const left = Math.max(6, Math.min(x - width / 2, innerWidth - width - 6)), away = element.dataset.bubble ? BUBBLE_DISTANCE : LABEL_DISTANCE;
     const top = edge === 'bottom' ? `calc(${(y - half - away).toFixed(1)}px - 100%)` : `${(y + half + away).toFixed(1)}px`;

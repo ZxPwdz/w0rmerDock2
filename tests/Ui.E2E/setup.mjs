@@ -64,7 +64,7 @@ export function useDock() {
 
     items: () => page.eval('hostConfig.items'),
     order: async () => (await dock.items()).map((i) => (i.kind === 'folder' ? `${i.name}(${i.items.map((x) => x.name).join(' ')})` : i.name)).join(' '),
-    centre: (id) => page.eval(`const r = document.querySelector('.dock [data-id="${id}"] .plate').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, width: r.width }`),
+    centre: (id) => page.eval(`const r = document.querySelector('.dock [data-id="${id}"] :is(.plate, .instrument)').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, width: r.width }`),
     text: (selector) => page.eval(`document.querySelector('${selector}')?.textContent ?? null`),
     label: () => page.eval(`document.querySelector('.label[data-shown]')?.textContent ?? null`),
     shows: (selector) => page.eval(`!!document.querySelector('${selector}')`),

@@ -1,6 +1,6 @@
 // A look as it will be on the desktop: a piece of your wallpaper, the bar, and your own icons on it.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { DESIGN_SIZE, layoutBar, scaleOf, shareOf, slotAt, slotX, widthOf, type BarLayout, type Rect } from '../dock/layout';
+import { DESIGN_SIZE, gaugeStyle, layoutBar, scaleOf, shareOf, slotAt, slotX, widthOf, type BarLayout, type Rect } from '../dock/layout';
 import type { Item } from '../model/config';
 import { getState, useStore, useWorn } from '../model/store';
 import { ItemIcon } from '../plate/FolderIcon';
@@ -39,7 +39,7 @@ function usePreview(theme: Theme, width: number, height: number, { plateSize, ga
   const k = scaleOf(plateSize), margin = Math.max(18, reach(theme, k).side + 4);
   const fitting = Math.floor((width - 2 * margin - (theme.logoRoom + 2 * theme.padX - gap) * k) / (plateSize + gap * k));
   const items = usePreviewItems(Math.max(theme.logoRoom ? 4 : 1, Math.min(most, fitting)), most > 9); // beside a wide logo, a few smaller ones
-  const layout = layoutBar(items.map(shareOf), { plateSize, gap, edge: 'top', edgeMargin: 0 }, theme, { width, height, side: margin / k });
+  const layout = layoutBar(items.map((item) => shareOf(item, theme)), { plateSize, gap, edge: 'top', edgeMargin: 0 }, theme, { width, height, side: margin / k });
   const bar: Rect = { ...layout.bar, y: Math.round((height - layout.bar.height) / 2) };
   return { items, layout, bar };
 }
@@ -51,7 +51,7 @@ function Icons({ theme, items, layout, bar, lit }: { theme: Theme; items: Item[]
     <>
       <div className="front" style={{ transform: `translate(${bar.x}px, ${bar.y}px)` }}><Front theme={theme} size={layout.size} height={bar.height} /></div>
       {items.map((item, i) => {
-        const x = slotX(layout, i), place = (x - bar.x) / bar.width, edge = edgeAt(theme, place), width = widthOf(shareOf(item), layout.size);
+        const x = slotX(layout, i), place = (x - bar.x) / bar.width, edge = edgeAt(theme, place), width = widthOf(shareOf(item, theme), layout.size);
         if (isDivider(item)) return (
           <div key={item.id} className="stage-icon" data-divider
             style={{ left: x - width / 2, top: middle - half, width, height: layout.size, '--k': scaleOf(layout.size), ...dividerStyle(theme, place) } as CSSProperties}>
@@ -59,7 +59,7 @@ function Icons({ theme, items, layout, bar, lit }: { theme: Theme; items: Item[]
           </div>
         );
         return (
-          <div key={item.id} className="stage-icon" title={lit ? item.name : undefined}
+          <div key={item.id} className="stage-icon" title={lit ? item.name : undefined} data-gauge={gaugeStyle(theme, item)}
             style={{ left: x - half, top: middle - half, width: layout.size, height: layout.size, ...(edge && { '--edge': edge }) } as CSSProperties}>
             {lit && <Light kind={theme.hoverLight} />}
             <ItemIcon theme={theme} item={item} />

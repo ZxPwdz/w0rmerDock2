@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { layoutBar, pull, shareOf, slotAt, slotX, spring, targetOnBar, wave, waveGrowth } from './layout';
+import type { GaugeStyle } from '../theme/theme';
+import type { Item, WidgetKind } from '../model/config';
+import { gaugeStyle, layoutBar, pull, shareOf, slotAt, slotX, spring, targetOnBar, wave, waveGrowth } from './layout';
 
 const setup = { plateSize: 52, gap: 10, edge: 'bottom', edgeMargin: 40 } as const;
 const look = { padX: 37, padY: 23, skin: '', logoRoom: 0 };
@@ -98,7 +100,7 @@ describe('room for a logo at the left end', () => {
 });
 
 describe('places of different width', () => {
-  const D = shareOf({ id: 'd', kind: 'divider', name: '' }), mixed = (shares: number[], change = {}, own?: number) => layoutBar(shares, { ...setup, ...change }, look, room, own);
+  const D = shareOf({ id: 'd', kind: 'divider', name: '' }, { gauge: 'plate', skin: '' }), mixed = (shares: number[], change = {}, own?: number) => layoutBar(shares, { ...setup, ...change }, look, room, own);
   const edges = (l: ReturnType<typeof bar>) => l.places.map(({ x, width }) => [x - width / 2, x + width / 2]);
 
   it('gives a divider a quarter of an icon, with as much space around it as an icon has', () => {
@@ -145,6 +147,40 @@ describe('places of different width', () => {
     const held = mixed([1, 1, 1, D, 1, 1], {}, 3); // with the gap open at the end of the own ones
     expect([3, 4, 5].map((slot) => over(slot, 2, held))).toEqual(Array(3).fill({ kind: 'gap', index: 2 }));
     expect(targetOnBar(l, null, { x: l.bar.x + l.bar.width + 5, y: l.middle })).toEqual({ kind: 'gap', index: 2 });
+  });
+});
+
+describe('gauges that are instruments of their own', () => {
+  const widget = (kind: WidgetKind): Item => ({ id: kind, kind: 'widget', name: kind, widget: kind }), styles = ['ring', 'halo', 'housing'] as const;
+  const share = (gauge: GaugeStyle, item: Item, skin = '') => shareOf(item, { gauge, skin });
+
+  it('are wider than an icon, which clocks, notes and apps stay, and all of them on a skin picture', () => {
+    for (const gauge of styles) {
+      for (const kind of ['cpu', 'gpu', 'memory'] as const) expect(share(gauge, widget(kind))).toBeGreaterThan(1.2);
+      for (const item of [widget('clock'), widget('notes'), { id: 'a', kind: 'app', name: 'A' } as Item]) expect(share(gauge, item)).toBe(1);
+      expect([share(gauge, widget('cpu'), 'mine.png'), gaugeStyle({ gauge, skin: 'mine.png' }, widget('cpu')), gaugeStyle({ gauge, skin: '' }, null)]).toEqual([1, 'plate', 'plate']);
+    }
+    expect(share('plate', widget('cpu'))).toBe(1);
+  });
+
+  it('make the bar as much longer, and shrink with it', () => {
+    for (const gauge of styles) {
+      const wide = share(gauge, widget('memory')), l = layoutBar([1, wide, 1], setup, look, room);
+      expect(l.bar.width - bar(3).bar.width).toBe(l.places[1].width - 52);
+      const full = layoutBar([...icons(30), wide], setup, look, room);
+      expect(full.bar.width).toBeLessThanOrEqual(1920 - 16);
+      expect(Math.abs(full.places[30].width - wide * full.size)).toBeLessThanOrEqual(0.5);
+    }
+  });
+
+  it('never touch an icon, not even in the largest wave', () => {
+    for (const gauge of styles) {
+      const l = layoutBar([1, 1, share(gauge, widget('memory')), 1, 1], setup, look, room);
+      for (let mouse = l.bar.x; mouse < l.bar.x + l.bar.width; mouse += 3) {
+        const w = wave(l, mouse, 1), e = l.places.map(({ x, width }) => [w.move(x) - (width / 2) * w.scale(x), w.move(x) + (width / 2) * w.scale(x)]);
+        e.slice(1).forEach(([left], i) => expect(left).toBeGreaterThan(e[i][1]));
+      }
+    }
   });
 });
 

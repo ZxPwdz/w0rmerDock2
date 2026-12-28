@@ -11,7 +11,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-30363d?style=for-the-badge&labelColor=161b22&logo=typescript&logoColor=3b9eff)
 ![WebGL 2](https://img.shields.io/badge/WebGL-2-30363d?style=for-the-badge&labelColor=161b22&logo=webgl&logoColor=ff5a5a)
 
-[Special styles](#special-styles) · [Looks](#looks) · [Hover, size and motion](#hover-size-and-motion) · [Matching icons](#matching-icons) · [Folders](#folders) · [Within reach](#within-reach) · [Open windows](#open-windows) · [Bar at the top](#bar-at-the-top) · [Notes](#notes) · [Desktop panels](#desktop-panels) · [Style Studio](#style-studio) · [Get started](#get-started) · [Make a look](#make-a-look) · [Development](#development)
+[CurseX](#cursex) · [Special styles](#special-styles) · [Looks](#looks) · [Hover, size and motion](#hover-size-and-motion) · [Matching icons](#matching-icons) · [Folders](#folders) · [Within reach](#within-reach) · [Open windows](#open-windows) · [Bar at the top](#bar-at-the-top) · [Notes](#notes) · [Desktop panels](#desktop-panels) · [Style Studio](#style-studio) · [Get started](#get-started) · [Make a look](#make-a-look) · [Development](#development)
 
 </div>
 
@@ -22,10 +22,42 @@ session in Photoshop. **Version 2 is a complete rebuild:** the bar is drawn live
 folders, and a look is a handful of settings you change while you watch. It shows what is open, keeps your notes, and can
 put little panels on the desktop.
 
+## CurseX
+
+<img src="docs/pictures/cursex.webp" width="100%" alt="A poster with the CURSE-X mark and five docks below it: Neon HUD, Dark Glass, Metal Core, Cyber Pulse and Elite">
+
+A family of its own, in black, steel and red, with the CURSE-X mark at the left end. Each look has a frame of its own, and
+gauges that are part of the bar. Right-click the dock, choose *Looks*, and point at a name to try it on: the family is at
+the top of the list.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/pictures/look-cursex-cyber-pulse.webp" width="100%" alt="CurseX // Cyber Pulse: red bars beat at both ends while the mouse glides over the icons, and a wave of light runs along the bar when an app is started"><br><b>CurseX // Cyber Pulse</b><br><sub>Bars beat at both ends. They move by themselves, not to music</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/pictures/look-cursex-neon-hud.webp" width="100%" alt="CurseX // Neon HUD"><br><b>CurseX // Neon HUD</b><br><sub>An arrow of light, with sparks that run along its edges</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/pictures/look-cursex-dark-glass.webp" width="100%" alt="CurseX // Dark Glass"><br><b>CurseX // Dark Glass</b><br><sub>Black glass, smooth and quiet</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/pictures/look-cursex-metal-core.webp" width="100%" alt="CurseX // Metal Core"><br><b>CurseX // Metal Core</b><br><sub>Bolted steel, and red light in its seams</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/pictures/look-cursex-elite.webp" width="100%" alt="CurseX // Elite"><br><b>CurseX // Elite</b><br><sub>Silver points, and a housing for the mark</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/pictures/look-cursex-crimson.webp" width="100%" alt="CurseX // Crimson"><br><b>CurseX // Crimson</b><br><sub>The first of the family. Lightning crackles along its edge</sub></td>
+  </tr>
+</table>
+
+The ring of the mark turns when an app starts, and numbers in red say how many windows a program has. Give a look another
+accent colour in Style Studio, and all of it follows: frame, mark, gauges and numbers.
+
 ## Special styles
 
-Eleven showpieces at the top of the list. Light runs around their edges, lamps follow the mouse, and a click sends a wave
-of light along the whole bar. Right-click the dock, choose *Looks*, and point at a name to try it on.
+Ten more showpieces. Light runs around their edges, lamps follow the mouse, and a click sends a wave of light along the
+whole bar.
 
 <table>
   <tr>
@@ -37,9 +69,6 @@ of light along the whole bar. Right-click the dock, choose *Looks*, and point at
   <tr>
     <td width="50%" align="center"><img src="docs/pictures/look-neon-hud.webp" alt="Neon HUD"><br><b>Neon HUD</b><br><sub>Light runs along the edges and scans the grid</sub></td>
     <td width="50%" align="center"><img src="docs/pictures/look-steam-inspired.webp" alt="Steam Inspired"><br><b>Steam Inspired</b><br><sub>Cut steel and rivets, lit by blue lamps</sub></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><img src="docs/pictures/look-cursex-crimson.webp" width="100%" alt="CurseX // Crimson"><br><b>CurseX // Crimson</b><br><sub>Lightning crackles along the edge</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/pictures/look-liquid-glass-ice.webp" alt="Liquid Glass // Ice"><br><b>Liquid Glass // Ice</b><br><sub>Ribbons of light in thick, cold glass</sub></td>
@@ -134,10 +163,11 @@ mouse wheel to go from one to the next.
 **Out of the way.** Choose *Position*, *Hidden until needed*, and the dock slides away until you rest the mouse on the
 thin line of light it leaves behind.
 
-<img src="docs/pictures/widgets.webp" width="100%" alt="A clock with digits, a clock with hands and gauges for processor, graphics and memory, in four looks">
+<img src="docs/pictures/widgets.webp" width="100%" alt="A clock with digits, a clock with hands and gauges for processor, graphics and memory, in five looks. In the last one the gauges are dials set into the bar">
 
 **Widgets.** A clock, gauges for the processor, graphics and memory, and a button for your notes, in the colours of the
-look. Click the clock to change between digits and hands.
+look. Click the clock to change between digits and hands. In the CurseX looks the gauges are dials set right into the bar.
+Any look of yours can have them: *Icon plates*, *Gauges* in Style Studio.
 
 <img src="docs/pictures/dividers.webp" width="100%" alt="Folders, apps and widgets on the bar with dividers between them, in four looks: lines of light, a groove, slashes and dots">
 
@@ -225,7 +255,7 @@ screen.
 | Network | what is coming in and going out |
 | Drives | how full each drive is |
 | Calendar | the month with today marked; the arrows go to other months |
-| Note | one of your notes, and there can be several: tick to-do lists right there, click the title to open it |
+| Note | one of your notes, and there can be several: tick to-do lists right there, click the title to open it, or the arrow for a list of all notes |
 
 **Arranging.** Drag a panel where you like. It snaps to the edges and the middle of the screen and to other panels; hold
 <kbd>Alt</kbd> to place it freely. <kbd>Ctrl</kbd> and the mouse wheel make it smaller or larger. A right-click on it can
@@ -309,7 +339,7 @@ Without a `settings` folder, a new build starts with an empty dock. The download
 | take something off | drag it away from the bar (there is an Undo) |
 | rename, change the icon, set a hotkey | right-click the icon |
 | fix a shortcut marked with **!** | right-click it, *Find it again…* |
-| try another look | right-click the bar, *Looks*, and point at one; the special styles are at the top |
+| try another look | right-click the bar, *Looks*, and point at one; CurseX and the special styles are at the top |
 | make it smaller or larger | hold <kbd>Ctrl</kbd> and turn the mouse wheel over it, or right-click the bar, *Size* |
 | change how icons react to the mouse | right-click the bar, *Hover effects* |
 | calm it down | right-click the bar, *Animations* |
@@ -361,7 +391,7 @@ npm --prefix src/Ui run dev
 |---|---|
 | <http://localhost:5199> | the dock |
 | <http://localhost:5199/studio.html> | Style Studio |
-| <http://localhost:5199/gallery.html> | all looks below each other, or with `?special` only the special styles |
+| <http://localhost:5199/gallery.html> | all looks below each other, or with `?special` or `?cursex` only those |
 | <http://localhost:5199/notes.html> | the notes, with a few made-up ones to play with |
 | <http://localhost:5199/desk.html> | the panels on the desktop |
 | <http://localhost:5199/top.html?open> | the bar at the top; `?open` also gives the dock a few open windows |
@@ -383,7 +413,7 @@ like.
 - **A new setting for looks:** give it a default and a control in `theme.ts`, hand it over in `surface\renderer.ts`, then
   use it in `surface\shader.ts`. Each look gets a program with only the parts it uses, so a new effect costs the other
   looks nothing.
-- **A new special style:** add its file to `themes` with `"group": "special"`.
+- **A new special style:** add its file to `themes` with `"group": "special"`, or `"cursex"` for one of the family.
 - **Trying things out:** `w0rmerDock2.exe --data <folder>` runs a second dock with its own settings.
 - **Checking the window itself:** `dotnet run --project tests/WindowGate -c Release` uses real mouse clicks on the real
   desktop, so it takes over the mouse for about ten seconds.

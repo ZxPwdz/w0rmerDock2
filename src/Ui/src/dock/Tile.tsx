@@ -7,6 +7,7 @@ import { dividerStyle } from '../plate/Plate';
 import type { Theme } from '../theme/theme';
 import type { BarEngine } from './engine';
 import { marksOf } from './guests';
+import { gaugeStyle } from './layout';
 import { ui } from './ui';
 
 interface Props {
@@ -44,7 +45,7 @@ export const Tile = memo(function Tile({ item, theme, width, size, edge, place, 
     </div>
   );
   return (
-    <div ref={attach} className="tile" style={{ width, height: size, ...(edge && { '--edge': edge }) } as CSSProperties} data-id={item.id} data-lit={(lit && !launched) || undefined}
+    <div ref={attach} className="tile" style={{ width, height: size, ...(edge && { '--edge': edge }) } as CSSProperties} data-id={item.id} data-gauge={gaugeStyle(theme, item)} data-lit={(lit && !launched) || undefined}
       data-held={held || undefined} data-entering={entering || undefined} data-ready={ready || undefined} data-open={open || undefined} data-running={running || item.kind === 'open' || undefined} data-state={state || undefined} data-missing={missing || undefined} data-launched={launched || undefined}>
       <Light kind={theme.hoverLight} />
       <div className="tile-face"><ItemIcon theme={theme} item={item} /></div>

@@ -265,7 +265,7 @@ export function Dock() {
           <p className="empty" style={{ left: bar.bar.x + bar.lead, top: bar.bar.y, width: bar.bar.width - bar.lead, height: bar.bar.height }}>Drop apps, files or folders here</p>
         )}
         {tiles.map((item) => (
-          <Tile key={item.id} item={item} theme={theme} width={widthOf(shareOf(item), bar.size)} size={bar.size} edge={edgeAt(theme, placeOf(item))}
+          <Tile key={item.id} item={item} theme={theme} width={widthOf(shareOf(item, theme), bar.size)} size={bar.size} edge={edgeAt(theme, placeOf(item))}
             place={item.kind === 'divider' ? placeOf(item) : undefined} engine={engine} missing={missing.includes(item.id)}
             held={drag?.item?.id === item.id} entering={onto !== null && drag?.item?.id === item.id} ready={onto === item.id} open={folderId === item.id} running={isRunning(item)} launched={launch?.id === item.id} />
         ))}

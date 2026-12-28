@@ -1,7 +1,7 @@
 {
   "id": "retro-crt",
   "name": "Retro CRT",
-  "order": 9,
+  "order": 14,
   "group": "special",
   "accent": "#4dff52",
   "shape": "cut",

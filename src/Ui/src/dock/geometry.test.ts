@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Config, Item } from '../model/config';
-import { defaults } from '../theme/theme';
+import { completeTheme, defaults } from '../theme/theme';
 import { measure, placeNear } from './geometry';
 import type { Over } from './ui';
 
@@ -51,6 +51,14 @@ describe('what stands where', () => {
     expect(ids(g.slots)).toBe('ab_');
     expect(g.bar.places.map((p) => p.width)).toEqual([52, 52, 13]);
     expect(g.bar.bar).toEqual(measure(mixed, defaults, { folder: null, drag: null }, room).bar.bar);
+  });
+
+  it('keeps pulse bars that rise above the bar on the screen, at the top', () => {
+    const pulse = completeTheme({ ends: 'beat', padY: 18 }), at = (edge: 'top' | 'bottom', theme = pulse) => {
+      const { y, height } = measure({ ...config, edge, edgeMargin: 0 }, theme, { folder: null, drag: null }, room).bar.bar;
+      return edge === 'top' ? y : room.height - y - height;
+    };
+    expect([at('top'), at('bottom'), at('top', completeTheme({ ends: 'crown', padY: 18 }))]).toEqual([42, 0, 0]);
   });
 
   it('opens a gap for files from another program', () => {

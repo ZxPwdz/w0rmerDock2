@@ -1,6 +1,6 @@
 // Where everything on the bar goes. Pure functions: positions in, positions out.
 import type { Config, Item } from '../model/config';
-import type { Theme } from '../theme/theme';
+import type { GaugeStyle, Theme } from '../theme/theme';
 
 export interface Rect { x: number; y: number; width: number; height: number }
 
@@ -33,7 +33,12 @@ export const scaleOf = (size: number) => size / DESIGN_SIZE;
 const HINT = 236, SHORTEST = 330;
 /** A divider only takes this share of the width of an icon. */
 const DIVIDER = 0.25;
-export const shareOf = (item: Item | null | undefined) => (item?.kind === 'divider' ? DIVIDER : 1);
+/** An instrument takes more room than an icon, depending on what it is set in. */
+const GAUGES: Record<GaugeStyle, number> = { plate: 1, ring: 1.24, halo: 1.56, housing: 1.62 };
+/** What the gauge of a widget looks like, and "plate" for everything that is none. */
+export const gaugeStyle = (look: Pick<Theme, 'gauge' | 'skin'>, item: Item | null | undefined): GaugeStyle =>
+  (!look.skin && item?.widget && item.widget !== 'clock' && item.widget !== 'notes' ? look.gauge : 'plate');
+export const shareOf = (item: Item | null | undefined, look: Pick<Theme, 'gauge' | 'skin'>) => (item?.kind === 'divider' ? DIVIDER : GAUGES[gaugeStyle(look, item)]);
 /** In whole pixels, or a thin line would be soft. */
 export const widthOf = (share: number, size: number) => Math.round(share * size);
 
@@ -52,7 +57,7 @@ interface BarRoom {
   height: number;
   /** How far the look shines past the ends of a bar of normal size. */
   side: number;
-  /** How far its logo sticks out of the bar towards the edge of the screen, which must not cut it off. */
+  /** How far its logo or its pulse bars stick out of the bar towards the edge of the screen, which must not cut them off. */
   sticksOut?: number;
 }
 

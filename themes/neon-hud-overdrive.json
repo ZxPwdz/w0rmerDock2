@@ -1,7 +1,7 @@
 {
   "id": "neon-hud-overdrive",
   "name": "Neon HUD // Overdrive",
-  "order": 1,
+  "order": 7,
   "group": "special",
   "accent": "#00f0ff",
   "accent2": "#ff2bd6",

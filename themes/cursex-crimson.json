@@ -1,8 +1,8 @@
 {
   "id": "cursex-crimson",
   "name": "CurseX // Crimson",
-  "order": 4,
-  "group": "special",
+  "order": 5,
+  "group": "cursex",
   "accent": "#ff1f2d",
   "shape": "cut",
   "radius": 23,

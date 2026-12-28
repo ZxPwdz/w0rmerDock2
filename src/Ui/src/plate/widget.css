@@ -23,3 +23,28 @@
 .widget .hand { stroke: var(--text); stroke-width: 3; }
 .widget .long { stroke: color-mix(in srgb, var(--edge) 82%, #fff); stroke-width: 2.1; }
 .widget .hub { fill: var(--text); }
+
+/* ---- gauges that are no icons, but instruments let into the bar: they are larger than their place, and round ---- */
+
+.instrument { overflow: visible; }
+.instrument .bed { fill: none; stroke: color-mix(in srgb, var(--edge) 26%, #050506); }
+.instrument .load { stroke-linecap: butt; filter: none; }
+.instrument .wire { fill: none; stroke: color-mix(in srgb, var(--edge) 40%, #fff); stroke-width: .8; opacity: .55; }
+.instrument .glow { fill: none; stroke: var(--edge); opacity: .85; filter: blur(2.6px); }
+.instrument .hot { stop-color: color-mix(in srgb, var(--edge) 72%, #fff); }
+.instrument .warm { stop-color: var(--edge); }
+.instrument .deep { stop-color: color-mix(in srgb, var(--edge) 84%, #000); }
+.instrument .notch { stroke: #060607; stroke-width: 1.5; }
+.instrument .value { font-size: 23.5px; font-weight: 800; }
+.instrument .unit { font-size: 10px; font-weight: 700; opacity: .92; }
+.instrument[data-busy] .glow { opacity: 1; filter: blur(3.4px); }
+
+.instrument-halo .glow { stroke-width: 8; filter: blur(4.2px); opacity: 1; }
+.instrument-halo .wire { stroke: color-mix(in srgb, var(--edge) 22%, #fff); stroke-width: 1.5; opacity: .9; }
+.instrument-halo .within { fill: none; stroke: color-mix(in srgb, var(--edge) 55%, #000); stroke-width: 1; }
+.instrument-halo .tick { stroke: color-mix(in srgb, var(--edge) 80%, #fff); stroke-width: 1.1; }
+
+.instrument .under { fill: #050506; filter: drop-shadow(0 1.5px 2px rgb(0 0 0 / .8)); }
+.instrument .facet { fill: color-mix(in srgb, #c9c9d0 calc(var(--lit) * 62%), #101013); }
+.instrument .rim { stroke: color-mix(in srgb, #fff calc(var(--lit) * 100%), #55555c); stroke-width: 1.2; }
+.instrument .inner { stroke: color-mix(in srgb, #1a1a1d calc(var(--lit) * 70%), #8f8f98); stroke-width: .8; }

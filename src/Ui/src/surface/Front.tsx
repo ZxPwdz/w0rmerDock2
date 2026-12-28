@@ -3,6 +3,7 @@
 import type { CSSProperties } from 'react';
 import { scaleOf } from '../dock/layout';
 import type { Theme } from '../theme/theme';
+import { CurseX } from './CurseX';
 import { Shade } from './Shade';
 import './surface.css';
 
@@ -18,6 +19,7 @@ export function Front({ theme, size, height, launch }: { theme: Theme; size: num
     <>
       {theme.tag && <div className="tag" style={{ left: 30 * k, scale: k }}>{theme.tag}</div>}
       {theme.logo === '@shadegpt' ? <Shade theme={theme} height={height} launch={launch} />
+        : theme.logo === '@curse-x' ? <CurseX theme={theme} height={height} launch={launch} />
         : theme.logo && room >= 16 && <div className="logo" style={box}><Logo theme={theme} /></div>}
     </>
   );

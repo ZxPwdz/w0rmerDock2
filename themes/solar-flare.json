@@ -1,7 +1,7 @@
 {
   "id": "solar-flare",
   "name": "Solar Flare",
-  "order": 10,
+  "order": 15,
   "group": "special",
   "accent": "#ff9d18",
   "accent2": "#ff8408",

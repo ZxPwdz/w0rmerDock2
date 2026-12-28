@@ -57,14 +57,14 @@ test('changing a look that comes with the dock makes one copy, shown at once and
   assert.equal((await calls('theme.preview')).at(-1).theme, null, 'nothing is left hanging as a preview');
   assert.ok((await calls('theme.preview')).some(({ theme }) => theme?.glow === 28));
 
-  const looks = await page.eval('hostThemes.filter((t) => /neon hud$/i.test(t.name)).map((t) => [t.id, t.glow, !!t.builtIn])');
+  const looks = await page.eval('hostThemes.filter((t) => /^(my )?neon hud$/i.test(t.name)).map((t) => [t.id, t.glow, !!t.builtIn])');
   assert.deepEqual(looks, [['neon-hud', 22, true], ['my-neon-hud', 28, false]]);
   assert.equal(await page.eval('hostConfig.theme'), 'my-neon-hud');
   // From now on the same look is changed.
   await press('ArrowRight', 1);
   await saved();
   assert.equal((await theme()).glow, 29);
-  assert.equal(await page.eval('hostThemes.filter((t) => /neon hud$/i.test(t.name)).length'), 2);
+  assert.equal(await page.eval('hostThemes.filter((t) => /^(my )?neon hud$/i.test(t.name)).length'), 2);
 });
 
 test('undo takes back a whole move, and redo brings it back', async () => {
@@ -150,7 +150,8 @@ test('one slider turns down the animations of the whole dock, whatever its look'
 test('the special styles are a section of their own, and a copy of one is among yours', async () => {
   const section = (name) => page.eval(`[...document.querySelectorAll('.looks section')].filter((s) => s.querySelector('h4').textContent === '${name}').flatMap((s) => [...s.querySelectorAll('.look > span')].map((e) => e.textContent))`);
   const special = await section('Special styles');
-  assert.equal(special.length, 11);
+  assert.equal(special.length, 10);
+  assert.deepEqual((await section('CurseX')).map((name) => name.replace('CurseX // ', '')), ['Neon HUD', 'Dark Glass', 'Metal Core', 'Cyber Pulse', 'Elite', 'Crimson']);
   assert.deepEqual(special.slice(0, 3), ['ShadeGPT', 'Neon HUD // Overdrive', 'Neon HUD']);
   assert.ok((await section('More looks')).includes('Classic Red'));
   assert.deepEqual((await section('More looks')).filter((name) => special.includes(name)), []);

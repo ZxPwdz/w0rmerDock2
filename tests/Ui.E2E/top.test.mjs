@@ -287,7 +287,7 @@ describe('the menu of the bar', () => {
     const matrix = await top.page.eval(`hostThemes.find((t) => t.id === 'matrix-terminal').accent`);
     await setUp(few());
     await menu(null, 'Look');
-    assert.match(await menuList(), /^\+As the dock \| # Special styles \| ShadeGPT \| Neon HUD/);
+    assert.match(await menuList(), /^\+As the dock \| # CurseX \| CurseX \/\/ Neon HUD .*\| # Special styles \| ShadeGPT \| Neon HUD/);
     const over = (name) => top.page.eval(`const e = [...document.querySelectorAll('.menu-list button')].find((e) => e.textContent === '${name}'); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.x + 40, y: r.y + 12 }`);
     const at = await over('Matrix Terminal');
     await top.page.move(at.x, at.y);
