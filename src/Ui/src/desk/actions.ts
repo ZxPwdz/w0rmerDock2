@@ -58,6 +58,9 @@ export const openTaskManager = (at: Rect) =>
 
 export const openNote = (id?: string) => void host.call('notes.open', { id });
 
+/** Shows all notes in a panel again instead of one. */
+export const listNotes = (panel: string) => change(panel, { note: undefined });
+
 /** An empty note for this panel, open to be written. */
 export async function newNote(panel: DeskPanel) {
   try {

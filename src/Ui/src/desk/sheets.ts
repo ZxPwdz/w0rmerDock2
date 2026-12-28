@@ -9,8 +9,6 @@ import { tick } from './tick';
 export type Sheet = { state: 'there'; text: string; changed: string } | { state: 'gone' } | { state: 'locked' };
 
 const { get, set, use } = createStore<{ sheets: Record<string, Sheet>; latest: Note[] | null }>({ sheets: {}, latest: null });
-/** How many of the latest notes are offered. */
-export const OFFERED = 5;
 
 /** Who is on screen, by the id of the note; "latest" stands for the list of them. */
 const watched = new Map<string, number>();

@@ -1,12 +1,13 @@
-// A note on the desktop: formatted, to be read and ticked off. Its title opens it where it can be written.
+// The notes on the desktop: a list of all of them, or the one that was chosen, formatted, to be read and ticked off. Its title
+// opens it where it can be written, and the arrow before it leads back to the list.
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { host } from '../bridge/host';
 import { pictureIn, toHtml } from '../markdown/html';
 import type { DeskPanel } from '../model/config';
-import { change, newNote, openNote, placeOf } from './actions';
+import { change, listNotes, newNote, openNote, placeOf } from './actions';
 import { Head } from './Head';
 import { NOTE_MOST } from './place';
-import { OFFERED, tickBox, useLatest, useSheet } from './sheets';
+import { tickBox, useLatest, useSheet } from './sheets';
 import { desk, say } from './store';
 
 const folderOf = (id: string) => id.split('/').slice(0, -1).join('/');
@@ -14,13 +15,16 @@ const nameOf = (id: string) => id.split('/').at(-1)!.replace(/\.md$/i, '');
 
 export function NotePanel({ panel }: { panel: DeskPanel }) {
   const { note } = panel, sheet = useSheet(note);
-  if (!note) return <><Head>Note</Head><Body panel={panel}><Choice panel={panel}>Which note should be here?</Choice></Body></>;
+  if (!note) return <><Head>Notes</Head><Body key="all" panel={panel}><All panel={panel} /></Body></>;
   return (
     <>
-      <Head><button className="desk-title" title="Open it in the notes" disabled={sheet?.state === 'gone'} onClick={() => openNote(note)}>{nameOf(note)}</button></Head>
-      <Body panel={panel}>
+      <Head>
+        <button className="back" title="All notes" aria-label="All notes" onClick={() => listNotes(panel.id)}><svg viewBox="0 0 12 12"><path d="M7.5 2.5 4 6l3.5 3.5" /></svg></button>
+        <button className="desk-title" title="Open it in the notes" disabled={sheet?.state === 'gone'} onClick={() => openNote(note)}>{nameOf(note)}</button>
+      </Head>
+      <Body key={note} panel={panel}>
         {sheet?.state === 'there' ? <Text panel={panel} id={note} text={sheet.text} />
-          : sheet?.state === 'gone' ? <Choice panel={panel}>This note is gone. Which one should be here instead?</Choice>
+          : sheet?.state === 'gone' ? <><p className="quiet">This note is gone. Which one should be here instead?</p><All panel={panel} /></>
           : sheet?.state === 'locked' && <p className="quiet">This note can't be read right now.</p>}
       </Body>
     </>
@@ -65,13 +69,13 @@ function Text({ panel, id, text: whole }: { panel: DeskPanel; id: string; text: 
   return <div className="md" onClick={click} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-function Choice({ panel, children }: { panel: DeskPanel; children: ReactNode }) {
-  const latest = useLatest(true);
+/** All notes, the one that was changed last at the top. A click shows it here. */
+function All({ panel }: { panel: DeskPanel }) {
+  const notes = useLatest(true);
   return (
     <div className="choice">
-      <p className="quiet">{children}</p>
-      {latest?.slice(0, OFFERED).map((n) => <button key={n.id} onClick={() => change(panel.id, { note: n.id })}><span>{n.name}</span>{n.folder && <small>{n.folder}</small>}</button>)}
       <button className="new" onClick={() => void newNote(panel)}>New note</button>
+      {notes?.map((n) => <button key={n.id} title={n.name} onClick={() => change(panel.id, { note: n.id })}><span>{n.name}</span>{n.folder && <small>{n.folder}</small>}</button>)}
     </div>
   );
 }

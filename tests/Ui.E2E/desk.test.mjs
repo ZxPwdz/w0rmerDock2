@@ -378,21 +378,49 @@ describe('a note', () => {
     assert.equal(await scrolled(), top);
   });
 
-  test('offers the latest ones when none has been chosen yet', async () => {
+  test('lists all of them when none has been chosen yet, the latest at the top', async () => {
     await setUp([panel('note', 400, 300)]);
     await desk.page.eval(`['Oldest', 'B', 'C', 'Work/D', 'E', 'Newest'].forEach((n, i) => hostNotes.files.set(n + '.md', { text: 'This is ' + n, changed: new Date(Date.now() - 1e6 + i * 1e4).toISOString() })); emitHost('notes'); return 1`);
     await still();
-    assert.deepEqual(await texts('.choice button'), ['Newest', 'E', 'D Work', 'C', 'B', 'New note']);
+    assert.deepEqual(await texts('.choice button'), ['New note', 'Newest', 'E', 'D Work', 'C', 'B', 'Oldest']);
     await click('.choice button', 'D');
     assert.equal((await saved())[0].note, 'Work/D.md');
     assert.equal(await says('note'), 'D This is Work/D');
+  });
+
+  test('leads back to the list of all notes', async () => {
+    await setUp([panel('note', 400, 300)], { notes: { ...notes, 'Other.md': 'Something else' } });
+    await click('.choice button', 'New note'); // the dead end that was reported: an empty note, and no way back
+    assert.equal(await says('note'), 'New note Nothing in it yet.');
+    await click('.back');
+    assert.equal((await saved())[0].note, undefined);
+    assert.deepEqual((await texts('.choice button')).sort(), ['List', 'New note', 'New note', 'Other']);
+    await click('.choice button', 'Other');
+    assert.equal(await says('note'), 'Other Something else');
+    await menu('note', 'Show all notes');
+    assert.equal(await count('.choice button'), 4);
+    await staysInside('all notes');
+  });
+
+  test('has a list that scrolls when there are many, and starts at its top each time', async () => {
+    await setUp([panel('note', 400, 300)], { notes: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`Note ${i}.md`, 'Text'])) });
+    const scrolled = () => desk.page.eval(`document.querySelector('.note-body').scrollTop`);
+    assert.equal((await place('note')).height, 440);
+    await wheel('note', 300);
+    await wait(300);
+    assert.ok(await scrolled() > 100);
+    await desk.page.eval(`document.querySelector('.choice button:last-child').click(); return 1`);
+    await still();
+    await click('.back');
+    assert.equal(await count('.choice button'), 41);
+    assert.equal(await scrolled(), 0);
   });
 
   test('that has been deleted says so and offers others', async () => {
     await setUp([panel('note', 400, 300, { note: 'List.md' })], { notes: { ...notes, 'Other.md': 'Something else' } });
     await desk.page.eval(`hostNotes.outside('List.md', null); return 1`);
     await still();
-    assert.equal(await says('note'), 'List This note is gone. Which one should be here instead? Other New note');
+    assert.equal(await says('note'), 'List This note is gone. Which one should be here instead? New note Other');
     await click('.desk-title');
     assert.deepEqual(await calls('notes.open'), []);
     await click('.choice button', 'Other');

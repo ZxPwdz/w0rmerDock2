@@ -6,7 +6,7 @@ import { Floating } from '../menu/Floating';
 import { MenuList, type Entry } from '../menu/MenuList';
 import type { DeskPanel } from '../model/config';
 import { getState } from '../model/store';
-import { change, find, lockAll, newNote, openNote, openTaskManager, placeOf, remove, resize } from './actions';
+import { change, find, listNotes, lockAll, newNote, openNote, openTaskManager, placeOf, remove, resize } from './actions';
 import { useLatest } from './sheets';
 import { desk, roomier } from './store';
 
@@ -26,7 +26,8 @@ function special(panel: DeskPanel, notes: ReturnType<typeof useLatest>): Entry[]
   const choices = (): Entry[] => (notes ?? []).map((n) => ({ label: n.name, hint: n.folder || undefined, checked: n.id === panel.note, act: () => change(panel.id, { note: n.id }) }));
   return [
     { label: panel.note ? 'Open the note' : 'Open the notes', strong: true, act: () => openNote(panel.note) },
-    ...(notes?.length ? [{ label: 'Show another note', more: choices }] : []),
+    ...(notes?.length ? [{ label: panel.note ? 'Show another note' : 'Show a note', more: choices }] : []),
+    ...(panel.note ? [{ label: 'Show all notes', act: () => listNotes(panel.id) }] : []),
     { label: 'New note', act: () => void newNote(panel) },
     'line',
   ];

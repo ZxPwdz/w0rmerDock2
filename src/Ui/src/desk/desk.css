@@ -109,7 +109,11 @@ html, body, #root { overflow: hidden; }
 .arrow { order: 2; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; color: var(--ink-soft); }
 .arrow + .arrow { margin-left: -8px; }
 .arrow:hover { background: var(--ink-faint); color: var(--ink); }
-.arrow svg { width: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* The title reaches a little further than its text, and must not take the clicks. */
+.back { position: relative; z-index: 1; display: grid; place-items: center; flex: none; width: 20px; height: 22px; margin: 0 -2px 0 -7px; border-radius: 5px; color: var(--ink-soft); }
+.back:hover { background: var(--ink-faint); color: var(--tint); }
+.back + .desk-title { margin-left: -18px; }
+:is(.arrow, .back) svg { width: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---- note ---- */
 
@@ -137,9 +141,10 @@ html, body, #root { overflow: hidden; }
 .choice button { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 5px 8px; border-radius: 6px; text-align: left; }
 .choice button:hover { background: var(--ink-faint); }
 .choice span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.choice small { color: var(--ink-soft); }
-.choice p { margin-bottom: 6px; }
+.choice small { flex: none; max-width: 45%; overflow: hidden; color: var(--ink-soft); text-overflow: ellipsis; white-space: nowrap; }
+.quiet + .choice { margin-top: 6px; }
 .choice .new { color: var(--tint); font-weight: 600; }
+.choice .new::before { content: '+'; }
 
 /* ---- while something is dragged, and cards ---- */
 
